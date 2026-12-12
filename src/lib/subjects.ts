@@ -289,6 +289,13 @@ export const SUBJECTS: Subject[] = [
   },
 ];
 
+/**
+ * Matières proposées à l'élève dans l'interface : maths uniquement (séries C et D).
+ * `SUBJECTS` reste complet pour que l'API et les anciennes sessions continuent de
+ * fonctionner ; seul l'affichage est limité.
+ */
+export const APP_SUBJECTS: Subject[] = SUBJECTS.filter((s) => s.id === "math");
+
 export function getSubject(id: string): Subject | undefined {
   return SUBJECTS.find((s) => s.id === id);
 }

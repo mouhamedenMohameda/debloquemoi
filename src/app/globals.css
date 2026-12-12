@@ -207,3 +207,10 @@ body {
   word-break: normal;
   hyphens: auto;
 }
+
+/* Formules toujours de gauche à droite, même dans un texte arabe (dir="rtl"). */
+.katex,
+.katex-display {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

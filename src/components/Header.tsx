@@ -104,10 +104,10 @@ export async function Header() {
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/85 backdrop-blur supports-[backdrop-filter]:bg-white/70">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-3 py-1.5 sm:px-4 sm:py-2">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 py-1.5 sm:px-4 sm:py-2">
           
           {/* Logo & Desktop Navigation */}
-          <div className="flex items-center gap-6 min-w-0">
+          <div className="flex items-center gap-3 lg:gap-6 min-w-0">
             <Link href="/" className="flex min-w-0 items-center gap-2">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 text-sm text-white shadow-sm">
                 🎓
@@ -131,9 +131,10 @@ export async function Header() {
                         href={l.href}
                         className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-200 sm:px-3 sm:py-1.5 shadow-sm"
                         title={label}
+                        aria-label={label}
                       >
                         <span aria-hidden>{l.icon}</span>
-                        <span>{label}</span>
+                        <span className="hidden lg:inline">{label}</span>
                       </Link>
                     </li>
                   );
@@ -144,9 +145,10 @@ export async function Header() {
                       href="/admin"
                       className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-1 font-semibold text-white transition hover:bg-slate-800 sm:px-3 sm:py-1.5 shadow-sm"
                       title={t.nav.admin}
+                      aria-label={t.nav.admin}
                     >
                       <span aria-hidden>🛡️</span>
-                      <span>{t.nav.admin}</span>
+                      <span className="hidden lg:inline">{t.nav.admin}</span>
                     </Link>
                   </li>
                 )}
@@ -185,7 +187,7 @@ export async function Header() {
               >
                 <span aria-hidden>🎁</span>
                 <span className="tabular-nums">{freeHintsRemaining}</span>
-                <span className="hidden sm:inline">{t.nav.gratuits}</span>
+                <span className="hidden lg:inline">{t.nav.gratuits}</span>
               </Link>
             )}
 
@@ -195,10 +197,11 @@ export async function Header() {
               target="_blank"
               rel="noopener noreferrer"
               title={t.common.contactUs}
+              aria-label={t.common.contactUs}
               className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-emerald-700"
             >
               <span aria-hidden>💬</span>
-              <span className="hidden sm:inline">{t.common.contactUs}</span>
+              <span className="hidden xl:inline">{t.common.contactUs}</span>
             </a>
 
             {/* Sélecteur de langue */}

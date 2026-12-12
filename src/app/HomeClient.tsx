@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { SUBJECTS } from "@/lib/subjects";
+import { APP_SUBJECTS, SUBJECTS } from "@/lib/subjects";
 import { MathText } from "@/components/MathText";
 import { detectSubQuestions } from "@/lib/sub-questions";
 import { useTranslation } from "@/components/LanguageProvider";
@@ -14,7 +14,8 @@ import {
 } from "@/lib/pricing";
 
 type Usage = { prompt: number; completion: number; total: number; model: string };
-type HintLevel = 1 | 2 | 3;
+/** 1 idée, 2 étape, 3 calcul amorcé (IA) ; 4 corrigé vérifié (jamais généré par l'IA). */
+type HintLevel = 1 | 2 | 3 | 4;
 type AppMode = "correct" | "explain";
 type Hint = {
   level: HintLevel;
@@ -50,15 +51,17 @@ type SavedSession = {
 };
 
 const LEVEL_LABEL: Record<HintLevel, { title: string; icon: string; color: string }> = {
-  1: { title: "Petit indice", icon: "💡", color: "from-amber-400 to-yellow-500" },
-  2: { title: "Indice plus précis", icon: "🔍", color: "from-sky-400 to-indigo-500" },
-  3: { title: "Solution complète", icon: "✅", color: "from-emerald-400 to-teal-500" },
+  1: { title: "Idée générale", icon: "💡", color: "from-amber-400 to-yellow-500" },
+  2: { title: "Étape suivante", icon: "🔍", color: "from-sky-400 to-indigo-500" },
+  3: { title: "Calcul amorcé", icon: "✏️", color: "from-violet-400 to-indigo-500" },
+  4: { title: "Corrigé vérifié", icon: "✅", color: "from-emerald-400 to-teal-500" },
 };
 
 const LEVEL_BUTTON: Record<HintLevel, string> = {
-  1: "Je suis bloqué — un indice",
-  2: "Toujours bloqué — plus précis",
-  3: "Solution complète",
+  1: "Je suis bloqué — l'idée",
+  2: "Toujours bloqué — l'étape",
+  3: "Encore bloqué — amorcer le calcul",
+  4: "Corrigé vérifié",
 };
 
 const FOCUS_KEY_ALL = "__all__";
@@ -103,15 +106,17 @@ export default function HomeClient({
   const { t, locale } = useTranslation();
 
   const levelLabels = useMemo(() => ({
-    1: { title: locale === "ar" ? "تلميح بسيط" : "Petit indice", icon: "💡", color: "from-amber-400 to-yellow-500" },
-    2: { title: locale === "ar" ? "تلميح أكثر دقة" : "Indice plus précis", icon: "🔍", color: "from-sky-400 to-indigo-500" },
-    3: { title: locale === "ar" ? "الحل الكامل" : "Solution complète", icon: "✅", color: "from-emerald-400 to-teal-500" },
+    1: { title: locale === "ar" ? "الفكرة العامة" : "Idée générale", icon: "💡", color: "from-amber-400 to-yellow-500" },
+    2: { title: locale === "ar" ? "الخطوة التالية" : "Étape suivante", icon: "🔍", color: "from-sky-400 to-indigo-500" },
+    3: { title: locale === "ar" ? "بداية الحساب" : "Calcul amorcé", icon: "✏️", color: "from-violet-400 to-indigo-500" },
+    4: { title: locale === "ar" ? "التصحيح المُراجَع" : "Corrigé vérifié", icon: "✅", color: "from-emerald-400 to-teal-500" },
   }), [locale]);
 
   const levelButtons = useMemo(() => ({
-    1: locale === "ar" ? "أنا عالق — تلميح" : "Je suis bloqué — un indice",
-    2: locale === "ar" ? "ما زلت عالقاً — تلميح أكثر دقة" : "Toujours bloqué — plus précis",
-    3: locale === "ar" ? "الحل الكامل" : "Solution complète",
+    1: locale === "ar" ? "أنا عالق — الفكرة" : "Je suis bloqué — l'idée",
+    2: locale === "ar" ? "ما زلت عالقاً — الخطوة" : "Toujours bloqué — l'étape",
+    3: locale === "ar" ? "ما زلت عالقاً — ابدأ الحساب" : "Encore bloqué — amorcer le calcul",
+    4: locale === "ar" ? "التصحيح المُراجَع" : "Corrigé vérifié",
   }), [locale]);
 
   const HISTORY_KEY = historyKeyFor(userId);
@@ -121,7 +126,7 @@ export default function HomeClient({
   // plus). Le serveur refera la vérif à l'extraction.
   const maxOcrCalls =
     freeHintsRemaining + Math.floor(balanceMru / OCR_FLAT_COST_MRU);
-  const [subjectId, setSubjectId] = useState(SUBJECTS[0].id);
+  const [subjectId, setSubjectId] = useState(APP_SUBJECTS[0].id);
   const subject = useMemo(
     () => SUBJECTS.find((s) => s.id === subjectId)!,
     [subjectId],
@@ -194,7 +199,7 @@ export default function HomeClient({
     (l) => !generatedLevels.has(l),
   );
   const canAskMore = nextLevel !== undefined;
-  const hasSolution = generatedLevels.has(3);
+  const hasSolution = generatedLevels.has(4);
   const canSubmit = exercise.trim().length >= 1;
 
   function fullReset() {
@@ -432,7 +437,7 @@ export default function HomeClient({
       if (!raw) return;
       window.sessionStorage.removeItem("debloquemoi:prefill");
       const p = JSON.parse(raw) as { exercise?: string; subjectId?: string };
-      if (p.subjectId && SUBJECTS.some((s) => s.id === p.subjectId)) {
+      if (p.subjectId && APP_SUBJECTS.some((s) => s.id === p.subjectId)) {
         const s = SUBJECTS.find((x) => x.id === p.subjectId)!;
         setSubjectId(s.id);
         setChapterId(s.chapters[0].id);
@@ -770,6 +775,7 @@ export default function HomeClient({
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {[...savedSessions]
+                    .filter((s) => APP_SUBJECTS.some((x) => x.id === s.subjectId))
                     .sort((a, b) => b.updatedAt - a.updatedAt)
                     .map((s) => {
                       const subj = SUBJECTS.find((x) => x.id === s.subjectId);
@@ -950,22 +956,9 @@ export default function HomeClient({
 
               {/* Subject & Chapter Selects */}
               <h2 className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                {locale === "ar" ? "2. المادة والدرس" : "2. Matière & Chapitre"}
+                {locale === "ar" ? "2. الدرس" : "2. Chapitre"}
               </h2>
-              <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <SelectField
-                  label={t.home.fieldSubject}
-                  value={subjectId}
-                  onChange={(id) => {
-                    setSubjectId(id);
-                    const s = SUBJECTS.find((x) => x.id === id)!;
-                    setChapterId(s.chapters[0].id);
-                  }}
-                  options={SUBJECTS.map((s) => ({
-                    value: s.id,
-                    label: `${s.emoji} ${t.subjects[s.id as keyof typeof t.subjects] || s.name}`,
-                  }))}
-                />
+              <div className="mb-5 grid grid-cols-1 gap-3">
                 <SelectField
                   label={t.home.fieldChapter}
                   value={chapterId}
@@ -1305,14 +1298,14 @@ export default function HomeClient({
                             )}
                           </button>
 
-                          {!hasSolution && canSubmit && nextLevel !== 3 && (
+                          {!hasSolution && canSubmit && mode === "correct" && (
                             <button
-                              onClick={() => askHint(3)}
+                              onClick={() => askHint(4)}
                               disabled={loading || ocrLoading}
-                              title={locale === "ar" ? "انتقل مباشرة إلى التصحيح الكامل" : "Saute directement à la correction complète"}
+                              title={locale === "ar" ? "التصحيح الرسمي المُراجَع، إن وُجد" : "Le corrigé relu sur le sujet officiel, s'il existe"}
                               className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100 active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                              {locale === "ar" ? "✅ الحل المباشر" : "✅ Solution directe"}
+                              {locale === "ar" ? "✅ التصحيح المُراجَع" : "✅ Corrigé vérifié"}
                             </button>
                           )}
                         </>
@@ -1374,7 +1367,7 @@ export default function HomeClient({
                       </div>
                       <h2 className="mt-4 text-2xl font-black text-slate-800">كيف يعمل تطبيق "Débloque-moi" ؟</h2>
                       <p className="mt-2 text-sm text-slate-500 max-w-lg mx-auto leading-relaxed">
-                        مساعدك الشخصي الذكي لحل تمارين الرياضيات والفيزياء والكيمياء وفقًا لبرنامج الباكالوريا الموريتاني، لمساعدتك على الفهم والتعلم الذاتي.
+                        مساعدك الشخصي في الرياضيات للباكالوريا الموريتانية (الشعبتان C وD): تلميحات تدريجية، وتصحيحات مُراجَعة من حوليات الباكالوريا.
                       </p>
                     </div>
 
@@ -1384,9 +1377,9 @@ export default function HomeClient({
                         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500 text-white font-bold text-sm shadow-sm">
                           ١
                         </div>
-                        <h3 className="mt-3 text-sm font-bold text-slate-800">اختر المادة والدرس</h3>
+                        <h3 className="mt-3 text-sm font-bold text-slate-800">اختر الدرس</h3>
                         <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                          حدد تخصصك والدرس المطلوب لكي تتطابق المساعدات والتلميحات بدقة مع المنهج الدراسي للباكالوريا.
+                          حدد الدرس المطلوب لكي تتطابق التلميحات مع منهج الرياضيات للباكالوريا.
                         </p>
                       </div>
 
@@ -1431,7 +1424,7 @@ export default function HomeClient({
                       </div>
                       <h2 className="mt-4 text-2xl font-black text-slate-800">Comment fonctionne Débloque-moi ?</h2>
                       <p className="mt-2 text-sm text-slate-500 max-w-lg mx-auto">
-                        Ton assistant personnel intelligent pour résoudre les exercices de Math, Physique & Chimie en Mauritanie. On t'aide à comprendre, on ne triche pas à ta place.
+                        Ton assistant de maths pour le Bac mauritanien (séries C et D) : des indices pas à pas et des corrigés vérifiés issus des annales. On t'aide à comprendre, on ne triche pas à ta place.
                       </p>
                     </div>
 
@@ -1441,9 +1434,9 @@ export default function HomeClient({
                         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500 text-white font-bold text-sm shadow-sm">
                           1
                         </div>
-                        <h3 className="mt-3 text-sm font-bold text-slate-800">Matière & Chapitre</h3>
+                        <h3 className="mt-3 text-sm font-bold text-slate-800">Chapitre</h3>
                         <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                          Configure ta matière et le cours correspondant pour aligner les indices et méthodes sur le programme officiel mauritanien.
+                          Choisis le chapitre pour aligner les indices et les méthodes sur le programme officiel mauritanien.
                         </p>
                       </div>
 
@@ -1531,8 +1524,8 @@ export default function HomeClient({
                           const title = isExplain
                             ? (locale === "ar" ? "شرح وتصحيح محاولتك" : "Explication de ta correction")
                             : (locale === "ar"
-                                ? `التلميح ${h.level} من 3 — ${levelLabels[h.level].title}`
-                                : `Indice ${h.level} sur 3 — ${levelLabels[h.level].title}`);
+                                ? (h.level === 4 ? levelLabels[4].title : `التلميح ${h.level} من 3 — ${levelLabels[h.level].title}`)
+                                : (h.level === 4 ? levelLabels[4].title : `Indice ${h.level} sur 3 — ${levelLabels[h.level].title}`));
                           return (
                             <div
                               key={h.level}
