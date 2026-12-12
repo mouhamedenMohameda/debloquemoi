@@ -68,3 +68,50 @@ export async function analyzeExercise(filiere: string, text: string): Promise<An
   }
   return (await res.json()) as AnalyzeResult;
 }
+
+// ── Recherche par question écrite (V1) ─────────────────────────────────────
+
+export type SearchHit = {
+  id: string;
+  filiere_id: string;
+  matiere_id: string;
+  annee: number;
+  session: string;
+  exercice_numero: string | number;
+  chapitre: string;
+  score: number;
+  source: string;
+  fichier?: string | null;
+  enonce: string;
+  correction: string | null;
+};
+
+export type SearchResult = {
+  query: string;
+  filters: { filiere: string | null; annees: number[]; matiere: string | null; session: string | null };
+  chapters_detected: string[];
+  results: SearchHit[];
+  pending: { filiere_id: string; matiere_id: string; chapitre: string | null; count: number }[];
+  pending_total: number;
+};
+
+/** Seuls les exercices validés des chapitres publiés sont renvoyés ; les autres
+ *  sont seulement comptés (pending). `user` sert au journal des recherches. */
+export async function searchExercises(
+  filiere: string | null,
+  query: string,
+  user?: string,
+): Promise<SearchResult> {
+  if (!S2S_KEY) throw new CatalogError(500, "RAG_S2S_KEY non configurée côté Next.js.");
+  const res = await fetch(`${BASE}/catalog/search`, {
+    method: "POST",
+    headers: { "X-Api-Key": S2S_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ query, filiere, user }),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const t = await res.text().catch(() => "");
+    throw new CatalogError(res.status, t || res.statusText);
+  }
+  return (await res.json()) as SearchResult;
+}

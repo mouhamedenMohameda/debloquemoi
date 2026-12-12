@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 
 import { ChapterView, type ChapterViewData } from "@/components/ChapterView";
 import { MathText } from "@/components/MathText";
+import { BacSearch } from "./BacSearch";
 import { useTranslation } from "@/components/LanguageProvider";
 
 type Filiere = "C" | "D";
@@ -219,6 +220,9 @@ export function BacClient({ initialFiliere }: { initialFiliere: Filiere | null }
           ? "صوّر تمرينك: نخبرك بالفصل الذي ينتمي إليه، والمفاهيم التي يستعملها، والسنوات التي جاءت فيها في الباكالوريا، مع التصحيحات والدروس."
           : "Prends ton exercice en photo : on te dit de quel chapitre il s'agit, les notions qu'il utilise et les années où elles sont tombées au bac, avec les corrections et le cours."}
       </p>
+
+      {/* ── Recherche par question écrite (V1) ─────────────────────────── */}
+      <BacSearch />
 
       {/* ── Énoncé ─────────────────────────────────────────────────────── */}
       <section className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
