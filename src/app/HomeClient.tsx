@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { APP_SUBJECTS, SUBJECTS } from "@/lib/subjects";
-import { MathText } from "@/components/MathText";
+import dynamic from "next/dynamic";
 import { detectSubQuestions } from "@/lib/sub-questions";
 import { useTranslation } from "@/components/LanguageProvider";
 import {
@@ -12,6 +12,22 @@ import {
   costFor,
   formatMRU,
 } from "@/lib/pricing";
+
+// KaTeX + Markdown ne se chargent qu'au moment d'afficher un indice : l'accueil
+// (saisie de l'exercice) s'ouvre plus vite, surtout sur téléphone.
+const MathText = dynamic(
+  () => import("@/components/MathText").then((m) => m.MathText),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="space-y-2" aria-busy="true">
+        <div className="h-3 w-11/12 animate-pulse rounded bg-slate-100" />
+        <div className="h-3 w-9/12 animate-pulse rounded bg-slate-100" />
+        <div className="h-3 w-10/12 animate-pulse rounded bg-slate-100" />
+      </div>
+    ),
+  },
+);
 
 type Usage = { prompt: number; completion: number; total: number; model: string };
 /** 1 idée, 2 étape, 3 calcul amorcé (IA) ; 4 corrigé vérifié (jamais généré par l'IA). */
