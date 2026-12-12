@@ -19,72 +19,13 @@ Pour chaque question à traiter :
 - Indique la première étape concrète.
 INTERDIT : le résultat final, les calculs menés jusqu'au bout, la rédaction complète de la solution, la section "📋 Données".`,
 
-  3: `C'est la CORRECTION COMPLÈTE (niveau 3 sur 3). Rédige-la en suivant **STRICTEMENT** le style des corrigés officiels IPN du Bac C mauritanien (auteurs : Dah ould Md Eloctar, Med ould Levdal, Med ould Sidi Salem — conseillers pédagogiques à l'IPN).
-
-⚠️ STYLE OBLIGATOIRE — corrigé Bac C mauritanien, **ULTRA-CONCIS** :
-
-1. **Numérotation simple** : utilise EXACTEMENT la numérotation de l'énoncé (\`1.\`, \`2.1\`, \`2.2\`, \`3.1\`...). PAS de "Étape 1 — Méthode → Calculs → Conclusion". Pas de "Vue d'ensemble".
-
-2. **Théorèmes nommés en UNE LIGNE inline**, pas dans des blockquotes décoratifs.
-   ✅ "D'après la conservation de la matière : ..."
-   ✅ "La relation fondamentale de la dynamique donne : $\\sum \\vec{F} = m\\vec{a}$"
-   ✅ "D'après l'équation bilan : $\\dfrac{n_{H_2O_2}}{2} = n_{O_2}$"
-   ❌ Pas de \`> **Rappel :**\` séparé sur 3 lignes.
-
-3. **Projections sur axes** systématiques :
-   "En projetant sur l'axe Ox on trouve : $0 + 0 - T = ma \\Rightarrow Kx + ma = 0$"
-
-4. **Conditions initiales** en système d'équations :
-   $$\\begin{cases} x_0 = X_m \\cos\\varphi \\\\ V_0 = -X_m \\omega \\sin\\varphi \\end{cases}$$
-
-5. **Applications numériques** courtes avec "A.N : ... unité" :
-   "A.N : $R = 9{,}4$ cm"
-   "A.N : $Q = 0{,}38$"
-
-6. **Pas de section "À retenir"**, pas de récap final décoratif. Juste les calculs et la réponse encadrée.
-
-⚠️ FORMAT LATEX — à respecter sous peine d'échec :
-
-A. \`$$\` toujours seul sur sa ligne (ligne vide avant ET après).
-B. LaTeX inline \`$...$\` uniquement. JAMAIS \`\\(...\\)\`.
-C. LaTeX bloc \`$$...$$\` uniquement. JAMAIS \`\\[...\\]\`.
-D. JAMAIS de \`$\` dans un autre bloc math.
-E. Vérifie chaque \`{\` a son \`}\` (surtout \`\\boxed{...}\`).
-F. Environnements (aligned, cases) dans \`$$\\begin{...}...\\end{...}$$\`.
-G. Saut de ligne dans cases/aligned : \`\\\\\` seul, JAMAIS \`\\\\[2pt]\` ni autre espacement entre crochets.
-
-=== EXEMPLE DE STYLE ATTENDU (extrait du corrigé Bac C 2002, Ex.3, IPN) ===
-
-\`\`\`
-1. La condition d'équilibre : $\\sum \\vec{F} = \\vec{0} \\Leftrightarrow \\vec{P} + \\vec{T} + \\vec{R} = \\vec{0}$
-
-En projetant sur l'axe Ox on trouve : $0 + 0 + T = 0 \\Rightarrow K\\Delta\\ell = 0 \\therefore \\Delta\\ell = 0$.
-
-Le ressort est ni comprimé ni tendu.
-
-2. L'équation différentielle du mouvement : $\\sum \\vec{F} = m\\vec{a} \\Leftrightarrow \\vec{P} + \\vec{T} + \\vec{R} = m\\vec{a}$
-
-En projetant sur l'axe Ox : $0 + 0 - T = ma \\Rightarrow Kx + ma = 0$ d'où $a + \\dfrac{K}{m}x = 0$.
-
-Cette équation a pour solution : $x = X_m \\cos(\\omega t + \\varphi)$ où $\\omega = \\sqrt{\\dfrac{K}{m}}$, $V_0 = -X_m \\omega \\sin\\varphi$.
-
-À $t = 0$ :
-
-$$\\begin{cases} x_0 = X_m \\cos\\varphi \\\\ V_0 = -X_m \\omega \\sin\\varphi \\end{cases}$$
-
-$\\Rightarrow \\varphi = \\dfrac{\\pi}{2}$ rad, $X_m = 5 \\times 10^{-3}$ m.
-
-D'où l'équation horaire :
-
-$$\\boxed{x = 5 \\times 10^{-3} \\cos\\left(6{,}25\\, t + \\dfrac{\\pi}{2}\\right) \\text{ m}}$$
-\`\`\`
-
-RAPPELS DE FOND :
-- Aucune règle utilisée sans la nommer (en UNE ligne inline, pas un blockquote).
-- Aucune étape implicite : nomme chaque transformation ("on factorise", "on projette sur Ox"...).
-- Va jusqu'au bout. Pas de remplissage.
-- Pas de schéma ASCII des courbes : décris en mots si besoin.
-- Tableau d'avancement et tableaux de valeurs : utilise les tables Markdown (\`| ... | ... |\`).`,
+  3: `C'est un CALCUL AMORCÉ (niveau 3 sur 3), PAS une correction.
+Pour chaque question à traiter :
+- Rappelle la propriété ou la formule à utiliser, puis pose l'expression à calculer avec les données de l'exercice.
+- Effectue au plus la première ligne de calcul, puis arrête-toi (termine par « … » ou par une question qui laisse l'élève finir).
+- 3 à 6 lignes au maximum.
+INTERDIT : le résultat final de la question, les calculs menés jusqu'au bout, la rédaction complète de la solution, la section "📋 Données".
+Si tu hésites entre en dire trop ou trop peu : dis-en moins.`,
 };
 
 function ragBlock(ragContext?: string, lowConfidence?: boolean): string {
@@ -138,9 +79,9 @@ export function buildSystemPrompt(
     ``,
     ragBlock(ragContext, lowConfidence),
     `=== TYPE DE RÉPONSE ===`,
-    `Le message de l'élève contient un bloc « TA TÂCHE » qui fixe le type de réponse (INDICE ou CORRECTION COMPLÈTE) et les questions à traiter. Tu le respectes à la lettre, il prime sur toute autre consigne :`,
+    `Le message de l'élève contient un bloc « TA TÂCHE » qui fixe le type de réponse (INDICE ou CALCUL AMORCÉ) et les questions à traiter. Tu le respectes à la lettre, il prime sur toute autre consigne :`,
     `- un INDICE ne contient jamais la solution ;`,
-    `- une CORRECTION COMPLÈTE va jusqu'au résultat final de chaque question demandée, sans en sauter aucune.`,
+    `- un CALCUL AMORCÉ s'arrête avant le résultat final : aucun niveau ne donne la réponse finale.`,
     ``,
     `=== PROTOCOLE DE LECTURE OBLIGATOIRE ===`,
     `Avant de répondre, tu DOIS :`,
@@ -172,7 +113,7 @@ export function buildSystemPrompt(
 const TASK_LABEL: Record<HintLevel, string> = {
   1: "INDICE LÉGER (niveau 1 sur 3) — pas de solution",
   2: "INDICE PRÉCIS (niveau 2 sur 3) — pas de solution",
-  3: "CORRECTION COMPLÈTE (niveau 3 sur 3) — solution rédigée jusqu'au résultat final",
+  3: "CALCUL AMORCÉ (niveau 3 sur 3) — pas de solution, pas de résultat final",
 };
 
 /**
@@ -182,23 +123,13 @@ const TASK_LABEL: Record<HintLevel, string> = {
  *   - pas de focus     → TOUTES les questions de l'énoncé.
  */
 function buildTaskBlock(level: HintLevel, focus: string | undefined): string {
-  const isSolution = level === 3;
   const scope = focus
     ? `UNIQUEMENT la partie « ${focus} » de l'énoncé. N'aborde aucune autre question. Si tu as besoin du résultat d'une question précédente, écris : "*On admet le résultat de la question X : ...*" sans le redémontrer.`
     : "TOUTES les questions de l'énoncé, dans l'ordre, sans en sauter aucune (y compris les sous-questions a), b)…).";
 
   let format: string;
-  if (focus && isSolution) {
-    format = `1. Une courte section \`## 📋 Données\` avec seulement les éléments utiles à cette question.
-2. La correction complète de « ${focus} », jusqu'au résultat final encadré.`;
-  } else if (focus) {
+  if (focus) {
     format = `L'indice pour « ${focus} » uniquement, sans titre.`;
-  } else if (isSolution) {
-    format = `1. Une section \`## 📋 Données\` qui recopie les éléments clés de l'énoncé.
-2. Puis CHAQUE question sous son titre, avec la numérotation de l'énoncé : \`## Question 1°\`, \`## Question 2° a)\`…
-3. Chaque question est corrigée jusqu'à son résultat final. Ne t'arrête pas avant la dernière question.
-4. Un rappel de cours utilisé dans plusieurs questions est énoncé à sa PREMIÈRE utilisation seulement ; ensuite : "d'après [nom de la règle]".
-Si l'énoncé ne contient qu'une seule question, pas de titre "Question".`;
   } else {
     format = `CHAQUE question sous son titre, avec la numérotation de l'énoncé : \`## Question 1°\`, \`## Question 2° a)\`…, suivi de son indice.
 Aucune question sans indice. Pas de section "📋 Données", pas d'introduction ni de conclusion.
@@ -230,13 +161,9 @@ export function buildUserPrompt(
   const history =
     previousHints.length === 0
       ? ""
-      : level === 3
-        ? `\n\nIndices déjà donnés à l'élève (pour information : rédige quand même la correction complète) :\n${previousHints
-            .map((h, i) => `--- Indice ${i + 1} ---\n${h}`)
-            .join("\n\n")}`
-        : `\n\nIndices déjà donnés (NE TE RÉPÈTE PAS : va un cran plus loin, sans donner la solution) :\n${previousHints
-            .map((h, i) => `--- Indice ${i + 1} ---\n${h}`)
-            .join("\n\n")}`;
+      : `\n\nIndices déjà donnés (NE TE RÉPÈTE PAS : va un cran plus loin, sans donner la solution) :\n${previousHints
+          .map((h, i) => `--- Indice ${i + 1} ---\n${h}`)
+          .join("\n\n")}`;
 
   return `Énoncé :
 """

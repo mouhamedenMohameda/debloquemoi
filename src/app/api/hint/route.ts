@@ -47,7 +47,8 @@ type Body = {
   exercise: string;
   subjectId: string;
   chapterId?: string;
-  level: HintLevel;
+  /** 1-3 : indices (idée, étape, calcul amorcé) ; 4 : corrigé vérifié (jamais généré par l'IA). */
+  level: HintLevel | 4;
   previousHints?: string[];
   focusQuestion?: string;
   treatAll?: boolean;
@@ -89,7 +90,7 @@ export async function POST(req: NextRequest) {
       { status: 400 },
     );
   }
-  if (![1, 2, 3].includes(level)) {
+  if (![1, 2, 3, 4].includes(level)) {
     return NextResponse.json({ error: "Niveau d'indice invalide." }, { status: 400 });
   }
 
@@ -132,7 +133,7 @@ export async function POST(req: NextRequest) {
   const knownExercise = analysis?.status === "matched" ? analysis.exercise ?? null : null;
   const verifiedCorrection = knownExercise?.correction ?? null;
   const examRef = knownExercise
-    ? `Bac ${filiere} ${knownExercise.annee} · session ${/compl/i.test(knownExercise.session) ? "complémentaire" : "normale"} · Exercice ${knownExercise.exercice_numero}`
+    ? `Bac ${knownExercise.annee} – session ${/compl/i.test(knownExercise.session) ? "complémentaire" : "normale"} – série ${filiere} – exercice ${knownExercise.exercice_numero}`
     : null;
   const source: "verified" | "ai_verified_chapter" | "ai" = verifiedCorrection
     ? "verified"
@@ -148,26 +149,26 @@ export async function POST(req: NextRequest) {
   const ar = headerLocale ? headerLocale === "ar" : (await getLocaleServer()) === "ar";
   const examRefShown =
     knownExercise && ar
-      ? `باك ${filiere} ${knownExercise.annee} · ${/compl/i.test(knownExercise.session) ? "الدورة التكميلية" : "الدورة العادية"} · التمرين ${knownExercise.exercice_numero}`
+      ? `باك ${knownExercise.annee} – ${/compl/i.test(knownExercise.session) ? "الدورة التكميلية" : "الدورة العادية"} – شعبة ${filiere} – التمرين ${knownExercise.exercice_numero}`
       : examRef;
   const banner = (() => {
     if (source === "verified") {
       return ar
-        ? `> ✅ **موضوع باكالوريا معروف: ${examRefShown}.** تعتمد هذه المساعدة على التصحيح المُراجَع من طرف أستاذ.\n\n`
-        : `> ✅ **Sujet du bac reconnu : ${examRef}.** Cette aide s'appuie sur la correction vérifiée par un professeur.\n\n`;
+        ? `> ✅ **مُراجَع — ${examRefShown}.** تعتمد هذه المساعدة على التصحيح المُراجَع.\n\n`
+        : `> ✅ **Vérifié — ${examRef}.** Cette aide s'appuie sur le corrigé vérifié de cet exercice.\n\n`;
     }
     const lines: string[] = [];
     if (examRef) {
       lines.push(
         ar
-          ? `✅ **موضوع باكالوريا معروف: ${examRefShown}.** تصحيحه المُراجَع غير متوفر بعد.`
-          : `✅ **Sujet du bac reconnu : ${examRef}.** Sa correction vérifiée n'est pas encore disponible.`,
+          ? `✅ **موضوع باكالوريا معروف — ${examRefShown}.** تصحيحه المُراجَع غير متوفر بعد.`
+          : `✅ **Sujet du bac reconnu — ${examRef}.** Son corrigé vérifié n'est pas encore disponible.`,
       );
     }
     lines.push(
       ar
-        ? "⚠️ **جواب مولَّد بالذكاء الاصطناعي، غير مُراجَع من طرف أستاذ.**"
-        : "⚠️ **Réponse générée par l'IA, non vérifiée par un professeur.**",
+        ? "⚠️ **غير مُراجَع** — جواب مولَّد بالذكاء الاصطناعي ولم تتم مقارنته بالموضوع الرسمي."
+        : "⚠️ **non vérifié** — réponse générée par l'IA, pas comparée au sujet officiel.",
     );
     if (publishedChapter) {
       const years = (publishedChapter.notions ?? [])
@@ -203,23 +204,35 @@ export async function POST(req: NextRequest) {
     citations: { total: 0, unique: 0, valid: 0, invalid: 0, accuracy: 1 },
   };
 
-  // Solution complète demandée pour un sujet dont on a la correction validée :
-  // on donne la vérité, sans appel IA et sans débit.
-  if (!isExplain && level === 3 && !focusQuestion?.trim() && verifiedCorrection) {
-    return NextResponse.json({
-      hint: banner + (await ensureValidMath(verifiedCorrection)).text,
-      level,
-      usage: { prompt: 0, completion: 0, total: 0, model: "verified" },
-      truncated: false,
-      mode: "correct",
-      debited_units: 0,
-      debit_status: "skipped",
-      free_hint_used: false,
-      similar_exam: examRef,
-      source,
-      chapitre: publishedChapter?.chapitre ?? null,
-      rag: emptyRag,
-    });
+  // Niveau 4 = corrigé : uniquement le corrigé VÉRIFIÉ (relu sur le PDF officiel),
+  // jamais une solution générée par l'IA. Sans corrigé vérifié, on le dit
+  // clairement à l'élève : pas d'appel IA, pas de débit.
+  if (level === 4) {
+    if (!isExplain && verifiedCorrection) {
+      return NextResponse.json({
+        hint: banner + (await ensureValidMath(verifiedCorrection)).text,
+        level,
+        usage: { prompt: 0, completion: 0, total: 0, model: "verified" },
+        truncated: false,
+        mode: "correct",
+        debited_units: 0,
+        debit_status: "skipped",
+        free_hint_used: false,
+        similar_exam: examRef,
+        source,
+        chapitre: publishedChapter?.chapitre ?? null,
+        rag: emptyRag,
+      });
+    }
+    return NextResponse.json(
+      {
+        error: ar
+          ? "التصحيح المُراجَع لهذا التمرين غير متوفر بعد. يمكنك طلب تلميح."
+          : "Le corrigé vérifié de cet exercice n'est pas encore disponible. Tu peux demander un indice.",
+        verified_unavailable: true,
+      },
+      { status: 404 },
+    );
   }
 
   // ─── 2c. Cache : réponse IA déjà générée pour la même demande ─────────
