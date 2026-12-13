@@ -215,7 +215,9 @@ export async function POST(req: NextRequest) {
   // jamais une solution générée par l'IA. Sans corrigé vérifié, on le dit
   // clairement à l'élève : pas d'appel IA, pas de débit.
   if (level === 4) {
-    if (!isExplain && verifiedCorrection) {
+    // Corrigé entier servi tel quel seulement pour l'exercice entier ; pour une
+    // sous-question, l'IA rédige la partie demandée en s'appuyant dessus.
+    if (!isExplain && verifiedCorrection && !focusQuestion?.trim()) {
       return NextResponse.json({
         hint: banner + (await ensureValidMath(verifiedCorrection)).text,
         level,
@@ -231,15 +233,8 @@ export async function POST(req: NextRequest) {
         rag: emptyRag,
       });
     }
-    return NextResponse.json(
-      {
-        error: ar
-          ? "التصحيح المُراجَع لهذا التمرين غير متوفر بعد. يمكنك طلب تلميح."
-          : "Le corrigé vérifié de cet exercice n'est pas encore disponible. Tu peux demander un indice.",
-        verified_unavailable: true,
-      },
-      { status: 404 },
-    );
+    // Pas de corrigé vérifié : l'IA rédige la correction complète (bandeau
+    // « non vérifié » inchangé, débit à l'usage comme avant).
   }
 
   // ─── 2c. Cache : réponse IA déjà générée pour la même demande ─────────
@@ -423,7 +418,7 @@ export async function POST(req: NextRequest) {
             role: "user" as const,
             content: buildUserPrompt(
               describeFigures(exercise),
-              level,
+              level === 4 ? 3 : level,
               previousHints,
               focusQuestion,
               treatAll,

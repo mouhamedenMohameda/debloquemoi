@@ -125,14 +125,14 @@ export default function HomeClient({
     1: { title: locale === "ar" ? "الفكرة العامة" : "Idée générale", icon: "💡", color: "from-amber-400 to-yellow-500" },
     2: { title: locale === "ar" ? "الخطوة التالية" : "Étape suivante", icon: "🔍", color: "from-sky-400 to-indigo-500" },
     3: { title: locale === "ar" ? "بداية الحساب" : "Calcul amorcé", icon: "✏️", color: "from-violet-400 to-indigo-500" },
-    4: { title: locale === "ar" ? "التصحيح المُراجَع" : "Corrigé vérifié", icon: "✅", color: "from-emerald-400 to-teal-500" },
+    4: { title: locale === "ar" ? "التصحيح الكامل" : "Correction complète", icon: "📘", color: "from-emerald-400 to-teal-500" },
   }), [locale]);
 
   const levelButtons = useMemo(() => ({
     1: locale === "ar" ? "أنا عالق — الفكرة" : "Je suis bloqué — l'idée",
     2: locale === "ar" ? "ما زلت عالقاً — الخطوة" : "Toujours bloqué — l'étape",
     3: locale === "ar" ? "ما زلت عالقاً — ابدأ الحساب" : "Encore bloqué — amorcer le calcul",
-    4: locale === "ar" ? "التصحيح المُراجَع" : "Corrigé vérifié",
+    4: locale === "ar" ? "عرض التصحيح" : "Voir la correction",
   }), [locale]);
 
   const HISTORY_KEY = historyKeyFor(userId);
@@ -583,7 +583,7 @@ export default function HomeClient({
   // Fan-out : un indice de niveau 1 (l'idée) pour CHAQUE sous-question détectée,
   // chacune dans son propre groupe ; l'élève monte ensuite niveau par niveau.
   async function askAllQuestions() {
-    const FAN_LEVEL: HintLevel = 1;
+    const FAN_LEVEL = 4 as const;
     if (subQuestions.length === 0) return;
     setLoading(true);
     setError(null);
@@ -592,8 +592,7 @@ export default function HomeClient({
       const focusLabel = locale === "ar" ? `السؤال ${q}` : `Question ${q}`;
       setFanProgress({ current: i + 1, total: subQuestions.length, label: q });
 
-      // Premier passage : l'idée (niveau 1) pour chaque sous-question ; le calcul
-      // amorcé (niveau 3) reste disponible ensuite, question par question.
+      // Une correction complète par sous-question.
       const existing = groups.find((g) => g.focusKey === focusLabel);
       if (existing?.hints.some((h) => h.level === FAN_LEVEL)) continue;
 
@@ -933,7 +932,7 @@ export default function HomeClient({
                     💡
                   </div>
                   <span className="mt-2 block text-xs font-bold text-slate-800 leading-tight">
-                    {locale === "ar" ? "تلميحات متتالية" : "Indices pas-à-pas"}
+                    {locale === "ar" ? "التصحيح الكامل" : "Correction complète"}
                   </span>
                   {mode === "correct" && (
                     <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-[8px] font-bold text-white">
@@ -1299,31 +1298,37 @@ export default function HomeClient({
                         </button>
                       ) : (
                         <>
-                          <button
-                            onClick={() => askHint()}
-                            disabled={loading || ocrLoading || !canAskMore || !canSubmit}
-                            className="group inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
-                          >
-                            {loading ? (
-                              <><Spinner /> {t.common.loading}</>
-                            ) : nextLevel ? (
-                              <>
-                                <span className="text-base">{levelLabels[nextLevel].icon}</span>
-                                <span>{levelButtons[nextLevel]}</span>
-                              </>
-                            ) : (
-                              t.home.btnLevelCompleted
-                            )}
-                          </button>
-
-                          {!hasSolution && canSubmit && mode === "correct" && (
+                          {mode === "correct" ? (
                             <button
                               onClick={() => askHint(4)}
-                              disabled={loading || ocrLoading}
-                              title={locale === "ar" ? "التصحيح الرسمي المُراجَع، إن وُجد" : "Le corrigé relu sur le sujet officiel, s'il existe"}
-                              className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100 active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                              disabled={loading || ocrLoading || hasSolution || !canSubmit}
+                              className="group inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
                             >
-                              {locale === "ar" ? "✅ التصحيح المُراجَع" : "✅ Corrigé vérifié"}
+                              {loading ? (
+                                <><Spinner /> {t.common.loading}</>
+                              ) : (
+                                <>
+                                  <span className="text-base">📘</span>
+                                  <span>{levelButtons[4]}</span>
+                                </>
+                              )}
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => askHint()}
+                              disabled={loading || ocrLoading || !canAskMore || !canSubmit}
+                              className="group inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
+                            >
+                              {loading ? (
+                                <><Spinner /> {t.common.loading}</>
+                              ) : nextLevel ? (
+                                <>
+                                  <span className="text-base">{levelLabels[nextLevel].icon}</span>
+                                  <span>{levelButtons[nextLevel]}</span>
+                                </>
+                              ) : (
+                                t.home.btnLevelCompleted
+                              )}
                             </button>
                           )}
                         </>
@@ -1343,7 +1348,7 @@ export default function HomeClient({
                 })()}
 
                 {/* Progression Bar */}
-                {canSubmit && mode === "correct" && (
+                {false && (
                   <div className="mt-3 flex items-center gap-2">
                     {([1, 2, 3] as const).map((lvl) => (
                       <div
@@ -1385,7 +1390,7 @@ export default function HomeClient({
                       </div>
                       <h2 className="mt-4 text-2xl font-black text-slate-800">كيف يعمل تطبيق "Débloque-moi" ؟</h2>
                       <p className="mt-2 text-sm text-slate-500 max-w-lg mx-auto leading-relaxed">
-                        مساعدك الشخصي في الرياضيات للباكالوريا الموريتانية (الشعبتان C وD): تلميحات تدريجية، وتصحيحات مُراجَعة من حوليات الباكالوريا.
+                        مساعدك الشخصي في الرياضيات للباكالوريا الموريتانية (الشعبتان C وD): تصحيحات كاملة ومفصّلة، وتصحيحات مُراجَعة من حوليات الباكالوريا.
                       </p>
                     </div>
 
@@ -1397,7 +1402,7 @@ export default function HomeClient({
                         </div>
                         <h3 className="mt-3 text-sm font-bold text-slate-800">اختر الدرس</h3>
                         <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                          حدد الدرس المطلوب لكي تتطابق التلميحات مع منهج الرياضيات للباكالوريا.
+                          حدد الدرس المطلوب لكي تتطابق التصحيحات مع منهج الرياضيات للباكالوريا.
                         </p>
                       </div>
 
@@ -1417,7 +1422,7 @@ export default function HomeClient({
                         </div>
                         <h3 className="mt-3 text-sm font-bold text-slate-800">حدد وضع العمل</h3>
                         <p className="mt-1.5 text-xs leading-relaxed text-slate-500 flex flex-col gap-1">
-                          <span>• <strong>تلميحات متتالية</strong> : للحصول على مساعدة خطوة بخطوة.</span>
+                          <span>• <strong>التصحيح الكامل</strong> : الحل كاملاً، مُحرَّراً ومفصّلاً.</span>
                           <span>• <strong>شرح ورقتي</strong> : لتدقيق وتصحيح محاولتك في الحل.</span>
                         </p>
                       </div>
@@ -1428,7 +1433,7 @@ export default function HomeClient({
                         </div>
                         <h3 className="mt-3 text-sm font-bold text-slate-800">احصل على المساعدة</h3>
                         <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                          انقر على الأزرار لطلب تلميحات تدريجية. لن نعطيك الإجابة مباشرة لكي نساعدك على التفكير السليم والتطور الذاتي !
+                          انقر على « عرض التصحيح » لتحصل على التصحيح الكامل للتمرين أو لكل سؤال. يظهر التصحيح الرسمي المُراجَع أولاً عندما يوجد.
                         </p>
                       </div>
 
@@ -1442,7 +1447,7 @@ export default function HomeClient({
                       </div>
                       <h2 className="mt-4 text-2xl font-black text-slate-800">Comment fonctionne Débloque-moi ?</h2>
                       <p className="mt-2 text-sm text-slate-500 max-w-lg mx-auto">
-                        Ton assistant de maths pour le Bac mauritanien (séries C et D) : des indices pas à pas et des corrigés vérifiés issus des annales. On t'aide à comprendre, on ne triche pas à ta place.
+                        Ton assistant de maths pour le Bac mauritanien (séries C et D) : la correction complète et détaillée de chaque exercice, et les corrigés vérifiés issus des annales.
                       </p>
                     </div>
 
@@ -1454,7 +1459,7 @@ export default function HomeClient({
                         </div>
                         <h3 className="mt-3 text-sm font-bold text-slate-800">Chapitre</h3>
                         <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                          Choisis le chapitre pour aligner les indices et les méthodes sur le programme officiel mauritanien.
+                          Choisis le chapitre pour aligner les corrections et les méthodes sur le programme officiel mauritanien.
                         </p>
                       </div>
 
@@ -1474,7 +1479,7 @@ export default function HomeClient({
                         </div>
                         <h3 className="mt-3 text-sm font-bold text-slate-800">Choisis ta méthode</h3>
                         <p className="mt-1.5 text-xs leading-relaxed text-slate-500 flex flex-col gap-1">
-                          <span>• <strong>Indices pas-à-pas</strong> : pour réfléchir par étapes.</span>
+                          <span>• <strong>Correction complète</strong> : la solution entière, rédigée et détaillée.</span>
                           <span>• <strong>Vérifier ma copie</strong> : pour analyser ton propre brouillon et repérer tes erreurs.</span>
                         </p>
                       </div>
@@ -1485,7 +1490,7 @@ export default function HomeClient({
                         </div>
                         <h3 className="mt-3 text-sm font-bold text-slate-800">Progresse intelligemment</h3>
                         <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                          Débloque les indices un à un. Nous ne donnons pas la réponse finale tout de suite pour te forcer à progresser de façon autonome !
+                          Clique sur « Voir la correction » pour l'exercice entier ou pour chaque question. Le corrigé officiel vérifié passe en premier quand il existe.
                         </p>
                       </div>
 

@@ -3,38 +3,6 @@ import type { Subject, Chapter } from "./subjects";
 export type HintLevel = 1 | 2 | 3;
 export type AppMode = "correct" | "explain";
 
-const LEVEL_INSTRUCTIONS: Record<HintLevel, string> = {
-  1: `C'est un INDICE LÉGER (niveau 1 sur 3) : l'IDÉE, PAS une correction.
-Pour chaque question à traiter :
-- 1 à 2 phrases, sous forme de QUESTIONS qui orientent l'élève vers la bonne notion.
-- Tu peux nommer la notion (ex. « suite géométrique », « forme exponentielle »), sans l'écrire en formule.
-- Exemple : « Que se passe-t-il si tu exprimes v_{n+1} à l'aide de v_n ? Quel type de suite reconnais-tu alors ? »
-INTERDIT : toute formule, toute expression appliquée à l'exercice, tout calcul, tout résultat (même intermédiaire), tout plan de résolution étape par étape, la section "📋 Données".`,
-
-  2: `C'est un INDICE PRÉCIS (niveau 2 sur 3) : QUOI FAIRE, PAS une correction.
-Pour chaque question à traiter :
-- 2 à 4 phrases.
-- Dis quelle propriété ou quel théorème utiliser (son nom et ce qu'il dit, en mots) et quelle est la PREMIÈRE étape à faire.
-- Une seule étape : ne déroule pas la suite du raisonnement.
-INTERDIT : écrire le calcul, écrire une expression obtenue (ex. « v_{n+1} = … »), toute valeur ou raison numérique trouvée, le résultat, le plan complet de la solution, la section "📋 Données".`,
-
-  3: `C'est un CALCUL AMORCÉ (niveau 3 sur 3), PAS une correction.
-RÈGLE DURE, pour TOUTE ta réponse (tout l'exercice, pas seulement une question) : tu écris AU PLUS UNE égalité de calcul posée avec les données de l'exercice. C'est la PREMIÈRE ligne du calcul, jamais son aboutissement. Ensuite « … » et une question à l'élève.
-Pour chaque question à traiter :
-- Rappelle en UNE phrase la formule, la définition ou le théorème à utiliser.
-- Pour une seule question au plus, pose la première égalité (substitution des données), puis « … ».
-- Pour les autres questions : seulement la formule ou la méthode en mots, sans l'appliquer.
-- 5 lignes au maximum par question.
-INTERDIT, même sans calcul numérique : l'expression finale (ex. « v_n = (v_0)·q^n » avec les valeurs, « u_n = … »), la relation obtenue au bout d'un calcul (ex. « v_{n+1} = q·v_n »), la raison, la limite ou toute valeur numérique trouvée, un enchaînement de deux égalités ou plus, les calculs menés jusqu'au bout, la section "📋 Données".
-Exemple de bonne sortie (suite w_0 = 5, w_{n+1} = 2w_n − 3, t_n = w_n − 3) :
-« Q1 — Pour montrer qu'une suite est géométrique, on exprime t_{n+1} en fonction de t_n.
-t_{n+1} = w_{n+1} − 3 = … À toi de remplacer w_{n+1} et de faire apparaître t_n : que vaut le coefficient ?
-Q2 — Une suite géométrique s'écrit avec son premier terme et sa raison (t_n = t_0 × q^n). Quels sont ici t_0 et q ? Déduis-en ensuite w_n. »
-Si tu hésites entre en dire trop ou trop peu : dis-en moins.`,
-};
-
-/** Règle commune : la réponse finale n'est donnée par aucun niveau. */
-const FINAL_ANSWER_RULE = `Si l'élève demande la réponse finale ou la correction complète, refuse poliment et renvoie-le au bouton « Corrigé vérifié ».`;
 
 function ragBlock(ragContext?: string, lowConfidence?: boolean): string {
   if (!ragContext || ragContext.trim().length === 0) {
@@ -87,9 +55,7 @@ export function buildSystemPrompt(
     ``,
     ragBlock(ragContext, lowConfidence),
     `=== TYPE DE RÉPONSE ===`,
-    `Le message de l'élève contient un bloc « TA TÂCHE » qui fixe le type de réponse (INDICE ou CALCUL AMORCÉ) et les questions à traiter. Tu le respectes à la lettre, il prime sur toute autre consigne :`,
-    `- un INDICE ne contient jamais la solution ;`,
-    `- un CALCUL AMORCÉ s'arrête avant le résultat final : aucun niveau ne donne la réponse finale.`,
+    `Le message de l'élève contient un bloc « TA TÂCHE » qui fixe les questions à traiter. Tu le respectes à la lettre, il prime sur toute autre consigne : tu rédiges la correction complète, juste et détaillée, sans rien inventer.`,
     ``,
     `=== PROTOCOLE DE LECTURE OBLIGATOIRE ===`,
     `Avant de répondre, tu DOIS :`,
@@ -118,42 +84,38 @@ export function buildSystemPrompt(
     .join("\n");
 }
 
-const TASK_LABEL: Record<HintLevel, string> = {
-  1: "INDICE LÉGER (niveau 1 sur 3) — pas de solution",
-  2: "INDICE PRÉCIS (niveau 2 sur 3) — pas de solution",
-  3: "CALCUL AMORCÉ (niveau 3 sur 3) — pas de solution, pas de résultat final",
-};
+// Correction en UNE étape : chaque demande renvoie la correction complète.
+// (HintLevel est conservé pour la compatibilité des clients et de l'historique.)
+const FULL_CORRECTION = `C'est la CORRECTION COMPLÈTE, rédigée comme une copie modèle du bac.
+Pour chaque question à traiter :
+1. Rappelle en une phrase la méthode et, la première fois, le théorème ou la formule utilisés (énoncé complet).
+2. Fais TOUS les calculs, ligne par ligne, sans sauter d'étape ; chaque affirmation est justifiée.
+3. Termine par le résultat de la question, mis en évidence en gras.
+4. Ajoute une vérification courte quand elle est utile (valeur testée, cohérence du signe, cas particulier).
+Les formules sont en LaTeX ($...$ et $$...$$). Pas d'introduction ni de conclusion générale.
+Si l'énoncé est incomplet ou illisible pour une question, dis-le et n'invente aucune donnée.
+Pour un QCM, donne la bonne réponse et justifie-la (et pourquoi les autres sont fausses si c'est rapide).
+Si une question n'a pas de solution (hypothèse contradictoire), montre-le au lieu d'inventer un résultat.`;
 
-/**
- * Bloc « TA TÂCHE » : une consigne unique, sans ambiguïté, pour chaque
- * combinaison (niveau d'aide × portée). La portée vient du focus :
- *   - focus renseigné  → UNE question (bouton d'une question, fan-out) ;
- *   - pas de focus     → TOUTES les questions de l'énoncé.
- */
-function buildTaskBlock(level: HintLevel, focus: string | undefined): string {
+function buildTaskBlock(_level: HintLevel, focus: string | undefined): string {
   const scope = focus
     ? `UNIQUEMENT la partie « ${focus} » de l'énoncé. N'aborde aucune autre question. Si tu as besoin du résultat d'une question précédente, écris : "*On admet le résultat de la question X : ...*" sans le redémontrer.`
     : "TOUTES les questions de l'énoncé, dans l'ordre, sans en sauter aucune (y compris les sous-questions a), b)…).";
 
-  let format: string;
-  if (focus) {
-    format = `L'indice pour « ${focus} » uniquement, sans titre.`;
-  } else {
-    format = `CHAQUE question sous son titre, avec la numérotation de l'énoncé : \`## Question 1°\`, \`## Question 2° a)\`…, suivi de son indice.
-Aucune question sans indice. Pas de section "📋 Données", pas d'introduction ni de conclusion.
-Si l'énoncé ne contient qu'une seule question, donne l'indice sans titre.`;
-  }
+  const format = focus
+    ? `La correction de « ${focus} » uniquement, sans titre.`
+    : `CHAQUE question sous son titre, avec la numérotation de l'énoncé : \`## Question 1°\`, \`## Question 2° a)\`…, suivi de sa correction.
+Aucune question sans correction. Si l'énoncé ne contient qu'une seule question, corrige-la sans titre.`;
 
   return `=== TA TÂCHE (obligatoire, prioritaire sur tout le reste) ===
-Type de réponse : ${TASK_LABEL[level]}
+Type de réponse : CORRECTION COMPLÈTE, détaillée et structurée
 Questions à traiter : ${scope}
 
 Format de la réponse :
 ${format}
 
-Règles du type de réponse :
-${LEVEL_INSTRUCTIONS[level]}
-${FINAL_ANSWER_RULE}
+Règles :
+${FULL_CORRECTION}
 === FIN DE LA TÂCHE ===`;
 }
 
@@ -170,8 +132,8 @@ export function buildUserPrompt(
   const history =
     previousHints.length === 0
       ? ""
-      : `\n\nIndices déjà donnés (NE TE RÉPÈTE PAS : va un cran plus loin, sans donner la solution) :\n${previousHints
-          .map((h, i) => `--- Indice ${i + 1} ---\n${h}`)
+      : `\n\nAides déjà données à l'élève (pour information ; donne quand même la correction complète) :\n${previousHints
+          .map((h, i) => `--- Aide ${i + 1} ---\n${h}`)
           .join("\n\n")}`;
 
   return `Énoncé :
