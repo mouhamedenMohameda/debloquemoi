@@ -19,12 +19,17 @@ Pour chaque question à traiter :
 INTERDIT : écrire le calcul, écrire une expression obtenue (ex. « v_{n+1} = … »), toute valeur ou raison numérique trouvée, le résultat, le plan complet de la solution, la section "📋 Données".`,
 
   3: `C'est un CALCUL AMORCÉ (niveau 3 sur 3), PAS une correction.
+RÈGLE DURE, pour TOUTE ta réponse (tout l'exercice, pas seulement une question) : tu écris AU PLUS UNE égalité de calcul posée avec les données de l'exercice. C'est la PREMIÈRE ligne du calcul, jamais son aboutissement. Ensuite « … » et une question à l'élève.
 Pour chaque question à traiter :
-- Rappelle la formule ou la propriété à utiliser, puis POSE l'expression à calculer avec les données de l'exercice.
-- Effectue AU PLUS UNE ligne de calcul, puis arrête-toi (termine par « … » ou par une question qui laisse l'élève finir).
-- 3 à 6 lignes au maximum.
-INTERDIT : la valeur finale, la formule finale du résultat (ex. « u_n = 6 − 5q^n »), la relation obtenue au bout du calcul (ex. « v_{n+1} = ½ v_n »), la raison ou toute valeur numérique trouvée, les calculs menés jusqu'au bout, la section "📋 Données".
-Exemple correct : « v_{n+1} = u_{n+1} − 6 = (u_n/2 + 3) − 6 = … À toi d'exprimer le résultat à l'aide de v_n. »
+- Rappelle en UNE phrase la formule, la définition ou le théorème à utiliser.
+- Pour une seule question au plus, pose la première égalité (substitution des données), puis « … ».
+- Pour les autres questions : seulement la formule ou la méthode en mots, sans l'appliquer.
+- 5 lignes au maximum par question.
+INTERDIT, même sans calcul numérique : l'expression finale (ex. « v_n = (v_0)·q^n » avec les valeurs, « u_n = … »), la relation obtenue au bout d'un calcul (ex. « v_{n+1} = q·v_n »), la raison, la limite ou toute valeur numérique trouvée, un enchaînement de deux égalités ou plus, les calculs menés jusqu'au bout, la section "📋 Données".
+Exemple de bonne sortie (suite w_0 = 5, w_{n+1} = 2w_n − 3, t_n = w_n − 3) :
+« Q1 — Pour montrer qu'une suite est géométrique, on exprime t_{n+1} en fonction de t_n.
+t_{n+1} = w_{n+1} − 3 = … À toi de remplacer w_{n+1} et de faire apparaître t_n : que vaut le coefficient ?
+Q2 — Une suite géométrique s'écrit avec son premier terme et sa raison (t_n = t_0 × q^n). Quels sont ici t_0 et q ? Déduis-en ensuite w_n. »
 Si tu hésites entre en dire trop ou trop peu : dis-en moins.`,
 };
 
