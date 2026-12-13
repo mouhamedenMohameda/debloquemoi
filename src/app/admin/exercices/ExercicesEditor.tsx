@@ -57,6 +57,8 @@ type Stats = {
   validated_pct: number;
   skeletons: number;
   filled: number;
+  scope?: string;
+  with_correction?: number;
   by_matiere: Record<string, number>;
   by_filiere: Record<string, number>;
 };
@@ -280,8 +282,12 @@ export function ExercicesEditor() {
         <h1 className="text-2xl font-extrabold text-slate-900">Exercices Bac · admin</h1>
         {stats && (
           <div className="text-sm text-slate-600">
+            {stats.scope === "math" && <span className="font-semibold text-slate-700">Maths C + D :</span>}{" "}
             <span className="font-semibold text-slate-900">{stats.total}</span> total ·{" "}
             <span className="font-semibold text-emerald-700">{stats.validated}</span> validés ({stats.validated_pct.toFixed(0)} %) ·{" "}
+            {stats.with_correction != null && (
+              <><span className="font-semibold text-indigo-700">{stats.with_correction}</span> avec correction ·{" "}</>
+            )}
             <span className="font-semibold text-slate-500">{stats.skeletons}</span> squelettes vides ·{" "}
             <span className="font-semibold text-amber-700">{stats.remaining}</span> restants
           </div>

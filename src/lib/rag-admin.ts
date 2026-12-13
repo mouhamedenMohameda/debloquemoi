@@ -75,6 +75,8 @@ export type AdminStats = {
   validated: number;
   remaining: number;
   validated_pct: number;
+  scope?: string;
+  with_correction?: number;
   by_matiere: Record<string, number>;
   by_year: Record<string, number>;
   top_chapitres: Record<string, number>;
@@ -198,6 +200,9 @@ export type NotionListResponse = {
     total_notions: number;
     with_course: number;
     without_course: number;
+    /** notions retenues dans les chapitres (le vrai périmètre des cours) */
+    chapter_notions?: number;
+    chapter_notions_with_course?: number;
   };
 };
 

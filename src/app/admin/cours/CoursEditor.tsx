@@ -34,6 +34,9 @@ type NotionListResponse = {
     total_notions: number;
     with_course: number;
     without_course: number;
+    /** notions retenues dans les chapitres (le vrai périmètre des cours) */
+    chapter_notions?: number;
+    chapter_notions_with_course?: number;
   };
 };
 
@@ -247,7 +250,9 @@ export function CoursEditor() {
               Génère et édite un cours Markdown + LaTeX par notion.{" "}
               {listMeta && (
                 <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-                  {listMeta.with_course}/{listMeta.total_notions} avec cours
+                  {listMeta.chapter_notions != null
+                    ? `${listMeta.chapter_notions_with_course}/${listMeta.chapter_notions} notions des chapitres avec cours`
+                    : `${listMeta.with_course}/${listMeta.total_notions} avec cours`}
                 </span>
               )}
             </p>
