@@ -580,9 +580,10 @@ export default function HomeClient({
     return () => window.removeEventListener("paste", onPaste);
   }, [queueImage]);
 
-  // Fan-out : génère la solution complète de CHAQUE sous-question détectée,
-  // chacune dans son propre groupe. Bien meilleur que de demander une mégarépoinse.
+  // Fan-out : un indice de niveau 1 (l'idée) pour CHAQUE sous-question détectée,
+  // chacune dans son propre groupe ; l'élève monte ensuite niveau par niveau.
   async function askAllQuestions() {
+    const FAN_LEVEL: HintLevel = 1;
     if (subQuestions.length === 0) return;
     setLoading(true);
     setError(null);
@@ -591,9 +592,10 @@ export default function HomeClient({
       const focusLabel = locale === "ar" ? `السؤال ${q}` : `Question ${q}`;
       setFanProgress({ current: i + 1, total: subQuestions.length, label: q });
 
-      // Si cette question a déjà une solution (niveau 3), on saute.
+      // Premier passage : l'idée (niveau 1) pour chaque sous-question ; le calcul
+      // amorcé (niveau 3) reste disponible ensuite, question par question.
       const existing = groups.find((g) => g.focusKey === focusLabel);
-      if (existing?.hints.some((h) => h.level === 3)) continue;
+      if (existing?.hints.some((h) => h.level === FAN_LEVEL)) continue;
 
       try {
         const res = await fetch("/api/hint", {
@@ -603,7 +605,7 @@ export default function HomeClient({
             exercise,
             subjectId,
             chapterId,
-            level: 3,
+            level: FAN_LEVEL,
             previousHints: [],
             focusQuestion: focusLabel,
             treatAll: false,
@@ -616,7 +618,7 @@ export default function HomeClient({
         }
         router.refresh();
         const newHint: Hint = {
-          level: 3,
+          level: FAN_LEVEL,
           text: data.hint,
           usage: data.usage,
           similarExam: data.similar_exam ?? null,
@@ -631,7 +633,7 @@ export default function HomeClient({
             ];
           }
           const newHints = [
-            ...prev[idx].hints.filter((h) => h.level !== 3),
+            ...prev[idx].hints.filter((h) => h.level !== FAN_LEVEL),
             newHint,
           ].sort((a, b) => a.level - b.level);
           const copy = [...prev];

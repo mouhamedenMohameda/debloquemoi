@@ -4,29 +4,32 @@ export type HintLevel = 1 | 2 | 3;
 export type AppMode = "correct" | "explain";
 
 const LEVEL_INSTRUCTIONS: Record<HintLevel, string> = {
-  1: `C'est un INDICE LÉGER (niveau 1 sur 3), PAS une correction.
+  1: `C'est un INDICE LÉGER (niveau 1 sur 3) : l'IDÉE, PAS une correction.
 Pour chaque question à traiter :
-- 1 à 2 phrases.
-- Oriente vers la bonne notion, de préférence par une question.
-- Si tu évoques une propriété, **nomme-la explicitement** (pas d'allusion vague).
-- Exemple : "As-tu pensé à écrire z sous forme trigonométrique ? Que devient |z|² alors ?"
-INTERDIT : tout calcul, toute formule complète appliquée à l'exercice, tout résultat, toute rédaction de la solution, la section "📋 Données".`,
+- 1 à 2 phrases, sous forme de QUESTIONS qui orientent l'élève vers la bonne notion.
+- Tu peux nommer la notion (ex. « suite géométrique », « forme exponentielle »), sans l'écrire en formule.
+- Exemple : « Que se passe-t-il si tu exprimes v_{n+1} à l'aide de v_n ? Quel type de suite reconnais-tu alors ? »
+INTERDIT : toute formule, toute expression appliquée à l'exercice, tout calcul, tout résultat (même intermédiaire), tout plan de résolution étape par étape, la section "📋 Données".`,
 
-  2: `C'est un INDICE PRÉCIS (niveau 2 sur 3), PAS une correction.
+  2: `C'est un INDICE PRÉCIS (niveau 2 sur 3) : QUOI FAIRE, PAS une correction.
 Pour chaque question à traiter :
-- 2 à 5 phrases.
-- Énonce **explicitement** le théorème, la définition ou la formule à utiliser (nom + énoncé complet).
-- Indique la première étape concrète.
-INTERDIT : le résultat final, les calculs menés jusqu'au bout, la rédaction complète de la solution, la section "📋 Données".`,
+- 2 à 4 phrases.
+- Dis quelle propriété ou quel théorème utiliser (son nom et ce qu'il dit, en mots) et quelle est la PREMIÈRE étape à faire.
+- Une seule étape : ne déroule pas la suite du raisonnement.
+INTERDIT : écrire le calcul, écrire une expression obtenue (ex. « v_{n+1} = … »), toute valeur ou raison numérique trouvée, le résultat, le plan complet de la solution, la section "📋 Données".`,
 
   3: `C'est un CALCUL AMORCÉ (niveau 3 sur 3), PAS une correction.
 Pour chaque question à traiter :
-- Rappelle la propriété ou la formule à utiliser, puis pose l'expression à calculer avec les données de l'exercice.
-- Effectue au plus la première ligne de calcul, puis arrête-toi (termine par « … » ou par une question qui laisse l'élève finir).
+- Rappelle la formule ou la propriété à utiliser, puis POSE l'expression à calculer avec les données de l'exercice.
+- Effectue AU PLUS UNE ligne de calcul, puis arrête-toi (termine par « … » ou par une question qui laisse l'élève finir).
 - 3 à 6 lignes au maximum.
-INTERDIT : le résultat final de la question, les calculs menés jusqu'au bout, la rédaction complète de la solution, la section "📋 Données".
+INTERDIT : la valeur finale, la formule finale du résultat (ex. « u_n = 6 − 5q^n »), la relation obtenue au bout du calcul (ex. « v_{n+1} = ½ v_n »), la raison ou toute valeur numérique trouvée, les calculs menés jusqu'au bout, la section "📋 Données".
+Exemple correct : « v_{n+1} = u_{n+1} − 6 = (u_n/2 + 3) − 6 = … À toi d'exprimer le résultat à l'aide de v_n. »
 Si tu hésites entre en dire trop ou trop peu : dis-en moins.`,
 };
+
+/** Règle commune : la réponse finale n'est donnée par aucun niveau. */
+const FINAL_ANSWER_RULE = `Si l'élève demande la réponse finale ou la correction complète, refuse poliment et renvoie-le au bouton « Corrigé vérifié ».`;
 
 function ragBlock(ragContext?: string, lowConfidence?: boolean): string {
   if (!ragContext || ragContext.trim().length === 0) {
@@ -145,6 +148,7 @@ ${format}
 
 Règles du type de réponse :
 ${LEVEL_INSTRUCTIONS[level]}
+${FINAL_ANSWER_RULE}
 === FIN DE LA TÂCHE ===`;
 }
 
