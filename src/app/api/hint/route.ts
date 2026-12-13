@@ -164,46 +164,18 @@ export async function POST(req: NextRequest) {
         ? `> ✅ **مُراجَع — ${examRefShown}.** تعتمد هذه المساعدة على التصحيح المُراجَع.\n\n`
         : `> ✅ **Vérifié — ${examRef}.** Cette aide s'appuie sur le corrigé vérifié de cet exercice.\n\n`;
     }
-    const lines: string[] = [];
-    if (examRef) {
-      lines.push(
-        ar
-          ? `✅ **موضوع باكالوريا معروف — ${examRefShown}.** تصحيحه المُراجَع غير متوفر بعد.`
-          : `✅ **Sujet du bac reconnu — ${examRef}.** Son corrigé vérifié n'est pas encore disponible.`,
-      );
-    }
-    lines.push(
-      ar
-        ? "⚠️ **غير مُراجَع** — جواب مولَّد بالذكاء الاصطناعي ولم تتم مقارنته بالموضوع الرسمي."
-        : "⚠️ **non vérifié** — réponse générée par l'IA, pas comparée au sujet officiel.",
-    );
-    if (publishedChapter) {
-      const years = (publishedChapter.notions ?? [])
-        .filter((n) => n.years.length > 0)
-        .slice(0, 3)
-        .map((n) => `${n.label} (${n.years.join(", ")})`);
-      if (years.length) {
-        lines.push(
-          ar
-            ? `في الباكالوريا (شعبة ${filiere})، جاءت هذه المفاهيم: ${years.join(" · ")}. تجدها في «حولياتي».`
-            : `Au bac (série ${filiere}), ces notions sont tombées : ${years.join(" · ")}. Retrouve-les dans « Mes annales ».`,
-        );
-      }
-    } else if (analysis?.status === "not_published" && analysis.chapitre) {
-      lines.push(
-        ar
-          ? `الحوليات المُراجَعة لفصل «${analysis.chapitre}» غير متوفرة بعد للشعبة ${filiere}.`
-          : `Les annales vérifiées du chapitre « ${analysis.chapitre} » ne sont pas encore disponibles pour la série ${filiere}.`,
-      );
-    } else if (!filiere) {
-      lines.push(
-        ar
-          ? "اختر شعبتك في «حولياتي» لتجد مواضيع الباكالوريا المُراجَعة."
-          : "Choisis ta série dans « Mes annales » pour retrouver les sujets du bac vérifiés.",
-      );
-    }
-    return lines.map((l) => `> ${l}`).join("\n>\n") + "\n\n";
+    // Une seule ligne courte : la correction commence tout de suite après.
+    return ar
+      ? "> ⚠️ **غير مُراجَع** — تصحيح كتبه الذكاء الاصطناعي.\n\n"
+      : "> ⚠️ **non vérifié** — correction rédigée par l'IA.\n\n";
   })();
+  // Renvoi discret vers les annales, en bas, seulement s'il y a une correspondance.
+  const footer =
+    publishedChapter && (publishedChapter.notions ?? []).some((n) => n.years.length > 0)
+      ? ar
+        ? "\n\n---\n*سبق أن جاء في الباكالوريا : انظر «حولياتي».*"
+        : "\n\n---\n*Déjà tombé au bac : voir « Mes annales ».*"
+      : "";
 
   const emptyRag = {
     low_confidence: false,
@@ -219,7 +191,7 @@ export async function POST(req: NextRequest) {
     // sous-question, l'IA rédige la partie demandée en s'appuyant dessus.
     if (!isExplain && verifiedCorrection && !focusQuestion?.trim()) {
       return NextResponse.json({
-        hint: banner + (await ensureValidMath(verifiedCorrection)).text,
+        hint: banner + (await ensureValidMath(verifiedCorrection)).text + footer,
         level,
         usage: { prompt: 0, completion: 0, total: 0, model: "verified" },
         truncated: false,
@@ -259,7 +231,7 @@ export async function POST(req: NextRequest) {
   const cached = await getCachedHint(cacheKey);
   if (cached) {
     return NextResponse.json({
-      hint: banner + (await ensureValidMath(cached.content)).text,
+      hint: banner + (await ensureValidMath(cached.content)).text + footer,
       level,
       usage: { prompt: 0, completion: 0, total: 0, model: "cache" },
       truncated: false,
@@ -515,7 +487,7 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({
-    hint: banner + content,
+    hint: banner + content + footer,
     level,
     usage,
     truncated: finishReason === "length",
