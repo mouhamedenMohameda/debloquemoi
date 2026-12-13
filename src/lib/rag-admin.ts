@@ -47,6 +47,8 @@ export type ExerciceFull = {
   donnees_fournies?: Record<string, unknown>;
   validated_by_admin?: boolean;
   correction_officielle?: boolean;
+  figures_enonce?: { id: string; url: string; legende: string; legende_ar: string; alt: string }[];
+  figures_correction?: { id: string; url: string; legende: string; legende_ar: string; alt: string }[];
   is_skeleton?: boolean;
   updated_at?: string;
 };

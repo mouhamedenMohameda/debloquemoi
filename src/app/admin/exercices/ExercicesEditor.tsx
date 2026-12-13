@@ -48,7 +48,11 @@ type Full = {
   is_skeleton?: boolean;
   validated_by_admin?: boolean;
   correction_officielle?: boolean;
+  figures_enonce?: Figure[];
+  figures_correction?: Figure[];
 };
+
+type Figure = { id: string; url: string; legende: string; legende_ar: string; alt: string };
 
 type Stats = {
   total: number;
@@ -515,6 +519,12 @@ export function ExercicesEditor() {
                 mode={previewMode}
               />
 
+              <FiguresEditor
+                title="Figures de l'énoncé"
+                value={current.figures_enonce ?? []}
+                onSave={(v) => doPatch({ figures_enonce: v })}
+              />
+
               {/* Correction */}
               <MathTextField
                 label="Correction (solution rédigée)"
@@ -522,6 +532,12 @@ export function ExercicesEditor() {
                 onChange={(v) => updateDraft({ correction: v })}
                 placeholder="Colle la correction officielle (style IPN). LaTeX OK avec $...$ et $$...$$."
                 mode={previewMode}
+              />
+
+              <FiguresEditor
+                title="Figures de la correction"
+                value={current.figures_correction ?? []}
+                onSave={(v) => doPatch({ figures_correction: v })}
               />
 
               {/* Validé + nav + suppression */}
@@ -786,6 +802,113 @@ function NotionsEditor({
           placeholder="+ ajouter une notion (Entrée)"
           className="min-w-[180px] flex-1 border-0 px-1 py-0.5 text-sm outline-none"
         />
+      </div>
+    </div>
+  );
+}
+
+
+// ─── Figures (dessins) d'un exercice ─────────────────────────────────────────
+function FiguresEditor({
+  title,
+  value,
+  onSave,
+}: {
+  title: string;
+  value: Figure[];
+  onSave: (v: Figure[]) => Promise<void> | void;
+}) {
+  const [list, setList] = useState<Figure[]>(value);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const valueKey = JSON.stringify(value);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setList(value), [valueKey]);
+
+  async function upload(file: File) {
+    setErr(null);
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+      setErr("Format refusé : PNG, JPEG ou WebP seulement.");
+      return;
+    }
+    if (file.size > 6_000_000) {
+      setErr("Image trop lourde (max 1,5 Mo).");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/figures", { method: "POST", body: file });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || res.statusText);
+      const next = [...list, { id: j.name, url: j.url, legende: "", legende_ar: "", alt: "" }];
+      setList(next);
+      await onSave(next);
+    } catch (e) {
+      setErr(String(e instanceof Error ? e.message : e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function edit(i: number, patch: Partial<Figure>) {
+    setList((l) => l.map((f, k) => (k === i ? { ...f, ...patch } : f)));
+  }
+  async function move(i: number, d: -1 | 1) {
+    const j = i + d;
+    if (j < 0 || j >= list.length) return;
+    const next = [...list];
+    [next[i], next[j]] = [next[j], next[i]];
+    setList(next);
+    await onSave(next);
+  }
+  async function remove(i: number) {
+    if (!confirm("Retirer cette figure de l'exercice ?")) return;
+    const next = list.filter((_, k) => k !== i);
+    setList(next);
+    await onSave(next);
+  }
+
+  return (
+    <div className="rounded-lg border border-dashed border-slate-300 p-3">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-sm font-semibold text-slate-700">🖼 {title}</span>
+        <label className="cursor-pointer rounded-full border border-indigo-300 px-3 py-1 text-xs text-indigo-700 hover:bg-indigo-50">
+          {busy ? "Envoi…" : "+ Ajouter une figure"}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            disabled={busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void upload(f);
+            }}
+          />
+        </label>
+      </div>
+      {err && <p className="mb-2 text-xs text-rose-600">{err}</p>}
+      {list.length === 0 && <p className="text-xs text-slate-400">Aucune figure.</p>}
+      <div className="space-y-3">
+        {list.map((f, i) => (
+          <div key={f.id + i} className="flex gap-3 rounded border border-slate-200 p-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={f.url} alt={f.alt} className="h-24 w-32 flex-none rounded bg-white object-contain" />
+            <div className="flex flex-1 flex-col gap-1 text-xs">
+              <input className="rounded border-slate-300 text-xs" placeholder="Légende (FR)"
+                value={f.legende} onChange={(e) => edit(i, { legende: e.target.value })} onBlur={() => onSave(list)} />
+              <input className="rounded border-slate-300 text-xs" dir="rtl" placeholder="التعليق (AR)"
+                value={f.legende_ar} onChange={(e) => edit(i, { legende_ar: e.target.value })} onBlur={() => onSave(list)} />
+              <input className="rounded border-slate-300 text-xs" placeholder="Description pour l'IA et l'accessibilité (ce que montre la figure)"
+                value={f.alt} onChange={(e) => edit(i, { alt: e.target.value })} onBlur={() => onSave(list)} />
+              <div className="flex gap-2">
+                <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="text-slate-500 disabled:opacity-30">↑</button>
+                <button type="button" onClick={() => move(i, 1)} disabled={i === list.length - 1} className="text-slate-500 disabled:opacity-30">↓</button>
+                <button type="button" onClick={() => remove(i)} className="ml-auto text-rose-600">🗑 Retirer</button>
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

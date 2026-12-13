@@ -44,3 +44,8 @@ export function useTranslation() {
   }
   return context;
 }
+
+/** Locale courante, ou "fr" hors du provider (ne lève jamais). */
+export function useLocaleOptional(): Locale {
+  return useContext(LanguageContext)?.locale ?? ("fr" as Locale);
+}

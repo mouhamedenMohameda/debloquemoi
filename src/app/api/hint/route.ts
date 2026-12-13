@@ -352,6 +352,12 @@ export async function POST(req: NextRequest) {
   // ─── 4. Contexte : UNIQUEMENT du contenu vérifié ─────────────────────
   // Plus d'extraits de corrigés non vérifiés : ils pouvaient faire citer à
   // l'IA des sujets ou des années non contrôlés.
+  // Les figures n'arrivent à l'IA que sous forme de description texte.
+  const describeFigures = (t: string) =>
+    t.replace(/!\[([^\]]*)\]\(\/api\/figures\/[^\s)]+(?:\s+"([^"]*)")?\)/g, (_m, leg: string, title?: string) => {
+      const alt = (title ?? "").split("|")[1]?.trim();
+      return `[FIGURE — tu ne la vois pas, tu n'as que sa description : ${[leg, alt].filter(Boolean).join(" ; ") || "sans description"}. Ne dis jamais que tu vois la figure.]`;
+    });
   const ragContext = verifiedCorrection
     ? [
         unofficialCorrection
@@ -362,7 +368,7 @@ export async function POST(req: NextRequest) {
           : "C'est la correction validée par un professeur pour CET exercice.",
         "Appuie-toi dessus et ne la contredis jamais.",
         "",
-        verifiedCorrection,
+        describeFigures(verifiedCorrection),
         "",
       ].join("\n")
     : "";
@@ -402,8 +408,8 @@ export async function POST(req: NextRequest) {
           {
             role: "user" as const,
             content: buildExplainUserPrompt(
-              exercise,
-              trimmedCorrection!,
+              describeFigures(exercise),
+              describeFigures(trimmedCorrection!),
               focusQuestion,
             ),
           },
@@ -416,7 +422,7 @@ export async function POST(req: NextRequest) {
           {
             role: "user" as const,
             content: buildUserPrompt(
-              exercise,
+              describeFigures(exercise),
               level,
               previousHints,
               focusQuestion,

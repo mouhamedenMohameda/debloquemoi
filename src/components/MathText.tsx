@@ -1,6 +1,7 @@
 "use client";
 
 import { Component, useMemo, type ReactNode } from "react";
+import { useLocaleOptional } from "@/components/LanguageProvider";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -28,6 +29,7 @@ import { sanitizeLatex, KATEX_MACROS } from "@/lib/latex-sanitize";
  */
 export function MathText({ text }: { text: string }) {
   const normalized = useMemo(() => sanitizeLatex(text), [text]);
+  const ar = useLocaleOptional() === "ar";
 
   return (
     <MathErrorBoundary fallback={text}>
@@ -98,16 +100,31 @@ export function MathText({ text }: { text: string }) {
               );
             },
             hr: () => <hr className="my-4 border-slate-200" />,
-            // Figures des énoncés (servies depuis public/static/figures/…).
-            img: ({ src, alt }) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={typeof src === "string" ? src : undefined}
-                alt={alt ?? ""}
-                loading="lazy"
-                className="mx-auto my-3 block h-auto max-w-full rounded-lg border border-slate-200 bg-white"
-              />
-            ),
+            // Figures : uniquement nos propres images (static/ ou /api/figures/).
+            // Markdown : ![légende FR](/api/figures/x.png "légende AR|texte alternatif")
+            img: ({ src, alt, title }) => {
+              const url = typeof src === "string" ? src : "";
+              if (!url.startsWith("/static/") && !url.startsWith("/api/figures/")) return null;
+              const [legAr = "", altText = ""] = (title ?? "").split("|");
+              const caption = (ar && legAr.trim()) || alt || "";
+              return (
+                <span className="my-3 block text-center">
+                  <a href={url} target="_blank" rel="noopener" title={ar ? "تكبير" : "Agrandir"}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={url}
+                      alt={altText.trim() || caption}
+                      loading="lazy"
+                      decoding="async"
+                      className="mx-auto block h-auto max-h-[70vh] max-w-full cursor-zoom-in rounded-lg border border-slate-200 bg-white"
+                    />
+                  </a>
+                  {caption && caption !== "Figure" && (
+                    <span className="mt-1 block text-xs italic text-slate-500">{caption}</span>
+                  )}
+                </span>
+              );
+            },
             table: ({ children }) => (
               <div className="my-3 overflow-x-auto">
                 <table className="min-w-full border-collapse text-sm">
