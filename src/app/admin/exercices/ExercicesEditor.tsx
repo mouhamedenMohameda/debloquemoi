@@ -78,7 +78,7 @@ const SESSIONS = ["Normale", "Complémentaire"] as const;
 
 export function ExercicesEditor() {
   // ── Filtres
-  const [matiere, setMatiere] = useState<string>("");
+  const [matiere, setMatiere] = useState<string>("math");
   const [filiere, setFiliere] = useState<string>("");
   const [onlyUnvalidated, setOnlyUnvalidated] = useState(true);
   const [skeletonFilter, setSkeletonFilter] = useState<"all" | "skeleton" | "filled">("all");
