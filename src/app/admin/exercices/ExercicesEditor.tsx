@@ -66,7 +66,8 @@ type Stats = {
 type Neighbors = { prev: string | null; next: string | null; position: number | null; total: number };
 
 // Mauritanie 2026 — 3 matières effectives. PC = sciences physiques (physique + chimie).
-const MATIERES = ["math", "pc", "svt"] as const;
+// App maths seulement : PC et SVT masqués (données conservées).
+const MATIERES = ["math"] as const;
 const MATIERE_LABEL: Record<string, string> = {
   math: "Math",
   pc: "Sciences Physiques",
@@ -296,7 +297,7 @@ export function ExercicesEditor() {
           <div className="flex gap-2 text-xs">
             {MATIERES.map((m) => {
               // pc agrège aussi les legacy physique/chimie
-              const count = m === "pc"
+              const count = (m as string) === "pc"
                 ? (stats.by_matiere["pc"] ?? 0) + (stats.by_matiere["physique"] ?? 0) + (stats.by_matiere["chimie"] ?? 0)
                 : stats.by_matiere[m] ?? 0;
               return (
@@ -323,7 +324,6 @@ export function ExercicesEditor() {
           className="rounded border border-slate-300 px-2 py-1 text-sm"
           title="Filtrer par matière"
         >
-          <option value="">Toutes matières</option>
           {MATIERES.map((m) => <option key={m} value={m}>{MATIERE_LABEL[m]}</option>)}
         </select>
         <select
@@ -596,7 +596,7 @@ function AddExerciseDialog({
 }) {
   const currentYear = new Date().getFullYear();
   const [filiere_id, setFiliere] = useState<"C" | "D">("C");
-  const [matiere_id, setMatiere] = useState<"math" | "pc" | "svt">("pc");
+  const [matiere_id, setMatiere] = useState<"math" | "pc" | "svt">("math");
   const [annee, setAnnee] = useState<number>(currentYear);
   const [session, setSession] = useState<"Normale" | "Complémentaire">("Normale");
   const [exercice_numero, setExNum] = useState<number>(1);

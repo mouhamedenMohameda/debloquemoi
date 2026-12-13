@@ -69,7 +69,8 @@ type CourseDetail = {
   course: CourseEntry | null;
 };
 
-const MATIERES = ["math", "pc", "svt"] as const;
+// App maths seulement : PC et SVT masqués (données conservées).
+const MATIERES = ["math"] as const;
 const MATIERE_LABEL: Record<string, string> = {
   math: "Math",
   pc: "Sciences Physiques",

@@ -13,7 +13,8 @@ import type { ChapterGrid, ChapterGridRow } from "@/lib/rag-admin";
 import { chapterHref, MATIERE_LABEL } from "./ui";
 
 const FILIERES = ["D", "C"] as const;
-const MATIERES = ["math", "pc", "svt"] as const;
+// App maths seulement : PC et SVT masqués (données conservées).
+const MATIERES = ["math"] as const;
 
 function Ratio({ n, d, label }: { n: number; d: number; label: string }) {
   const full = d > 0 && n === d;
