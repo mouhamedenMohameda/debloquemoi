@@ -46,6 +46,7 @@ export type ExerciceFull = {
   correction?: string;
   donnees_fournies?: Record<string, unknown>;
   validated_by_admin?: boolean;
+  correction_officielle?: boolean;
   is_skeleton?: boolean;
   updated_at?: string;
 };
@@ -58,6 +59,7 @@ export type ExerciceUpdate = {
   chapitre?: string;
   fichier?: string;
   validated_by_admin?: boolean;
+  correction_officielle?: boolean;
 };
 
 export type ExerciceCreate = {

@@ -47,6 +47,7 @@ type Full = {
   correction?: string;
   is_skeleton?: boolean;
   validated_by_admin?: boolean;
+  correction_officielle?: boolean;
 };
 
 type Stats = {
@@ -526,6 +527,17 @@ export function ExercicesEditor() {
                     onChange={(e) => doPatch({ validated_by_admin: e.target.checked })}
                   />
                   ✓ Validé par admin
+                </label>
+                <label
+                  className="flex items-center gap-2 text-sm text-slate-700"
+                  title="Décoché : correction rédigée sans corrigé officiel. L'élève verra « non vérifié »."
+                >
+                  <input
+                    type="checkbox"
+                    checked={current.correction_officielle !== false}
+                    onChange={(e) => doPatch({ correction_officielle: e.target.checked })}
+                  />
+                  Correction officielle
                 </label>
                 <button
                   onClick={deleteCurrent}

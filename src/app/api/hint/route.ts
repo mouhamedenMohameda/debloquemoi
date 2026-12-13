@@ -132,6 +132,8 @@ export async function POST(req: NextRequest) {
     analysis && (analysis.status === "matched" || analysis.status === "detected") ? analysis : null;
   const knownExercise = analysis?.status === "matched" ? analysis.exercise ?? null : null;
   const verifiedCorrection = knownExercise?.correction ?? null;
+  // Correction rédigée sans corrigé officiel : utilisable, mais jamais « Vérifié ».
+  const unofficialCorrection = !!verifiedCorrection && knownExercise?.correction_officielle === false;
   const examRef = knownExercise
     ? `Bac ${knownExercise.annee} – session ${/compl/i.test(knownExercise.session) ? "complémentaire" : "normale"} – série ${filiere} – exercice ${knownExercise.exercice_numero}`
     : null;
@@ -152,6 +154,11 @@ export async function POST(req: NextRequest) {
       ? `باك ${knownExercise.annee} – ${/compl/i.test(knownExercise.session) ? "الدورة التكميلية" : "الدورة العادية"} – شعبة ${filiere} – التمرين ${knownExercise.exercice_numero}`
       : examRef;
   const banner = (() => {
+    if (source === "verified" && unofficialCorrection) {
+      return ar
+        ? `> ⚠️ **غير مُراجَع — ${examRefShown}.** تصحيح كتبه الذكاء الاصطناعي، ولم تتم مقارنته بتصحيح رسمي.\n\n`
+        : `> ⚠️ **non vérifié — ${examRef}.** Correction rédigée par l'IA, pas comparée à un corrigé officiel.\n\n`;
+    }
     if (source === "verified") {
       return ar
         ? `> ✅ **مُراجَع — ${examRefShown}.** تعتمد هذه المساعدة على التصحيح المُراجَع.\n\n`
@@ -251,7 +258,7 @@ export async function POST(req: NextRequest) {
     previousHints,
     correction: isExplain ? correction : undefined,
     source,
-    hasVerifiedCorrection: !!verifiedCorrection,
+    hasVerifiedCorrection: !!verifiedCorrection && !unofficialCorrection,
     model: DEFAULT_MODEL,
   });
   const cached = await getCachedHint(cacheKey);
@@ -347,8 +354,12 @@ export async function POST(req: NextRequest) {
   // l'IA des sujets ou des années non contrôlés.
   const ragContext = verifiedCorrection
     ? [
-        `=== CORRECTION VÉRIFIÉE (${examRef}) ===`,
-        "C'est la correction validée par un professeur pour CET exercice.",
+        unofficialCorrection
+          ? `=== CORRECTION NON OFFICIELLE (${examRef}) ===`
+          : `=== CORRECTION VÉRIFIÉE (${examRef}) ===`,
+        unofficialCorrection
+          ? "Correction rédigée sans corrigé officiel de référence : ne la présente jamais comme officielle ni comme vérifiée."
+          : "C'est la correction validée par un professeur pour CET exercice.",
         "Appuie-toi dessus et ne la contredis jamais.",
         "",
         verifiedCorrection,

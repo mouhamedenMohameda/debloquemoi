@@ -18,6 +18,8 @@ export type AnalyzeOccurrence = {
   chapitre: string;
   enonce: string;
   correction: string | null;
+  /** faux = correction rédigée sans corrigé officiel (affichée « non vérifié »). */
+  correction_officielle?: boolean;
 };
 
 export type AnalyzeNotion = {
@@ -43,6 +45,8 @@ export type AnalyzeResult = {
     score: number;
     enonce: string;
     correction: string | null;
+  /** faux = correction rédigée sans corrigé officiel (affichée « non vérifié »). */
+  correction_officielle?: boolean;
   } | null;
   notions?: AnalyzeNotion[];
   other_notions?: { notion_id: string; label: string }[];
@@ -84,6 +88,8 @@ export type SearchHit = {
   fichier?: string | null;
   enonce: string;
   correction: string | null;
+  /** faux = correction rédigée sans corrigé officiel (affichée « non vérifié »). */
+  correction_officielle?: boolean;
 };
 
 export type SearchResult = {
