@@ -12,9 +12,12 @@ import {
 import {
   AuthApiError,
   dmCreditsConsume,
+  dmCreditsMe,
   dmCreditsRefund,
   me,
 } from "@/lib/auth-api";
+import { checkExercisePass, exercisePassAvailable, makeExercisePass } from "@/lib/exercise-pass";
+import { EXERCISE_PRICE_CREDITS } from "@/lib/exercise-price";
 import { CostBudget, estimateTokens } from "@/lib/cost-budget";
 import { getChapter, getSubject } from "@/lib/subjects";
 import { getJwt, getSession } from "@/lib/session";
@@ -62,6 +65,10 @@ type Body = {
   focusQuestion?: string;
   treatAll?: boolean;
   correction?: string;
+  /** Demande faite par « Corriger toutes les questions » : prix fixe de l'exercice. */
+  wholeExercise?: boolean;
+  /** Passe rendu par la première demande payée du même exercice. */
+  exercisePass?: string;
 };
 
 export async function POST(req: NextRequest) {
@@ -91,6 +98,8 @@ export async function POST(req: NextRequest) {
     focusQuestion,
     treatAll = false,
     correction,
+    wholeExercise = false,
+    exercisePass,
   } = body;
 
   if (!exercise || exercise.trim().length < 3) {
@@ -233,6 +242,7 @@ export async function POST(req: NextRequest) {
         debited_units: 0,
         debit_status: "skipped",
         free_hint_used: false,
+        debited_credits: 0,
         similar_exam: examRef,
         source,
         chapitre: publishedChapter?.chapitre ?? null,
@@ -245,14 +255,33 @@ export async function POST(req: NextRequest) {
 
   // ─── 2c. Un crédit = une correction, débité AVANT de répondre ─────────
   // Atomique côté auth-api ; rendu automatiquement si l'IA échoue.
+  // Exercice entier (« Corriger toutes les questions ») : prix fixe de
+  // EXERCISE_PRICE_CREDITS crédits, payé une fois. La première demande débite
+  // le tout et rend un passe signé ; les questions suivantes du même exercice
+  // le présentent et ne sont plus débitées. Une question seule reste à 1 crédit.
+  const fixedPrice = wholeExercise && !isExplain && exercisePassAvailable();
+  const passOk = fixedPrice && checkExercisePass(exercisePass, session.user_id, exercise);
   let creditTx: number | null = null;
   let creditsLeft = 0;
+  let debited = 0;
+  let newPass: string | null = null;
   const takeCredit = async (): Promise<NextResponse | null> => {
+    if (passOk) {
+      // Déjà payé avec le passe : rien à débiter, solde inchangé.
+      try {
+        creditsLeft = (await dmCreditsMe(session.user_id)).credits;
+      } catch {
+        creditsLeft = 0;
+      }
+      return null;
+    }
+    const amount = fixedPrice ? EXERCISE_PRICE_CREDITS : 1;
     try {
       const c = await dmCreditsConsume({
         user_id: session.user_id,
-        external_ref: `hint-l${level}-${Date.now()}`,
-        note: `${isExplain ? "explain" : "hint"} L${level} (${subject.id})`,
+        amount,
+        external_ref: `hint-l${level}${fixedPrice ? "-ex" : ""}-${Date.now()}`,
+        note: `${isExplain ? "explain" : "hint"} L${level} (${subject.id})${fixedPrice ? ` exercice entier ${amount} crédits` : ""}`,
       });
       if (!c.consumed) {
         return NextResponse.json(
@@ -267,6 +296,8 @@ export async function POST(req: NextRequest) {
       }
       creditTx = c.transaction_id;
       creditsLeft = c.credits;
+      debited = amount;
+      if (fixedPrice) newPass = makeExercisePass(session.user_id, exercise);
       return null;
     } catch (e) {
       if (e instanceof AuthApiError && e.status === 404) {
@@ -279,6 +310,9 @@ export async function POST(req: NextRequest) {
       );
     }
   };
+
+  // Passe à rendre : le nouveau, ou celui présenté s'il est encore valable.
+  const exercisePassOut = () => newPass ?? (passOk ? exercisePass ?? null : null);
 
   // ─── 2d. Correction déjà rédigée pour le même exercice ───────────────
   // Même demande déjà traitée (même texte, même sujet d'annale, ou même
@@ -341,8 +375,9 @@ export async function POST(req: NextRequest) {
       debited_units: 0,
       debit_status: "ok",
       free_hint_used: false,
-      debited_credits: 1,
+      debited_credits: debited,
       credits: creditsLeft,
+      exercise_pass: exercisePassOut(),
       similar_exam: examRef,
       source,
       chapitre: publishedChapter?.chapitre ?? null,
@@ -360,6 +395,9 @@ export async function POST(req: NextRequest) {
     try {
       const r = await dmCreditsRefund({ user_id: session.user_id, transaction_id: creditTx, note: why });
       creditsLeft = r.credits;
+      // Rendu : le passe n'est plus payé, on ne le donne pas.
+      debited = 0;
+      newPass = null;
     } catch (e) {
       console.error("[hint] dmCreditsRefund FAILED — user_id=%s tx=%s", session.user_id, creditTx, e);
     }
@@ -620,9 +658,11 @@ export async function POST(req: NextRequest) {
     debited_units: 0,
     debit_status: "ok",
     free_hint_used: false,
-    // Crédits : 1 débité pour cette réponse, solde restant
-    debited_credits: 1,
+    // Crédits débités pour cette réponse (0 avec un passe, 1 ou le prix de
+    // l'exercice entier), solde restant
+    debited_credits: debited,
     credits: creditsLeft,
+    exercise_pass: exercisePassOut(),
     // Référence de bac : seulement un sujet reconnu dans les annales vérifiées
     similar_exam: examRef,
     // verified | ai_verified_chapter | ai — l'UI peut l'afficher
