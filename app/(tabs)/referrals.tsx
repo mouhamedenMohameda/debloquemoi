@@ -7,6 +7,7 @@ import { TabScreen } from "@/components/TabScreen";
 import { Text } from "@/components/ui";
 import { ApiError, authApi } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
+import { CAN_BUY_CREDITS } from "@/lib/storePolicy";
 import { colors, MONO } from "@/lib/theme";
 
 type ReferralInfo = {
@@ -103,10 +104,12 @@ export default function Referrals() {
               <Text className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t.referrals.statReferredCount}</Text>
               <Text className="mt-1 text-3xl font-extrabold text-slate-900">{info.referred_count}</Text>
             </View>
-            <View className={`flex-1 ${card}`} style={cardShadow}>
-              <Text className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t.referrals.statPaidCount}</Text>
-              <Text className="mt-1 text-3xl font-extrabold text-emerald-700">{info.paid_referred_count}</Text>
-            </View>
+            {CAN_BUY_CREDITS ? (
+              <View className={`flex-1 ${card}`} style={cardShadow}>
+                <Text className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t.referrals.statPaidCount}</Text>
+                <Text className="mt-1 text-3xl font-extrabold text-emerald-700">{info.paid_referred_count}</Text>
+              </View>
+            ) : null}
           </View>
 
           {/* Comment ça marche */}
@@ -122,6 +125,7 @@ export default function Referrals() {
                     : "",
                 )}
               </Text>
+              {CAN_BUY_CREDITS ? (
               <View className="gap-1">
                 <Text className="text-sm text-slate-700">{t.referrals.howItWorksStep3}</Text>
                 <View className={`gap-1 ${locale === "ar" ? "mr-5" : "ml-5"}`}>
@@ -129,6 +133,7 @@ export default function Referrals() {
                   <Text className="text-xs text-slate-600">• {t.referrals.howItWorksBonusReferred.replace("{amount}", String(info.bonus_paid_credits_referred))}</Text>
                 </View>
               </View>
+              ) : null}
             </View>
           </View>
         </>

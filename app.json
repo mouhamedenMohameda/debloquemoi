@@ -44,7 +44,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Tes photos servent à choisir un exercice ou la capture de ton paiement."
+          "photosPermission": "Tes photos servent à choisir la photo d'un exercice."
         }
       ],
       "expo-font"

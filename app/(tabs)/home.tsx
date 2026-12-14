@@ -53,6 +53,7 @@ import { useTranslation } from "@/lib/i18n";
 import { detectSubQuestions } from "@/lib/subQuestions";
 import { getSubject } from "@/lib/subjects";
 import { colors, shadowSoft } from "@/lib/theme";
+import { CAN_BUY_CREDITS, noCreditsMessage } from "@/lib/storePolicy";
 import { useSession } from "@/lib/useSession";
 
 /** Le site ne propose que les maths pour l'instant (APP_SUBJECTS). */
@@ -90,7 +91,10 @@ function creditLabel(n: number, ar: boolean): string {
 function errorInfo(e: unknown, fallback: string): { message: string; noCredits: boolean; credits?: number } {
   if (e instanceof ApiError) {
     const body = (e.body ?? {}) as { code?: string; credits?: number };
-    return { message: e.message, noCredits: body.code === "no_credits", credits: body.credits };
+    const noCredits = body.code === "no_credits";
+    // Sans achat dans l'app (iOS) : pas de « Recharge pour continuer » venant du serveur.
+    const message = noCredits && !CAN_BUY_CREDITS ? noCreditsMessage(/[\u0600-\u06FF]/.test(e.message)) : e.message;
+    return { message, noCredits, credits: body.credits };
   }
   return { message: e instanceof Error ? e.message : fallback, noCredits: false };
 }
@@ -283,8 +287,8 @@ export default function Home() {
       } else {
         setError(
           ar
-            ? `لديك ${pendingCount} صورة في الانتظار: 1 رصيد لكل صورة، ويتبقى لك ${credits}. استخرجها أولاً أو اشحن.`
-            : `Tu as déjà ${pendingCount} photo${pendingCount > 1 ? "s" : ""} en attente : 1 crédit par photo, il t'en reste ${credits}. Extrais-les d'abord ou recharge.`,
+            ? `لديك ${pendingCount} صورة في الانتظار: 1 رصيد لكل صورة، ويتبقى لك ${credits}. استخرجها أولاً${CAN_BUY_CREDITS ? " أو اشحن" : ""}.`
+            : `Tu as déjà ${pendingCount} photo${pendingCount > 1 ? "s" : ""} en attente : 1 crédit par photo, il t'en reste ${credits}. Extrais-les d'abord${CAN_BUY_CREDITS ? " ou recharge" : ""}.`,
         );
       }
       return;
@@ -507,7 +511,7 @@ export default function Home() {
         </View>
         <View className="flex-row items-center gap-2">
           <Pressable
-            onPress={() => router.navigate("/(tabs)/topup")}
+            onPress={() => (CAN_BUY_CREDITS ? router.navigate("/(tabs)/topup") : router.navigate("/(tabs)/profile"))}
             accessibilityLabel={ar ? "رصيدك" : "Tes crédits"}
             className="flex-row items-center gap-1.5 rounded-full px-3 py-1.5 active:scale-[0.96]"
             style={{ backgroundColor: credits > 0 ? "rgba(194,65,12,0.1)" : "rgba(180,35,24,0.1)" }}
@@ -721,14 +725,21 @@ export default function Home() {
                 </Text>
               </View>
             ) : (
-              <Pressable
-                onPress={() => router.navigate("/(tabs)/topup")}
-                className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5 active:scale-[0.96]"
-                style={{ backgroundColor: "rgba(180,35,24,0.1)" }}
-              >
-                <Coins size={14} weight="fill" color={colors.rose} />
-                <Text className="text-xs font-semibold text-rose">{ar ? "لا يوجد رصيد · اشحن" : "Plus de crédits · Recharger"}</Text>
-              </Pressable>
+              CAN_BUY_CREDITS ? (
+                <Pressable
+                  onPress={() => router.navigate("/(tabs)/topup")}
+                  className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5 active:scale-[0.96]"
+                  style={{ backgroundColor: "rgba(180,35,24,0.1)" }}
+                >
+                  <Coins size={14} weight="fill" color={colors.rose} />
+                  <Text className="text-xs font-semibold text-rose">{ar ? "لا يوجد رصيد · اشحن" : "Plus de crédits · Recharger"}</Text>
+                </Pressable>
+              ) : (
+                <View className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5" style={{ backgroundColor: "rgba(180,35,24,0.1)" }}>
+                  <Coins size={14} weight="fill" color={colors.rose} />
+                  <Text className="text-xs font-semibold text-rose">{ar ? "لا يوجد رصيد" : "Plus de crédits"}</Text>
+                </View>
+              )
             )
           ) : null}
 
@@ -799,7 +810,7 @@ export default function Home() {
           <View className="mt-4 flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(180,35,24,0.1)" }}>
             <WarningCircle size={18} weight="fill" color={colors.rose} />
             <Text className="flex-1 text-sm font-medium" style={{ color: "#be123c" }}>{error}</Text>
-            {noCredits ? (
+            {noCredits && CAN_BUY_CREDITS ? (
               <Pressable onPress={() => router.navigate("/(tabs)/topup")} className="overflow-hidden rounded-full active:scale-[0.96]">
                 <BrandGradient button style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 14, paddingVertical: 6 }}>
                   <Coins size={14} weight="fill" color="#fff" />

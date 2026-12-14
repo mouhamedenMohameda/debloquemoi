@@ -9,6 +9,7 @@ import { Text } from "@/components/ui";
 import { authApi } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import { MONO } from "@/lib/theme";
+import { CAN_BUY_CREDITS } from "@/lib/storePolicy";
 import { useSession } from "@/lib/useSession";
 
 type ReferralInfo = { referral_code: string | null; referred_count: number; paid_referred_count: number };
@@ -131,7 +132,7 @@ export default function Profile() {
               <Text className="mt-1 text-xs text-slate-600">
                 {ar ? "1 رصيد = تصحيح واحد أو صورة واحدة · بلا انتهاء صلاحية" : "1 crédit = 1 correction ou 1 photo · sans expiration"}
               </Text>
-              {balanceMru > 0 ? (
+              {CAN_BUY_CREDITS && balanceMru > 0 ? (
                 <Text className="mt-2 text-xs text-slate-500">
                   {ar ? "المحفظة القديمة" : "Ancien portefeuille"} : {fmtMRU(balanceMru, locale)} {t.common.mru}
                   {user?.credits_expire_at
@@ -140,6 +141,7 @@ export default function Profile() {
                 </Text>
               ) : null}
             </View>
+            {CAN_BUY_CREDITS ? (
             <Pressable onPress={() => router.push("/(tabs)/topup")} className="active:opacity-80">
               <LinearGradient
                 colors={["#4f46e5", "#059669"]}
@@ -150,6 +152,7 @@ export default function Profile() {
                 <Text className="text-sm font-semibold text-white">{t.profile.btnWalletTopup}</Text>
               </LinearGradient>
             </Pressable>
+            ) : null}
           </View>
         </LinearGradient>
       </View>
@@ -183,7 +186,8 @@ export default function Profile() {
         </Card>
       ) : null}
 
-      {/* Historique de recharges */}
+      {/* Historique de recharges (pas sur iOS : aucun achat dans l'app) */}
+      {CAN_BUY_CREDITS ? (
       <Card>
         <View className="flex-row items-center justify-between gap-3">
           <View className="flex-1">
@@ -223,6 +227,7 @@ export default function Profile() {
           </View>
         )}
       </Card>
+      ) : null}
 
       {/* Suppression du compte (App Store 5.1.1(v)) */}
       <DeleteAccountCard />

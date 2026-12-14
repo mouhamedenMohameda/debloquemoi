@@ -10,6 +10,7 @@ import { BrandTile, ConfirmModal, Text } from "@/components/ui";
 import { whatsappContactUrl } from "@/lib/contact";
 import { useTranslation } from "@/lib/i18n";
 import { colors, shadowSoft } from "@/lib/theme";
+import { CAN_BUY_CREDITS } from "@/lib/storePolicy";
 import { useSession } from "@/lib/useSession";
 
 /** En-tête du site (Header.tsx) : logo, crédits, WhatsApp, langue, déconnexion. */
@@ -42,7 +43,7 @@ export function AppHeader() {
         <View className="flex-row items-center gap-1.5">
           {credits !== null && (
             <Pressable
-              onPress={() => router.navigate("/(tabs)/topup")}
+              onPress={() => (CAN_BUY_CREDITS ? router.navigate("/(tabs)/topup") : router.navigate("/(tabs)/profile"))}
               className="flex-row items-center gap-1.5 rounded-full px-3 py-1.5 active:scale-[0.96]"
               style={{ backgroundColor: tone.bg }}
               accessibilityLabel={`${credits} crédits`}

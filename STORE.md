@@ -6,35 +6,29 @@ reviennent. Complète `BUILD.md` (build EAS).
 
 ## 1. Ce qui bloque la revue (à régler avant d'envoyer)
 
-> **Question ouverte (14 déc 2026) : l'achat des crédits sur iPhone reste tel quel pour l'instant.** Tant qu'elle n'est pas tranchée (option A ou B ci-dessous), Apple refusera très probablement l'app.
-
-1. **Achat des crédits (règle 3.1.1).** Dans l'app, l'élève choisit un pack,
-   paie par Bankily/Sedad et envoie la capture. Apple exige l'achat intégré
-   (In-App Purchase) pour tout contenu numérique comme des crédits : en l'état,
-   la revue sera très probablement refusée. Trois options :
-   - **A. Achat intégré Apple sur iOS** (conforme) : 3 packs « consommables »
-     dans App Store Connect, une lib d'achat (expo-iap ou react-native-iap),
-     vérification de l'achat côté auth-api, puis ajout des crédits. Apple prend
-     15 % (Small Business Program). Il faut l'accord « Paid Apps » et un compte
-     bancaire accepté par Apple (à vérifier pour la Mauritanie). Les crédits
-     achetés ainsi ne doivent pas expirer (c'est déjà le cas des crédits DM).
-   - **B. Pas d'achat dans l'app iOS** : sur iPhone, l'onglet Recharger et les
-     boutons « Recharger » disparaissent, l'élève voit seulement son solde ;
-     il recharge sur le site. Rapide, mais l'app ne doit pas dire où ni comment
-     payer, et la règle 3.1.3(b) demande en principe que les crédits achetés
-     ailleurs soient aussi achetables dans l'app : risque de refus réel.
-   - **C. Garder tel quel** : refus quasi certain.
+1. **Achat des crédits (règle 3.1.1) : décidé le 14 déc 2026, pas d'achat sur
+   iPhone.** Dans l'app iOS, il n'y a plus d'onglet Recharger, ni prix, ni
+   moyen de paiement, ni bouton ou message qui invite à acheter : l'élève voit
+   seulement son solde (`lib/storePolicy.ts`, `CAN_BUY_CREDITS`). Android et le
+   site gardent la recharge. Les crédits s'obtiennent hors de l'app (site,
+   crédits de bienvenue, parrainage). Risque restant : la règle 3.1.3(b) demande
+   en principe que des crédits achetés ailleurs soient aussi achetables dans
+   l'app ; si Apple le reproche, la réponse sera l'achat intégré Apple.
 2. **Suppression du compte (règle 5.1.1(v)).** Ajoutée dans l'onglet Compte
    (`components/DeleteAccountCard.tsx`). Elle appelle `POST /api/auth/me/delete`
    d'auth-api (patch prêt : `auth-api-suppression-compte.patch`). **Ce point
    doit être déployé sur le serveur avant l'envoi à Apple.**
-3. **Politique de confidentialité + page d'assistance.** App Store Connect
-   exige une URL de politique de confidentialité. Le site n'en a pas encore.
-   Texte de base en section 5.
+3. **Politique de confidentialité.** Page `/confidentialite` (FR + AR) ajoutée
+   au site sur la branche `release/web-bacup`. Une fois en ligne, son adresse
+   va dans App Store Connect (URL de confidentialité) ; l'adresse du site peut
+   servir d'URL d'assistance.
 4. **Compte de démonstration (règle 2.1).** L'inscription passe par WhatsApp,
-   donc Apple a besoin d'un compte prêt à l'emploi, avec des crédits.
+   donc Apple a besoin d'un compte prêt à l'emploi, avec des crédits :
+   `scripts/create-review-account.mjs` le crée (voir l'en-tête du script).
+   Si l'équipe de revue teste « Supprimer mon compte », recrée-le avant le
+   prochain envoi.
 
-## 2. Ce qui est réglé dans le code (branche `release/app-store`)
+## 2. Ce qui est réglé dans le code (branche `release/ios-bacup`)
 
 `app.config.js` ajoute, par-dessus `app.json` (nom, icônes, couleurs inchangés) :
 
@@ -122,15 +116,14 @@ collectées, toutes **liées à l'identité** et utilisées pour
 | Coordonnées | Numéro de téléphone (WhatsApp) | identifiant de connexion, contact |
 | Coordonnées | Adresse e-mail | compte (si renseignée) |
 | Identifiants | ID utilisateur | compte, crédits |
-| Contenu utilisateur | Photos | photos d'exercices, captures de paiement |
+| Contenu utilisateur | Photos | photos d'exercices |
 | Contenu utilisateur | Autre contenu | exercices et questions tapés |
-| Achats | Historique d'achats | demandes de recharge (option B/C) ou achats intégrés (option A) |
 | Autres données | Numéro NNI | demandé à l'inscription sur le site |
 
 Non collecté : localisation, contacts, données de santé, diagnostics,
 données d'usage, publicité.
 
-## 5. Politique de confidentialité (base à publier sur le site)
+## 5. Politique de confidentialité (publiée sur le site : `/confidentialite`)
 
 > **BacUp : politique de confidentialité**
 >
@@ -158,21 +151,22 @@ Les passages entre crochets sont à compléter par toi.
 > Phone: [numéro du compte démo]
 > Password: [mot de passe]
 >
+> Credits: each correction or photo uses 1 credit. The iOS app sells nothing and contains no purchase flow, price or link to buy. Students receive welcome credits and referral credits, and can get credits outside the app. The demo account already has credits.
+>
 > To test: on the Home tab, take a photo of a maths exercise (or type it), then ask for a hint or a correction. Past bac exams are in the Annales tab. Account deletion: Compte tab › "Supprimer mon compte".
 >
 > The camera and photo library are used only to send a picture of an exercise.
 
 ## 7. Étapes qui te reviennent
 
-1. Choisir l'option d'achat des crédits (section 1) et confirmer l'identifiant
-   de l'app (bundle ID).
+1. Confirmer l'identifiant de l'app (bundle ID) : `com.debloquemoi.app`.
 2. Vérifier que l'adhésion Apple Developer Program du compte est active
    (99 $ par an).
 3. Déployer la suppression de compte sur auth-api.
-4. Publier la politique de confidentialité et une page d'assistance sur le site.
-5. Créer le compte de démonstration avec des crédits.
-6. Fusionner les branches mobiles (`mobile-alignement`, le rebranding BacUp,
-   `release/app-store`).
+4. Fusionner `release/web-bacup` dans `main` (avec `AUTH_JWT_SECRET` dans
+   `.env.local` du site) et déployer : la page de confidentialité est alors en ligne.
+5. Créer le compte de démonstration avec `scripts/create-review-account.mjs`.
+6. Fusionner `release/ios-bacup` dans `mobile`.
 7. `npm install -g eas-cli`, puis `eas login` et `eas init`. `eas init` ne peut
    pas écrire dans `app.config.js` : copie l'identifiant qu'il affiche dans
    `app.json` sous `"extra": { "eas": { "projectId": "…" } }`.

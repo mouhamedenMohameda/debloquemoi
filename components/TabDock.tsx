@@ -5,11 +5,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "@/components/ui";
 import { useTranslation } from "@/lib/i18n";
+import { CAN_BUY_CREDITS } from "@/lib/storePolicy";
 import { colors } from "@/lib/theme";
 
 const ICONS = { home: House, annales: BookOpenText, topup: Wallet, referrals: Gift, profile: UserCircle } as const;
 type TabName = keyof typeof ICONS;
-export const DOCK_TABS: TabName[] = ["home", "annales", "topup", "referrals", "profile"];
+/** Sans achat dans l'app (iOS), pas d'onglet Recharger. */
+export const DOCK_TABS: TabName[] = CAN_BUY_CREDITS
+  ? ["home", "annales", "topup", "referrals", "profile"]
+  : ["home", "annales", "referrals", "profile"];
 
 /** Hauteur réservée en bas des écrans pour ne pas passer sous le dock. */
 export const DOCK_SPACE = 104;

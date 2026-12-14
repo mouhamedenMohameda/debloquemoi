@@ -28,7 +28,7 @@ export function DeleteAccountCard() {
   const txt = ar
     ? {
         title: "حذف حسابي",
-        body: "يحذف حسابك ورصيدك وسجل الشحن والإحالة نهائيا. لا يمكن التراجع عن ذلك.",
+        body: "يحذف حسابك ورصيدك وكل بياناتك نهائيا. لا يمكن التراجع عن ذلك.",
         open: "حذف حسابي",
         modalTitle: "حذف الحساب نهائيا ؟",
         modalBody: "سيضيع رصيدك المتبقي. اكتب كلمة المرور للتأكيد.",
@@ -41,7 +41,7 @@ export function DeleteAccountCard() {
       }
     : {
         title: "Supprimer mon compte",
-        body: "Supprime définitivement ton compte, tes crédits, ton historique de recharges et de parrainage. Impossible de revenir en arrière.",
+        body: "Supprime définitivement ton compte, tes crédits et toutes tes données. Impossible de revenir en arrière.",
         open: "Supprimer mon compte",
         modalTitle: "Supprimer ton compte pour de bon ?",
         modalBody: "Tes crédits restants seront perdus. Écris ton mot de passe pour confirmer.",
