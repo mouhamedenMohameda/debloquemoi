@@ -149,6 +149,9 @@ export const authApi = {
     request<T>(AUTH_API_URL, "POST", path, body),
   postForm: <T>(path: string, form: FormData) =>
     request<T>(AUTH_API_URL, "POST", path, form),
+  put: <T>(path: string, body?: unknown) =>
+    request<T>(AUTH_API_URL, "PUT", path, body),
+  delete: <T>(path: string) => request<T>(AUTH_API_URL, "DELETE", path),
 };
 
 /** Client pour Bac/app (Next.js) : features AI hint/ocr/exercises. */
