@@ -4,6 +4,11 @@
 // Détecte les marqueurs de sous-questions (1°, 2° a), b), Question 3...).
 // - Normalise la sortie OCR LaTeX (^\circ, \circ, \degree) en ° littéral.
 // - Évite les faux positifs comme "(1)" en exigeant le symbole °.
+// - Un renvoi dans une phrase (« la question 1° d) », « (on pourra utiliser
+//   2° b)) ») n'est pas une question.
+// - « Partie A / Partie B » numérotées pareil : les étiquettes prennent la
+//   partie en préfixe (« A. 1° »), sinon les questions se confondraient.
+// Sans lookbehind : le même code tourne dans l'appli (Hermes).
 export function detectSubQuestions(text: string): string[] {
   if (!text) return [];
 
@@ -16,12 +21,10 @@ export function detectSubQuestions(text: string): string[] {
   const hits: Hit[] = [];
 
   // Préfixes Markdown acceptés en début de ligne avant le marqueur de question :
-  // - `#` titres (## 1., ### 2., etc.)
-  // - `*`/`_` gras (**1.** , __1__)
-  // - `>` blockquote
-  // - puces (`-`, `•`)
-  // - espaces
+  // titres #, gras * / _, citation >, puces - •, espaces.
   const MD = `[\\s#*_>\\-•]*`;
+  const MD_ONLY = /^[\s#*_>\-•$]*$/u;
+  const PART = `(?:Partie\\s+)?(?:[A-D]|I{1,3}|IV)\\s*[.)\\-]\\s*`;
 
   // NB: toutes les regex utilisent le flag `u` (Unicode) pour reconnaître
   // les lettres accentuées (É, È, Œ, Ç, etc.) via la classe \p{L}.
@@ -31,30 +34,38 @@ export function detectSubQuestions(text: string): string[] {
   for (const m of norm.matchAll(
     new RegExp(`(?:^|\\n|[^\\w])${MD}(\\d{1,2})\\s*°`, "gu"),
   )) {
-    hits.push({ type: "num", value: `${m[1]}°`, pos: m.index ?? 0 });
+    hits.push({ type: "num", value: `${m[1]}°`, pos: (m.index ?? 0) + m[0].lastIndexOf(m[1], m[0].indexOf("°")) });
   }
-  // Style "1." en début de ligne (avec marqueurs MD optionnels), suivi d'espace
-  // + n'importe quelle lettre Unicode (couvre É, È, Œ, Ç, Î, etc.) ou `(`.
+  // Style "1." en début de ligne (avec marqueurs MD optionnels, partie « A. »
+  // possible devant), suivi d'espace + lettre Unicode ou `(`.
   for (const m of norm.matchAll(
-    new RegExp(`(?:^|\\n)${MD}(\\d{1,2})\\.\\s+(?=[\\p{L}(])`, "gu"),
+    new RegExp(`(?:^|\\n)${MD}(?:${PART})?(\\d{1,2})\\.\\s+(?=[\\p{L}(])`, "gu"),
   )) {
-    hits.push({ type: "num", value: `${m[1]}.`, pos: m.index ?? 0 });
+    hits.push({ type: "num", value: `${m[1]}.`, pos: (m.index ?? 0) + m[0].lastIndexOf(`${m[1]}.`) });
   }
   // Style "1)" en début de ligne (avec marqueurs MD), pas précédé de "(".
   for (const m of norm.matchAll(
-    new RegExp(`(?:^|\\n)${MD}(?<!\\()(\\d{1,2})\\)\\s+(?=\\p{L})`, "gu"),
+    new RegExp(`(?:^|\\n)${MD}(?:${PART})?(\\d{1,2})\\)\\s+(?=\\p{L})`, "gu"),
   )) {
-    hits.push({ type: "num", value: `${m[1]})`, pos: m.index ?? 0 });
+    hits.push({ type: "num", value: `${m[1]})`, pos: (m.index ?? 0) + m[0].lastIndexOf(`${m[1]})`) });
   }
   // Sous-lettre "a)" suivie d'une majuscule Unicode (ou guillemet français).
   for (const m of norm.matchAll(
-    /(?:^|[^\w°])([a-z])\s*\)(?=\s*[\p{Lu}«])/gu,
+    /(^|[^\w°])([a-z])\s*\)(?=\s*[\p{Lu}«])/gu,
   )) {
-    hits.push({ type: "sub", value: `${m[1]})`, pos: m.index ?? 0 });
+    hits.push({ type: "sub", value: `${m[2]})`, pos: (m.index ?? 0) + m[1].length });
   }
-  // "Question N" avec lettre optionnelle.
-  for (const m of norm.matchAll(/(?:^|[^\w])Question\s+(\d+[a-z]?)/giu)) {
-    hits.push({ type: "q", value: `Question ${m[1]}`, pos: m.index ?? 0 });
+  // Sous-lettre "a)" en début de ligne (ou après « 1° »), suivie de n'importe
+  // quoi : « a) montrer… », « b) $f$ est… ».
+  for (const m of norm.matchAll(
+    new RegExp(`(^|\\n)(${MD}(?:\\d{1,2}\\s*(?:°|\\.|\\))\\s*)?)([a-h])\\s*\\)\\s+(?=\\S)`, "gu"),
+  )) {
+    hits.push({ type: "sub", value: `${m[3]})`, pos: (m.index ?? 0) + m[1].length + m[2].length });
+  }
+  // "Question N" avec lettre optionnelle : en début de ligne ou après une fin
+  // de phrase (« d'après la question 2 » est un renvoi).
+  for (const m of norm.matchAll(/(^|\n|[.?!:]\s+)([\s#*_>\-•]*)Question\s+(\d+[a-z]?)/giu)) {
+    hits.push({ type: "q", value: `Question ${m[3]}`, pos: (m.index ?? 0) + m[1].length + m[2].length });
   }
   // Style "N-M" ou "N.M" (sous-numérotation par tiret ou point : 2-1, 3.1...).
   // Très utilisé dans les sujets de physique-chimie du Bac. On accepte aussi
@@ -62,13 +73,13 @@ export function detectSubQuestions(text: string): string[] {
   // après une ponctuation de phrase.
   for (const m of norm.matchAll(
     new RegExp(
-      `(?:^|\\n|(?<=[.;)])\\s+)${MD}(\\d{1,2}\\s*[-‑–.]\\s*(?:\\d{1,2}|[a-z]))\\s+(?=\\p{L})`,
+      `(^|\\n|[.;)]\\s+)(${MD})(\\d{1,2}\\s*[-‑–.]\\s*(?:\\d{1,2}|[a-z]))\\s+(?=\\p{L})`,
       "gu",
     ),
   )) {
     // Normalise : enlève les espaces internes pour avoir "3-1" propre.
-    const value = m[1].replace(/\s+/g, "");
-    hits.push({ type: "q", value, pos: m.index ?? 0 });
+    const value = m[3].replace(/\s+/g, "");
+    hits.push({ type: "q", value, pos: (m.index ?? 0) + m[1].length + m[2].length });
   }
   // Style "N " (chiffre seul + espace + majuscule, sans ponctuation).
   // Pour les sujets où "1 Ecrire ...", "2 Tracer ..." apparaissent en début
@@ -78,52 +89,100 @@ export function detectSubQuestions(text: string): string[] {
     new RegExp(`(?:^|\\n)${MD}(\\d{1,2})\\s+(?=\\p{Lu})`, "gu"),
   )) {
     // On crée des marqueurs "N°" qui s'agrègent comme les autres.
-    hits.push({ type: "num", value: `${m[1]}`, pos: m.index ?? 0 });
+    hits.push({ type: "num", value: `${m[1]}`, pos: (m.index ?? 0) + m[0].lastIndexOf(m[1]) });
   }
 
-  hits.sort((a, b) => a.pos - b.pos);
+  // Parties explicites : « Partie A », ou « A. » / « II. » en début de ligne.
+  const parts: { name: string; pos: number }[] = [];
+  for (const m of norm.matchAll(/(^|\n|[.?!:]\s+)[\s#*_>\-•]*Partie\s+([A-D]|I{1,3}|IV)\b/gu)) {
+    parts.push({ name: m[2], pos: (m.index ?? 0) + m[1].length });
+  }
+  for (const m of norm.matchAll(/(^|\n)[\s#*_>\-•]*([A-D]|I{1,3}|IV)\s*[.)\-]\s+(?=\S)/gu)) {
+    const p = (m.index ?? 0) + m[1].length;
+    if (!parts.some((x) => Math.abs(x.pos - p) < 3)) parts.push({ name: m[2], pos: p });
+  }
+  parts.sort((a, b) => a.pos - b.pos);
+  const partAt = (pos: number) => {
+    let name = "";
+    for (const p of parts) if (p.pos <= pos) name = p.name;
+    return name;
+  };
+
+  // Texte de la ligne avant le marqueur.
+  const before = (pos: number) => norm.slice(norm.lastIndexOf("\n", pos - 1) + 1, pos);
+  // Marqueur en tête de ligne (après MD, partie « A. » ou « Partie A »).
+  const lineStart = (pos: number) =>
+    MD_ONLY.test(before(pos).replace(/^[\s#*_>\-•]*(?:Partie\s+)?(?:[A-D]|I{1,3}|IV)\s*[.)\-]?\s+/u, ""));
+  // Renvoi : « question 1° d) », « (on pourra utiliser 2° b)) », « d'après 3° ».
+  const isReference = (pos: number) => {
+    const b = before(pos);
+    if ((b.match(/\(/g)?.length ?? 0) > (b.match(/\)/g)?.length ?? 0)) return true;
+    return /(?:questions?|utilis\w*|d['’]apr[eè]s|cf\.?|voir|trouv\w*|obtenu\w*|établi\w*|résultats?)\s*(?:la\s+|les\s+|des\s+|du\s+|au\s+)?(?:question\s+)?\$?\s*$/iu.test(b.slice(-40));
+  };
+
+  hits.sort((a, b) => a.pos - b.pos || (a.type === "num" ? -1 : 1));
 
   let currentSection: string | null = null;
-  const results: string[] = [];
+  let currentPart = "";
+  const tagged: { part: string; label: string }[] = [];
   const sectionsWithChildren = new Set<string>();
+  const done = new Set<number>();
 
   let lastNum = 0;
   for (const h of hits) {
+    if (done.has(h.pos)) continue;
+    if (isReference(h.pos)) continue;
+    const start = lineStart(h.pos);
+    const part = partAt(h.pos);
+    if (part !== currentPart) {
+      currentPart = part;
+      lastNum = 0;
+      currentSection = null;
+    }
     if (h.type === "num") {
-      // Un nombre suivi de « ° » qui saute la numérotation (« un angle de 30° »
-      // après la question 3°) n'est pas une question : on l'ignore.
+      // Au milieu d'une ligne, un numéro qui saute (« un angle de 30° » après
+      // la question 3°) ou qui recule (renvoi) n'est pas une question.
+      // En tête de ligne, il est gardé s'il saute d'une question au plus (une
+      // question a pu manquer à la lecture) ; un retour en arrière y ouvre une
+      // nouvelle partie. Un grand saut (« b) » lu « 6) ») reste ignoré.
       const n = Number(/^\d+/.exec(h.value)?.[0] ?? 0);
-      if (lastNum > 0 && n > lastNum + 1) continue;
+      if (lastNum > 0 && (start ? n > lastNum + 2 : n > lastNum + 1 || n <= lastNum)) continue;
       lastNum = n;
       currentSection = h.value;
-      results.push(currentSection);
+      tagged.push({ part, label: currentSection });
     } else if (h.type === "sub") {
       const label = currentSection ? `${currentSection} ${h.value}` : h.value;
-      if (currentSection) sectionsWithChildren.add(currentSection);
-      results.push(label);
+      if (currentSection) sectionsWithChildren.add(`${part}|${currentSection}`);
+      tagged.push({ part, label });
     } else {
       // type "q" — peut être "Question N", "N-M" ou "N.M".
       // Si c'est sous-numérotation, on marque le parent comme ayant des enfants.
       const parent = /^(\d{1,2})[-‑–.]/.exec(h.value);
       if (parent) {
         // Le parent peut exister sous différents formats : "3", "3.", "3°"
-        sectionsWithChildren.add(parent[1]);
-        sectionsWithChildren.add(`${parent[1]}.`);
-        sectionsWithChildren.add(`${parent[1]}°`);
-        sectionsWithChildren.add(`${parent[1]})`);
+        for (const f of ["", ".", "°", ")"]) sectionsWithChildren.add(`${part}|${parent[1]}${f}`);
       }
       currentSection = null;
-      results.push(h.value);
+      tagged.push({ part, label: h.value });
     }
+    done.add(h.pos);
   }
 
+  const kept = tagged.filter((t) => !sectionsWithChildren.has(`${t.part}|${t.label}`));
+  // Même étiquette dans deux parties : on préfixe par la partie.
+  const named = new Set(kept.map((t) => t.part).filter(Boolean));
+  const clash =
+    named.size >= 2 &&
+    kept.some((t, i) => kept.some((o, j) => j !== i && o.part !== t.part && o.label === t.label));
   const seen = new Set<string>();
-  return results.filter((r) => {
-    if (sectionsWithChildren.has(r)) return false;
-    if (seen.has(r)) return false;
-    seen.add(r);
-    return true;
-  });
+  const results: string[] = [];
+  for (const t of kept) {
+    const label = clash && t.part ? `${t.part}. ${t.label}` : t.label;
+    if (seen.has(label)) continue;
+    seen.add(label);
+    results.push(label);
+  }
+  return results;
 }
 
 /**
@@ -169,16 +228,20 @@ export function missingQuestions(exercise: string, answer: string): string[] {
 // sous le titre exact `## Question 1° a)` ; ici on vérifie que chaque question a
 // sa section, une seule fois et dans l'ordre, et on remet l'ordre si besoin.
 
-/** Clé stable d'une question : « 1° a) » → "1.a", « Question 2 » → "2", « 3-1 » → "3.1". */
+/** Clé stable d'une question : « 1° a) » → "1.a", « Question 2 » → "2", « 3-1 » → "3.1",
+ *  « B. 1° a) » (partie en préfixe) → "B.1.a". */
 export function questionKey(label: string): string | null {
-  const t = label
+  let t = label
     .replace(/\^\s*\\?circ/g, "°")
     .replace(/º/g, "°")
     .replace(/^\s*(?:Question|Q|السؤال)\s*/iu, "");
+  const p = /^(?:Partie\s+)?([A-D]|I{1,3}|IV)\s*[.)\-]\s*(?=\d)/u.exec(t);
+  if (p) t = t.slice(p[0].length);
   const m = /^(\d{1,2})\s*(?:°|\.|\)|[-‑–])?\s*(?:([a-h])\b\s*\)?|(\d{1,2})\b)?/u.exec(t);
   if (!m) return null;
   const sub = m[2] ?? m[3];
-  return sub ? `${Number(m[1])}.${sub}` : String(Number(m[1]));
+  const key = sub ? `${Number(m[1])}.${sub}` : String(Number(m[1]));
+  return p ? `${p[1]}.${key}` : key;
 }
 
 /** Questions de l'énoncé à contrôler (au moins 2), avec leur titre et leur clé. */
@@ -201,10 +264,10 @@ export function questionTitle(label: string): string {
 
 type Section = { key: string | null; text: string };
 
-const HEADING = /^#{1,6}\s*(?:\*\*)?\s*((?:Question|Q|السؤال)?\s*\d{1,2}\s*(?:°|\^\s*\\?circ|º|\.|\)|[-‑–])?\s*(?:[a-h]\s*\)|\d{1,2}\b)?)/iu;
+const HEADING = /^#{1,6}\s*(?:\*\*)?\s*((?:Question|Q|السؤال)?\s*(?:(?:Partie\s+)?(?:[A-D]|I{1,3}|IV)\s*[.)\-]\s*(?=\d))?\d{1,2}\s*(?:°|\^\s*\\?circ|º|\.|\)|[-‑–])?\s*(?:[a-h]\s*\)|\d{1,2}\b)?)/iu;
 // Titre en gras seulement s'il dit « Question » : « **Question 2° a)** ».
 // (« **1.** » seul est souvent une étape de calcul, pas une question.)
-const BOLD_HEADING = /^\*\*\s*((?:Question|السؤال)\s*\d{1,2}\s*(?:°|\^\s*\\?circ|º|\.|\)|[-‑–])?\s*(?:[a-h]\s*\)|\d{1,2}\b)?)/iu;
+const BOLD_HEADING = /^\*\*\s*((?:Question|السؤال)\s*(?:(?:Partie\s+)?(?:[A-D]|I{1,3}|IV)\s*[.)\-]\s*(?=\d))?\d{1,2}\s*(?:°|\^\s*\\?circ|º|\.|\)|[-‑–])?\s*(?:[a-h]\s*\)|\d{1,2}\b)?)/iu;
 // Sous-titre d'une lettre seule sous une question numérotée : « **a)** », « ### a) ».
 const SUB_HEADING = /^(?:#{1,6}\s*|\*\*\s*)([a-h])\s*\)/u;
 
@@ -226,8 +289,9 @@ export function answerSections(answer: string): Section[] {
       }
     }
     if (key) {
-      if (!key.includes(".")) parent = key;
-      else parent = key.split(".")[0];
+      // Parent d'une sous-lettre : « 2 » pour "2.a", « B.2 » pour "B.2.a".
+      const pm = /^((?:[A-D]|I{1,3}|IV)\.)?(\d{1,2})/u.exec(key);
+      parent = pm ? `${pm[1] ?? ""}${pm[2]}` : key;
       out.push({ key, text: line });
     } else {
       const cur = out[out.length - 1];
