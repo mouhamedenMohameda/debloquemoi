@@ -11,6 +11,7 @@ import "katex/dist/katex.min.css";
 // \pu{...} (unités physiques), etc. Sans ça KaTeX ne connaît pas ces commandes.
 import "katex/dist/contrib/mhchem.js";
 import { sanitizeLatex, KATEX_MACROS } from "@/lib/latex-sanitize";
+import rehypeCopie from "@/lib/rehype-copie";
 
 /**
  * Rendu Markdown + LaTeX avec stratégie de fallback à plusieurs couches :
@@ -24,19 +25,31 @@ import { sanitizeLatex, KATEX_MACROS } from "@/lib/latex-sanitize";
  *   3. **Macros KaTeX** — raccourcis pédagogiques courants (\R, \N, \implies…)
  *      pris en charge nativement.
  *
- *   4. **ErrorBoundary** — si malgré tout react-markdown crash (rarissime),
+ *   4. **Mise en page « copie »** (prop `copie`) — pour les énoncés et
+ *      corrigés : police des formules pour le texte, texte justifié,
+ *      numéros de question en marge (voir rehype-copie et .copie dans
+ *      globals.css), pour que la page ressemble à un document compilé.
+ *
+ *   5. **ErrorBoundary** — si malgré tout react-markdown crash (rarissime),
  *      on affiche le texte brut dans un `<pre>` pour ne JAMAIS perdre l'info.
  */
-export function MathText({ text }: { text: string }) {
+export function MathText({ text, copie = false }: { text: string; copie?: boolean }) {
   const normalized = useMemo(() => sanitizeLatex(text), [text]);
   const ar = useLocaleOptional() === "ar";
 
   return (
     <MathErrorBoundary fallback={text}>
-      <div className="prose-math text-[15px] leading-relaxed text-slate-800">
+      <div
+        className={
+          copie
+            ? "prose-math copie text-slate-900"
+            : "prose-math text-[15px] leading-relaxed text-slate-800"
+        }
+      >
         <ReactMarkdown
           remarkPlugins={[remarkGfm, remarkMath]}
           rehypePlugins={[
+            ...(copie ? [rehypeCopie] : []),
             [
               rehypeKatex,
               {
@@ -65,9 +78,14 @@ export function MathText({ text }: { text: string }) {
                 {children}
               </h3>
             ),
-            p: ({ children }) => <p className="my-2.5">{children}</p>,
-            strong: ({ children }) => (
-              <strong className="font-semibold text-slate-900">{children}</strong>
+            // className : posée par rehypeCopie (numéros de question).
+            p: ({ className, children }) => (
+              <p className={className ? `my-2.5 ${className}` : "my-2.5"}>{children}</p>
+            ),
+            strong: ({ className, children }) => (
+              <strong className={className ? `font-semibold text-slate-900 ${className}` : "font-semibold text-slate-900"}>
+                {children}
+              </strong>
             ),
             em: ({ children }) => (
               <em className="italic text-slate-700">{children}</em>

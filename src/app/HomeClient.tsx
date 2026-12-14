@@ -1496,7 +1496,7 @@ export default function HomeClient({
                                 )}
                               </div>
                               <div className="prose max-w-none px-5 py-5 text-[15px] leading-relaxed text-ink sm:px-6 sm:pb-6">
-                                <MathText text={h.text} />
+                                <MathText copie text={h.text} />
                                 {h.similarExam && (
                                   <p className="pill not-prose mt-4 bg-brand/10 text-brand">
                                     <Lightbulb size={14} weight="fill" />

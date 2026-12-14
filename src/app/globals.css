@@ -407,3 +407,85 @@ body {
   direction: ltr;
   unicode-bidi: isolate;
 }
+
+/* ── Mise en page « copie » (MathText copie) ─────────────────────────────
+   Énoncés et corrigés rendus comme un document LaTeX compilé : le texte
+   prend la police des formules (KaTeX_Main, déjà chargée par KaTeX, donc
+   rien de plus à télécharger), il est justifié, et chaque question a son
+   numéro en marge. L'arabe n'existe pas dans KaTeX_Main : le navigateur
+   passe à la police suivante pour ces lettres. */
+.copie {
+  font-family: KaTeX_Main, "Thmanyah Sans", serif;
+  font-size: 17px;
+  line-height: 1.6;
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+.copie .katex {
+  font-size: 1.05em;
+}
+.copie h1,
+.copie h2,
+.copie h3 {
+  font-family: inherit;
+  text-align: left;
+}
+.copie p {
+  margin: 0.55em 0;
+}
+.copie p.q1,
+.copie p.q2 {
+  position: relative;
+}
+.copie p.q1 {
+  padding-inline-start: 2.1em;
+  margin-top: 0.9em;
+}
+.copie p.q2 {
+  padding-inline-start: 3.6em;
+}
+.copie .q-label {
+  position: absolute;
+  inset-inline-start: 0;
+  font-weight: 700;
+}
+.copie p.q2 .q-label {
+  inset-inline-start: 2.1em;
+  font-weight: 600;
+  font-style: italic;
+}
+.copie .katex-display {
+  margin: 0.7em 0;
+}
+/* Tableaux façon booktabs : filets en haut et en bas, pas de grille. */
+.copie table {
+  border-top: 1.5px solid #0f172a;
+  border-bottom: 1.5px solid #0f172a;
+  font-size: 0.95em;
+  text-align: center;
+}
+.copie th {
+  background: transparent;
+  border-bottom: 0.75px solid #0f172a;
+  text-align: center;
+}
+.copie td {
+  border-bottom: 0;
+}
+@media (max-width: 640px) {
+  .copie {
+    font-size: 16px;
+    text-align: left;
+  }
+  .copie p.q1 {
+    padding-inline-start: 1.8em;
+  }
+  .copie p.q2 {
+    padding-inline-start: 3em;
+  }
+  .copie p.q2 .q-label {
+    inset-inline-start: 1.8em;
+  }
+}
