@@ -11,7 +11,7 @@ export default function TabsLayout() {
   if (loading) {
     return (
       <View className="flex-1 items-center justify-center bg-background">
-        <ActivityIndicator size="large" color="#5b4dff" />
+        <ActivityIndicator size="large" color="#c2410c" />
       </View>
     );
   }
@@ -21,7 +21,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       tabBar={(props) => <TabDock {...props} />}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: "#f6f5fb" } }}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: "#fff8ef" } }}
     >
       {/* Même ordre que le dock du site : Accueil, Annales, Recharger, Parrainage, Compte. */}
       <Tabs.Screen name="home" options={{ title: t.nav.home }} />

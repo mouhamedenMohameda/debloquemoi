@@ -1,4 +1,4 @@
-# Bac/mobile — App mobile Débloque-moi (Expo SDK 56)
+# Bac/mobile — App mobile BacUp (Expo SDK 56)
 
 Application mobile React Native (Expo) qui consomme le backend Next.js
 de `Bac/app` (API routes hébergées sur Vercel/VPS).

@@ -30,7 +30,7 @@ export const translations = {
       back: "Retour",
       mru: "MRU",
       contactUs: "Contactez-nous",
-      contactWhatsappMsg: "Bonjour, j'ai une question sur Débloque-moi.",
+      contactWhatsappMsg: "Bonjour, j'ai une question sur BacUp.",
     },
     home: {
       heroTitle: "Bloqué sur un exercice ?",
@@ -110,7 +110,7 @@ export const translations = {
       uploadError: "Impossible de créer la demande :",
       contactTitle: "Un souci avec ta recharge ?",
       contactBtn: "Contacter le support sur WhatsApp",
-      contactWhatsappMsg: "Bonjour, j'ai besoin d'aide pour recharger mon portefeuille Débloque-moi.",
+      contactWhatsappMsg: "Bonjour, j'ai besoin d'aide pour recharger mon portefeuille BacUp.",
     },
     referrals: {
       title: "🎁 Parrainage",
@@ -130,7 +130,7 @@ export const translations = {
       howItWorksBonusReferrer: "{amount} crédits pour toi (le parrain)",
       howItWorksBonusReferred: "{amount} crédits pour ton ami",
       bonusTextBoth: "et vous recevez chacun {amount} crédits en plus",
-      shareMessage: "🎓 J'utilise *Débloque-moi* pour avoir des corrections pas-à-pas du Bac C. Inscris-toi avec mon code *{code}* et on gagne tous les deux un bonus !",
+      shareMessage: "🎓 J'utilise *BacUp* pour avoir des corrections pas-à-pas du Bac C. Inscris-toi avec mon code *{code}* et on gagne tous les deux un bonus !",
     },
     profile: {
       title: "👤 Mon compte",
@@ -281,7 +281,7 @@ export const translations = {
       back: "رجوع",
       mru: "أوقية",
       contactUs: "اتصل بنا",
-      contactWhatsappMsg: "مرحباً، لدي سؤال حول تطبيق Débloque-moi.",
+      contactWhatsappMsg: "مرحباً، لدي سؤال حول تطبيق BacUp.",
     },
     home: {
       heroTitle: "هل أنت عالق في تمرين ؟",
@@ -361,7 +361,7 @@ export const translations = {
       uploadError: "تعذر إنشاء الطلب :",
       contactTitle: "هل لديك مشكلة في الشحن ؟",
       contactBtn: "تواصل مع الدعم عبر واتساب",
-      contactWhatsappMsg: "مرحباً، أحتاج مساعدة في شحن رصيد محفظتي في تطبيق Débloque-moi.",
+      contactWhatsappMsg: "مرحباً، أحتاج مساعدة في شحن رصيد محفظتي في تطبيق BacUp.",
     },
     referrals: {
       title: "🎁 نظام الإحالة والترشيح",
@@ -381,7 +381,7 @@ export const translations = {
       howItWorksBonusReferrer: "{amount} رصيد لك (المُحيل)",
       howItWorksBonusReferred: "{amount} رصيد لصديقك",
       bonusTextBoth: "ويحصل كل منكما على {amount} رصيد إضافي",
-      shareMessage: "🎓 أستخدم تطبيق *Débloque-moi* للحصول على تصحيحات مفصلة خطوة بخطوة للباكالوريا شعبة الرياضيات. سجل باستخدام رمزي *{code}* ونحصل كلانا على مكافأة !",
+      shareMessage: "🎓 أستخدم تطبيق *BacUp* للحصول على تصحيحات مفصلة خطوة بخطوة للباكالوريا شعبة الرياضيات. سجل باستخدام رمزي *{code}* ونحصل كلانا على مكافأة !",
     },
     profile: {
       title: "👤 حسابي",

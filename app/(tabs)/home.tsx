@@ -59,10 +59,10 @@ import { useSession } from "@/lib/useSession";
 const SUBJECT = getSubject("math")!;
 
 const LEVEL_ICON: Record<HintLevel, { Icon: PhosphorIcon; bg: string; fg: string }> = {
-  1: { Icon: Lightbulb, bg: "rgba(255,181,71,0.2)", fg: "#d97706" },
+  1: { Icon: Lightbulb, bg: "rgba(255,210,63,0.2)", fg: "#d97706" },
   2: { Icon: MagnifyingGlass, bg: "rgba(14,165,233,0.1)", fg: "#0284c7" },
-  3: { Icon: PencilSimple, bg: "rgba(91,77,255,0.1)", fg: colors.brand },
-  4: { Icon: BookOpen, bg: "rgba(0,194,168,0.15)", fg: "#0d9488" },
+  3: { Icon: PencilSimple, bg: "rgba(194,65,12,0.1)", fg: colors.brand },
+  4: { Icon: BookOpen, bg: "rgba(21,127,59,0.15)", fg: "#15803d" },
 };
 
 type HintResponse = {
@@ -510,7 +510,7 @@ export default function Home() {
             onPress={() => router.navigate("/(tabs)/topup")}
             accessibilityLabel={ar ? "رصيدك" : "Tes crédits"}
             className="flex-row items-center gap-1.5 rounded-full px-3 py-1.5 active:scale-[0.96]"
-            style={{ backgroundColor: credits > 0 ? "rgba(91,77,255,0.1)" : "rgba(255,107,139,0.1)" }}
+            style={{ backgroundColor: credits > 0 ? "rgba(194,65,12,0.1)" : "rgba(180,35,24,0.1)" }}
           >
             <Coins size={15} weight="fill" color={credits > 0 ? colors.brand : colors.rose} />
             <Text className="text-[13px] font-bold" style={{ color: credits > 0 ? colors.brand : colors.rose, fontVariant: ["tabular-nums"] }}>
@@ -537,7 +537,7 @@ export default function Home() {
 
       <Surface className="p-4">
         {/* Mode : segmenté */}
-        <View className="mb-4 flex-row gap-1 rounded-[19px] p-1" style={{ backgroundColor: "rgba(20,19,43,0.05)" }}>
+        <View className="mb-4 flex-row gap-1 rounded-[19px] p-1" style={{ backgroundColor: "rgba(27,27,31,0.05)" }}>
           <ModeTab active={mode === "correct"} onPress={() => switchMode("correct")}>
             <Lightbulb size={18} weight={mode === "correct" ? "fill" : "regular"} color={mode === "correct" ? colors.brand : colors.muted} />
             <Text className="text-[13px] font-bold" style={{ color: mode === "correct" ? colors.brand : colors.muted }}>
@@ -714,7 +714,7 @@ export default function Home() {
         <View className="mt-4 gap-2.5">
           {canSubmit ? (
             credits > 0 ? (
-              <View className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5" style={{ backgroundColor: "rgba(91,77,255,0.1)" }}>
+              <View className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
                 <Coins size={14} weight="fill" color={colors.brand} />
                 <Text className="text-xs font-semibold text-brand">
                   {ar ? `1 رصيد · يتبقى لك ${credits}` : `1 crédit · il t'en reste ${credits}`}
@@ -724,7 +724,7 @@ export default function Home() {
               <Pressable
                 onPress={() => router.navigate("/(tabs)/topup")}
                 className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5 active:scale-[0.96]"
-                style={{ backgroundColor: "rgba(255,107,139,0.1)" }}
+                style={{ backgroundColor: "rgba(180,35,24,0.1)" }}
               >
                 <Coins size={14} weight="fill" color={colors.rose} />
                 <Text className="text-xs font-semibold text-rose">{ar ? "لا يوجد رصيد · اشحن" : "Plus de crédits · Recharger"}</Text>
@@ -796,7 +796,7 @@ export default function Home() {
         </View>
 
         {error ? (
-          <View className="mt-4 flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(255,107,139,0.1)" }}>
+          <View className="mt-4 flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(180,35,24,0.1)" }}>
             <WarningCircle size={18} weight="fill" color={colors.rose} />
             <Text className="flex-1 text-sm font-medium" style={{ color: "#be123c" }}>{error}</Text>
             {noCredits ? (
@@ -823,9 +823,9 @@ export default function Home() {
           <View className="mt-8 w-full flex-row justify-between gap-3">
             {(
               [
-                { Icon: BookBookmark, fr: "Chapitre", ar: "الدرس", bg: "rgba(91,77,255,0.1)", fg: colors.brand },
+                { Icon: BookBookmark, fr: "Chapitre", ar: "الدرس", bg: "rgba(194,65,12,0.1)", fg: colors.brand },
                 { Icon: Camera, fr: "Photo ou texte", ar: "صورة أو نص", bg: "rgba(14,165,233,0.1)", fg: "#0284c7" },
-                { Icon: Sparkle, fr: "Correction", ar: "التصحيح", bg: "rgba(0,194,168,0.15)", fg: "#0d9488" },
+                { Icon: Sparkle, fr: "Correction", ar: "التصحيح", bg: "rgba(21,127,59,0.15)", fg: "#15803d" },
               ] as const
             ).map(({ Icon: StepIcon, fr, ar: arLabel, bg, fg }, i) => (
               <View key={fr} className="flex-1 items-center gap-2.5">
@@ -867,7 +867,7 @@ export default function Home() {
                 </View>
                 {group.hints.map((h) => {
                   const isExplain = h.mode === "explain";
-                  const icon = isExplain ? { Icon: Checks as PhosphorIcon, bg: "rgba(255,181,71,0.2)", fg: "#d97706" } : LEVEL_ICON[h.level];
+                  const icon = isExplain ? { Icon: Checks as PhosphorIcon, bg: "rgba(255,210,63,0.2)", fg: "#d97706" } : LEVEL_ICON[h.level];
                   const title = isExplain
                     ? ar ? "شرح وتصحيح محاولتك" : "Explication de ta correction"
                     : h.level === 4
@@ -885,9 +885,9 @@ export default function Home() {
                           <Text numberOfLines={1} className="flex-1 text-[15px] font-bold text-ink">{title}</Text>
                         </View>
                         {h.cached ? (
-                          <View className="flex-row items-center gap-1 rounded-full px-2.5 py-1" style={{ backgroundColor: "rgba(0,194,168,0.15)" }}>
-                            <Recycle size={13} weight="bold" color="#0f766e" />
-                            <Text className="text-[11px] font-semibold text-teal-700">{ar ? "مجاني" : "Gratuite"}</Text>
+                          <View className="flex-row items-center gap-1 rounded-full px-2.5 py-1" style={{ backgroundColor: "rgba(21,127,59,0.15)" }}>
+                            <Recycle size={13} weight="bold" color="#166534" />
+                            <Text className="text-[11px] font-semibold text-green-800">{ar ? "مجاني" : "Gratuite"}</Text>
                           </View>
                         ) : h.usage ? (
                           <UsageBadge credits={creditsFor(h.usage)} />
@@ -896,7 +896,7 @@ export default function Home() {
                       <View className="px-4 py-4">
                         <MathMarkdown markdown={h.text} />
                         {h.similarExam ? (
-                          <View className="mt-3 flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5" style={{ backgroundColor: "rgba(91,77,255,0.1)" }}>
+                          <View className="mt-3 flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
                             <Lightbulb size={14} weight="fill" color={colors.brand} />
                             <Text className="text-xs font-semibold text-brand">
                               {ar ? `مشابه لـ : ${h.similarExam}` : `Similaire à : ${h.similarExam}`}
@@ -982,8 +982,8 @@ function TextArea({
   const [focused, setFocused] = useState(false);
   const { locale } = useTranslation();
   const ar = locale === "ar";
-  const bg = focused ? "#fff" : tone === "sun" ? "rgba(255,181,71,0.1)" : colors.field;
-  const border = focused ? (tone === "sun" ? colors.sun : "rgba(91,77,255,0.5)") : "transparent";
+  const bg = focused ? "#fff" : tone === "sun" ? "rgba(255,210,63,0.1)" : colors.field;
+  const border = focused ? (tone === "sun" ? colors.sun : "rgba(194,65,12,0.5)") : "transparent";
   const showPreview = preview && value.trim().length > 0;
   return (
     <View>
@@ -1040,7 +1040,7 @@ function PhotoButton({ variant, onPress, children }: { variant: "primary" | "sec
     <Pressable
       onPress={onPress}
       className="min-h-[52px] flex-1 flex-row items-center justify-center gap-2 rounded-[18px] px-3 py-3 active:scale-[0.97]"
-      style={{ backgroundColor: variant === "primary" ? "rgba(91,77,255,0.1)" : "rgba(20,19,43,0.05)" }}
+      style={{ backgroundColor: variant === "primary" ? "rgba(194,65,12,0.1)" : "rgba(27,27,31,0.05)" }}
     >
       {children}
     </Pressable>
@@ -1100,7 +1100,7 @@ function PendingImageList({
   if (count === 0) return null;
   const cost = creditLabel(count, ar);
   return (
-    <View className="mt-3 gap-2.5 rounded-[19px] p-3" style={{ backgroundColor: "rgba(255,181,71,0.1)" }}>
+    <View className="mt-3 gap-2.5 rounded-[19px] p-3" style={{ backgroundColor: "rgba(255,210,63,0.1)" }}>
       <View className="flex-row items-center justify-between gap-2">
         <View className="flex-row items-center gap-1.5">
           <Images size={16} weight="fill" color="#b45309" />
@@ -1124,7 +1124,7 @@ function PendingImageList({
               disabled={loading}
               accessibilityLabel={ar ? `إزالة الصورة ${i + 1}` : `Retirer la photo ${i + 1}`}
               className="absolute end-1 top-1 h-6 w-6 items-center justify-center rounded-full"
-              style={{ backgroundColor: "rgba(20,19,43,0.7)" }}
+              style={{ backgroundColor: "rgba(27,27,31,0.7)" }}
             >
               <X size={12} weight="bold" color="#fff" />
             </Pressable>
@@ -1194,15 +1194,15 @@ function ImagePreviewList({
         </View>
       ) : null}
       {ocrLoading ? (
-        <View className="flex-row items-center gap-2 rounded-2xl p-3" style={{ backgroundColor: "rgba(91,77,255,0.1)" }}>
+        <View className="flex-row items-center gap-2 rounded-2xl p-3" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
           <ActivityIndicator color={colors.brand} />
           <Text className="text-sm font-semibold text-brand">{ar ? "جاري القراءة..." : "Lecture en cours..."}</Text>
         </View>
       ) : ocrUsage && count > 0 ? (
-        <View className="flex-row items-center justify-between gap-2 rounded-2xl px-3 py-2" style={{ backgroundColor: "rgba(0,194,168,0.1)" }}>
+        <View className="flex-row items-center justify-between gap-2 rounded-2xl px-3 py-2" style={{ backgroundColor: "rgba(21,127,59,0.1)" }}>
           <View className="flex-row items-center gap-1.5">
-            <CheckCircle size={16} weight="fill" color="#0f766e" />
-            <Text className="text-xs font-bold text-teal-700">{count}</Text>
+            <CheckCircle size={16} weight="fill" color="#166534" />
+            <Text className="text-xs font-bold text-green-800">{count}</Text>
           </View>
           <UsageBadge credits={count} />
         </View>
@@ -1215,7 +1215,7 @@ function UsageBadge({ credits }: { credits: number }) {
   const { locale } = useTranslation();
   if (credits === 0) return null;
   return (
-    <View className="flex-row items-center gap-1 rounded-full px-2 py-0.5" style={{ backgroundColor: "rgba(91,77,255,0.1)" }}>
+    <View className="flex-row items-center gap-1 rounded-full px-2 py-0.5" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
       <Coins size={12} weight="fill" color={colors.brand} />
       <Text className="text-[10px] font-semibold text-brand">{creditLabel(credits, locale === "ar")}</Text>
     </View>
@@ -1248,7 +1248,7 @@ function ChapterPicker({
   const { t } = useTranslation();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable className="flex-1" style={{ backgroundColor: "rgba(20,19,43,0.3)" }} onPress={onClose} />
+      <Pressable className="flex-1" style={{ backgroundColor: "rgba(27,27,31,0.3)" }} onPress={onClose} />
       <View className="max-h-[75%] rounded-t-[32px] bg-background" style={{ paddingBottom: insets.bottom + 12 }}>
         <View className="flex-row items-center justify-between px-5 pb-2 pt-5">
           <View className="flex-row items-center gap-2">
@@ -1272,7 +1272,7 @@ function ChapterPicker({
                 key={c.id}
                 onPress={() => onSelect(c.id)}
                 className="mb-1 flex-row items-center justify-between rounded-2xl px-4 py-3"
-                style={{ backgroundColor: active ? "rgba(91,77,255,0.1)" : "transparent" }}
+                style={{ backgroundColor: active ? "rgba(194,65,12,0.1)" : "transparent" }}
               >
                 <Text className={`text-[15px] ${active ? "font-bold text-brand" : "text-ink"}`}>
                   {t.chapters[c.id as keyof typeof t.chapters] || c.name}

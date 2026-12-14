@@ -1,35 +1,35 @@
 import { Platform } from "react-native";
 
-/** Palette du site web (app/src/app/globals.css), à garder synchronisée. */
+/** Palette BacUp « Énergie », la même que le site (src/app/globals.css). À garder synchronisée. */
 export const colors = {
-  background: "#f6f5fb",
-  ink: "#14132b",
-  muted: "#6b6a85",
-  brand: "#5b4dff",
-  brand2: "#00c2a8",
-  sun: "#ffb547",
-  rose: "#ff6b8b",
-  line: "rgba(20,19,43,0.07)",
-  field: "#f1f0f8",
-  fieldIcon: "#9b9ab3",
-  placeholder: "#a3a2b8",
+  background: "#fff8ef",
+  ink: "#1b1b1f",
+  muted: "#5d6168",
+  brand: "#c2410c",
+  brand2: "#157f3b",
+  sun: "#ffd23f",
+  rose: "#b42318",
+  line: "rgba(27,27,31,0.07)",
+  field: "#f6eee3",
+  fieldIcon: "#8a857c",
+  placeholder: "#8a857c",
   whatsapp: "#25D366",
 } as const;
 
 /** Dégradé de marque (--grad-brand, 135°). */
 export const gradBrand = {
-  colors: ["#5b4dff", "#7c5cff", "#00c2a8"] as const,
-  locations: [0, 0.45, 1] as const,
+  colors: ["#c2410c", "#b53a0b", "#9a3412"] as const,
+  locations: [0, 0.5, 1] as const,
   start: { x: 0, y: 0 },
   end: { x: 1, y: 1 },
 };
 
 /**
  * Dégradé des boutons (.btn-brand) : le CSS l'étire à 160 %, seule la partie
- * violette et le début du bleu sont visibles.
+ * orange vif et le début de l'orange foncé sont visibles.
  */
 export const gradButton = {
-  colors: ["#5b4dff", "#7c5cff", "#557ce3"] as const,
+  colors: ["#c2410c", "#b53a0b", "#a8380d"] as const,
   locations: [0, 0.72, 1] as const,
   start: { x: 0, y: 0 },
   end: { x: 1, y: 1 },
@@ -37,7 +37,7 @@ export const gradButton = {
 
 /** --shadow-soft */
 export const shadowSoft = {
-  shadowColor: "#14132b",
+  shadowColor: "#1b1b1f",
   shadowOpacity: 0.08,
   shadowRadius: 16,
   shadowOffset: { width: 0, height: 6 },
@@ -46,7 +46,7 @@ export const shadowSoft = {
 
 /** Ombre colorée des boutons / tuiles de marque. */
 export const shadowBrand = {
-  shadowColor: "#5b4dff",
+  shadowColor: "#c2410c",
   shadowOpacity: 0.45,
   shadowRadius: 14,
   shadowOffset: { width: 0, height: 8 },

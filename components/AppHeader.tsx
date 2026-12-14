@@ -1,9 +1,10 @@
 import { useRouter } from "expo-router";
-import { Coins, GraduationCap, SignOut, WarningCircle, WhatsappLogo } from "phosphor-react-native";
+import { Coins, SignOut, WarningCircle, WhatsappLogo } from "phosphor-react-native";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BrandMark } from "@/components/BrandMark";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { BrandTile, ConfirmModal, Text } from "@/components/ui";
 import { whatsappContactUrl } from "@/lib/contact";
@@ -24,17 +25,17 @@ export function AppHeader() {
     credits === 0
       ? { bg: "rgba(239,68,68,0.1)", fg: "#dc2626" }
       : low
-        ? { bg: "rgba(255,181,71,0.2)", fg: "#b45309" }
-        : { bg: "rgba(0,194,168,0.12)", fg: "#0f766e" };
+        ? { bg: "rgba(255,210,63,0.2)", fg: "#b45309" }
+        : { bg: "rgba(21,127,59,0.12)", fg: "#166534" };
 
   return (
     <View
-      style={{ paddingTop: insets.top, backgroundColor: "rgba(246,245,251,0.85)", borderBottomWidth: 1, borderColor: colors.line }}
+      style={{ paddingTop: insets.top, backgroundColor: "rgba(255,248,239,0.85)", borderBottomWidth: 1, borderColor: colors.line }}
     >
       <View className="flex-row items-center justify-between gap-3 px-4 py-2.5">
-        <Pressable onPress={() => router.navigate("/(tabs)/home")} accessibilityLabel="Débloque-moi" className="active:scale-[0.96]">
+        <Pressable onPress={() => router.navigate("/(tabs)/home")} accessibilityLabel="BacUp" className="active:scale-[0.96]">
           <BrandTile size={36} radius={14}>
-            <GraduationCap size={20} weight="fill" color="#fff" />
+            <BrandMark size={20} />
           </BrandTile>
         </Pressable>
 

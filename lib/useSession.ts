@@ -16,7 +16,7 @@ export type SessionUser = {
   free_hints_remaining?: number;
   free_hints_expires_at?: string | null;
   bac_filiere?: "C" | "D" | null;
-  /** Crédits Débloque-moi (1 crédit = 1 correction ou 1 photo). */
+  /** Crédits BacUp (1 crédit = 1 correction ou 1 photo). */
   dm_credits?: number;
   /** Mot de passe temporaire donné par l'admin : à remplacer avant de continuer. */
   must_change_password?: boolean;

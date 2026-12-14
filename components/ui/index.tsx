@@ -182,7 +182,7 @@ export function IconField({
         style={{
           backgroundColor: focused ? "#fff" : colors.field,
           borderWidth: 1.5,
-          borderColor: focused ? "rgba(91,77,255,0.55)" : "transparent",
+          borderColor: focused ? "rgba(194,65,12,0.55)" : "transparent",
         }}
       >
         <Ico size={20} weight="duotone" color={focused ? colors.brand : colors.fieldIcon} />
@@ -217,7 +217,7 @@ export function IconField({
 /** Message d'erreur (FormError du site). */
 export function FormError({ message }: { message: string }) {
   return (
-    <View className="flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(255,107,139,0.1)" }}>
+    <View className="flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(180,35,24,0.1)" }}>
       <View className="mt-1.5 h-2 w-2 rounded-full bg-rose" />
       <Text className="flex-1 text-sm font-medium" style={{ color: "#be123c" }}>{message}</Text>
     </View>
@@ -257,7 +257,7 @@ export function ConfirmModal({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <Pressable onPress={onCancel} className="flex-1 items-center justify-center p-4" style={{ backgroundColor: "rgba(15,23,42,0.4)" }}>
         <Pressable onPress={() => {}} className="w-full max-w-sm items-center rounded-[32px] border border-line bg-white p-7">
-          <View className="mb-4 h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: "rgba(255,107,139,0.1)" }}>
+          <View className="mb-4 h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: "rgba(180,35,24,0.1)" }}>
             {icon}
           </View>
           <Text className="text-lg font-bold text-ink">{title}</Text>

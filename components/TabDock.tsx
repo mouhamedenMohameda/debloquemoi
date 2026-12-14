@@ -36,7 +36,7 @@ export function TabDock({ state, navigation }: BottomTabBarProps) {
         className="flex-row items-center justify-around rounded-[26px] border border-white/60 px-1.5 py-1.5"
         style={{
           backgroundColor: "rgba(255,255,255,0.92)",
-          shadowColor: "#14132b",
+          shadowColor: "#1b1b1f",
           shadowOpacity: 0.18,
           shadowRadius: 24,
           shadowOffset: { width: 0, height: 12 },
@@ -62,7 +62,7 @@ export function TabDock({ state, navigation }: BottomTabBarProps) {
             >
               <View
                 className="h-9 w-12 items-center justify-center rounded-2xl"
-                style={{ backgroundColor: active ? "rgba(91,77,255,0.1)" : "transparent" }}
+                style={{ backgroundColor: active ? "rgba(194,65,12,0.1)" : "transparent" }}
               >
                 <Ico size={22} weight={active ? "fill" : "regular"} color={active ? colors.brand : colors.muted} />
               </View>

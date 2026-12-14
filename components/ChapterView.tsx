@@ -94,7 +94,7 @@ function OccurrenceRow({ o }: { o: Occurrence }) {
           <MathMarkdown markdown={o.enonce || (ar ? "_النص غير متوفر._" : "_Énoncé indisponible._")} />
           {o.correction ? (
             <View className="mt-3 px-2">
-              <PillButton active={false} bg="rgba(0,194,168,0.15)" fg="#0f766e" onPress={() => setShowCorrection((v) => !v)}>
+              <PillButton active={false} bg="rgba(21,127,59,0.15)" fg="#166534" onPress={() => setShowCorrection((v) => !v)}>
                 {(c) => (
                   <>
                     {showCorrection ? <EyeSlash size={14} weight="bold" color={c} /> : <Eye size={14} weight="bold" color={c} />}
@@ -153,7 +153,7 @@ export function ChapterView({ notions }: { notions: ChapterNotion[] }) {
               <View className="mt-2 flex-row flex-wrap items-center gap-1.5">
                 <CalendarBlank size={16} weight="duotone" color={colors.muted} />
                 {n.years.map((y) => (
-                  <View key={y} className="rounded-full px-2.5 py-1" style={{ backgroundColor: "rgba(91,77,255,0.1)" }}>
+                  <View key={y} className="rounded-full px-2.5 py-1" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
                     <Text className="text-xs font-bold text-brand" style={{ fontVariant: ["tabular-nums"] }}>
                       {y}
                     </Text>
@@ -171,7 +171,7 @@ export function ChapterView({ notions }: { notions: ChapterNotion[] }) {
                 {n.lesson ? (
                   <PillButton
                     active={lessonOpen}
-                    bg="rgba(255,181,71,0.2)"
+                    bg="rgba(255,210,63,0.2)"
                     fg="#b45309"
                     onPress={() => setOpenLesson(lessonOpen ? null : n.notion_id)}
                   >
@@ -186,7 +186,7 @@ export function ChapterView({ notions }: { notions: ChapterNotion[] }) {
                   </PillButton>
                 ) : null}
                 {n.occurrences.length > 0 ? (
-                  <PillButton active={listOpen} bg="rgba(91,77,255,0.1)" fg={colors.brand} onPress={() => toggleList(n.notion_id)}>
+                  <PillButton active={listOpen} bg="rgba(194,65,12,0.1)" fg={colors.brand} onPress={() => toggleList(n.notion_id)}>
                     {(c) => (
                       <>
                         <ListBullets size={15} weight="bold" color={c} />

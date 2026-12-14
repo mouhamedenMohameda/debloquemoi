@@ -118,9 +118,9 @@ export default function Profile() {
         </View>
       </Card>
 
-      {/* Crédits Débloque-moi */}
+      {/* Crédits BacUp */}
       <View className="mt-5 overflow-hidden rounded-2xl border border-indigo-200" style={cardShadow}>
-        <LinearGradient colors={["#eef2ff", "#ecfdf5"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 20 }}>
+        <LinearGradient colors={["#fff1e6", "#fff8d6"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 20 }}>
           <View className="flex-row items-start justify-between gap-3">
             <View className="flex-1">
               <SectionTitle className="text-indigo-700">{ar ? "رصيدي" : "Mes crédits"}</SectionTitle>
