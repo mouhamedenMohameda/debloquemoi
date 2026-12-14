@@ -30,7 +30,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="referrals" options={{ title: t.nav.referrals }} />
       <Tabs.Screen name="profile" options={{ title: t.nav.profile }} />
       {/* Hors dock : historique (bouton de l'accueil), banque d'exercices (depuis les annales). */}
-      <Tabs.Screen name="history" options={{ href: null }} />
       <Tabs.Screen name="exercises" options={{ href: null }} />
     </Tabs>
   );

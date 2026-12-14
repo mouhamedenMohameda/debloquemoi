@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import type { ReactNode, RefObject } from "react";
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from "react-native";
 
 import { AppHeader } from "@/components/AppHeader";
 import { DOCK_SPACE } from "@/components/TabDock";
@@ -11,29 +11,39 @@ export function TabScreen({
   refreshing,
   onRefresh,
   scroll = true,
+  scrollRef,
+  overlay,
 }: {
   children: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
   scroll?: boolean;
+  /** Pour faire défiler l'écran depuis le code (ex. vers la dernière correction). */
+  scrollRef?: RefObject<ScrollView | null>;
+  /** Éléments posés au-dessus de l'écran (modales, tiroirs). */
+  overlay?: ReactNode;
 }) {
   return (
     <View className="flex-1">
       <Backdrop />
       <AppHeader />
       {scroll ? (
-        <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: DOCK_SPACE }}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}
-        >
-          {children}
-        </ScrollView>
+        <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <ScrollView
+            ref={scrollRef}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: DOCK_SPACE }}
+            keyboardShouldPersistTaps="handled"
+            refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}
+          >
+            {children}
+          </ScrollView>
+        </KeyboardAvoidingView>
       ) : (
         <View className="flex-1" style={{ paddingBottom: DOCK_SPACE }}>
           {children}
         </View>
       )}
+      {overlay}
     </View>
   );
 }
