@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
+import { DeleteAccountCard } from "@/components/DeleteAccountCard";
 import { TabScreen } from "@/components/TabScreen";
 import { Text } from "@/components/ui";
 import { authApi } from "@/lib/api";
@@ -222,6 +223,9 @@ export default function Profile() {
           </View>
         )}
       </Card>
+
+      {/* Suppression du compte (App Store 5.1.1(v)) */}
+      <DeleteAccountCard />
     </TabScreen>
   );
 }

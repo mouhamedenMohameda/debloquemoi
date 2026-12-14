@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Clés de publication (ne jamais committer)
+google-play-service-account.json

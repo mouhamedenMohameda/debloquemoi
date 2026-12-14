@@ -169,3 +169,12 @@ function normalize(s: unknown): SavedSession | null {
   }
   return { ...base, treatAll: !base.focusQuestion.trim(), groups };
 }
+
+/** Efface tout l'historique local d'un compte (après suppression du compte). */
+export async function clearSessions(userId: string): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(keyFor(userId));
+  } catch {
+    // stockage indisponible : rien à effacer
+  }
+}
