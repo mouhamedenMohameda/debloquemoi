@@ -15,12 +15,12 @@ export default function RootLayout() {
   const [introDone, setIntroDone] = useState(false);
   const finishIntro = useCallback(() => setIntroDone(true), []);
   return (
-    <View style={{ flex: 1, backgroundColor: introDone ? "#fff8ef" : "#c2410c" }}>
+    <View style={{ flex: 1, backgroundColor: "#fff8ef" }}>
       {fontsReady && (
         <LanguageProvider>
           <SessionProvider>
             <SafeAreaProvider>
-              <StatusBar style={introDone ? "dark" : "light"} />
+              <StatusBar style="dark" />
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#fff8ef" } }} />
             </SafeAreaProvider>
           </SessionProvider>
