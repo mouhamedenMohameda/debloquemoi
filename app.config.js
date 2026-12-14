@@ -23,6 +23,10 @@ module.exports = ({ config }) => {
     if (name === "expo-image-picker") {
       return [name, { ...options, microphonePermission: false }];
     }
+    if (name === "expo-secure-store") {
+      // L'app ne demande jamais Face ID : on retire le texte anglais par défaut.
+      return [name, { ...options, faceIDPermission: false }];
+    }
     return entry;
   });
 
