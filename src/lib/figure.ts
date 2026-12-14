@@ -13,7 +13,8 @@
  *    "segments":[{"de":[0,0],"a":[1,2]}],
  *    "cercles":[{"c":[0,0],"r":2,"nom":"(Γ)"}]}
  * « "axes":false » : figure de géométrie sans axes ni quadrillage.
- * Deux morceaux d'une même courbe (même « f ») ont la même couleur.
+ * Deux morceaux d'une même courbe (même « f ») ont la même couleur ;
+ * « "couleur":0 » (0 à 5) l'impose, par exemple pour les deux moitiés d'une ellipse.
  */
 
 // ─── Expressions ────────────────────────────────────────────────────────────
@@ -175,7 +176,7 @@ export function compileExpr(src: string): Fn | null {
 export type FigureSpec = {
   repere: { xmin: number; xmax: number; ymin: number; ymax: number };
   axes?: false;
-  courbes: { f: string; nom?: string; de?: number; a?: number; xnom?: number; reciproque?: boolean }[];
+  courbes: { f: string; nom?: string; de?: number; a?: number; xnom?: number; reciproque?: boolean; couleur?: number }[];
   droites: { a?: number; b?: number; x?: number; nom?: string; pointille?: boolean }[];
   points: { x: number; y: number; nom?: string }[];
   segments: { de: [number, number]; a: [number, number]; nom?: string; pointille?: boolean }[];
@@ -208,7 +209,8 @@ export function parseFigureSpec(raw: unknown): FigureSpec | null {
     const de = num(r.de);
     const a = num(r.a);
     const xnom = num(r.xnom);
-    courbes.push({ f: r.f, nom: name(r.nom), ...(de !== null ? { de } : {}), ...(a !== null ? { a } : {}), ...(xnom !== null ? { xnom } : {}), ...(r.reciproque === true ? { reciproque: true } : {}) });
+    courbes.push({ f: r.f, nom: name(r.nom), ...(de !== null ? { de } : {}), ...(a !== null ? { a } : {}), ...(xnom !== null ? { xnom } : {}), ...(r.reciproque === true ? { reciproque: true } : {}),
+      ...(Number.isInteger(r.couleur) && (r.couleur as number) >= 0 && (r.couleur as number) < COLORS.length ? { couleur: r.couleur as number } : {}) });
   }
   const droites: FigureSpec["droites"] = [];
   for (const d of list(o.droites, LIM.droites)) {
@@ -300,12 +302,18 @@ const COLORS = ["#4f46e5", "#dc2626", "#059669", "#d97706", "#7c3aed", "#0891b2"
 /** Dessine la figure dans un repère orthonormé (unités égales sur les deux axes). */
 export function renderFigureSvg(spec: FigureSpec): string {
   const { xmin, xmax, ymin, ymax } = spec.repere;
-  const W = 520;
+  let W = 520;
   const pad = 28;
   let unit = (W - 2 * pad) / (xmax - xmin);
   let H = Math.round((ymax - ymin) * unit + 2 * pad);
-  // Repère trop haut : unités différentes sur les axes plutôt qu'une image géante.
   let unitY = unit;
+  if (H > 640 && spec.axes === false) {
+    // Géométrie : jamais déformée, on rétrécit plutôt la largeur.
+    unit = unitY = (640 - 2 * pad) / (ymax - ymin);
+    H = 640;
+    W = Math.round((xmax - xmin) * unit + 2 * pad);
+  }
+  // Repère trop haut : unités différentes sur les axes plutôt qu'une image géante.
   if (H > 640) { unitY = (640 - 2 * pad) / (ymax - ymin); H = 640; }
   if (H < 180) { unitY = (180 - 2 * pad) / (ymax - ymin); H = 180; }
   const X = (x: number) => pad + (x - xmin) * unit;
@@ -394,7 +402,7 @@ export function renderFigureSvg(spec: FigureSpec): string {
     // Couleur par fonction : les morceaux d'une même courbe restent de la même couleur.
     const firstSame = spec.courbes.findIndex((o) => o.f === c.f && !!o.reciproque === !!c.reciproque);
     const rank = new Set(spec.courbes.slice(0, firstSame).map((o) => `${o.f}|${!!o.reciproque}`)).size;
-    const color = COLORS[rank % COLORS.length];
+    const color = COLORS[(c.couleur ?? rank) % COLORS.length];
     draw.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" clip-path="url(#z)"/>`);
     // Étiquette aux trois quarts de la partie visible, décalée selon les courbes.
     // (ou à l'abscisse « xnom » choisie dans la description).
