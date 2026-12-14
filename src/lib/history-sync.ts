@@ -237,6 +237,7 @@ export class HistorySync<S extends SyncSession> {
   /** false si le réseau ou le serveur ne répond pas (on réessaiera plus tard). */
   private async flushOnce(): Promise<boolean> {
     const ops = Object.entries(this.pending);
+    if (ops.length === 0) return true;
     for (const [id, { op, seq }] of ops) {
       try {
         const session = op === "put" ? this.current.find((s) => s.id === id) : undefined;
