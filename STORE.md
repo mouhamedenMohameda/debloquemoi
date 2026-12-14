@@ -6,6 +6,8 @@ reviennent. Complète `BUILD.md` (build EAS).
 
 ## 1. Ce qui bloque la revue (à régler avant d'envoyer)
 
+> **Question ouverte (14 déc 2026) : l'achat des crédits sur iPhone reste tel quel pour l'instant.** Tant qu'elle n'est pas tranchée (option A ou B ci-dessous), Apple refusera très probablement l'app.
+
 1. **Achat des crédits (règle 3.1.1).** Dans l'app, l'élève choisit un pack,
    paie par Bankily/Sedad et envoie la capture. Apple exige l'achat intégré
    (In-App Purchase) pour tout contenu numérique comme des crédits : en l'état,
