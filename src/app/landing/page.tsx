@@ -117,7 +117,7 @@ function Hero() {
             </Link>
             <span className="flex items-center gap-1.5 text-sm font-medium text-muted">
               <ShieldCheck size={18} weight="fill" className="text-brand-2" />
-              10 indices offerts
+              10 corrections offertes
             </span>
           </div>
         </div>
@@ -253,7 +253,7 @@ function CTA() {
           <h2 className="font-display relative mt-4 text-3xl font-extrabold text-white md:text-5xl">
             Prêt ?
           </h2>
-          <p className="relative mt-2 text-white/80">10 indices offerts, sans carte.</p>
+          <p className="relative mt-2 text-white/80">10 corrections offertes, sans carte.</p>
           <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               href="/register"

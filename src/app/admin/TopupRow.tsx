@@ -18,6 +18,7 @@ function fmtDate(iso: string | null): string {
 
 export function TopupRow({ row }: { row: AdminTopupRequest }) {
   const [showProof, setShowProof] = useState(false);
+  const [credits, setCredits] = useState(row.requested_pack_credits ? String(row.requested_pack_credits) : "");
   const [mru, setMru] = useState("");
   const [note, setNote] = useState("");
   const [days, setDays] = useState("");
@@ -25,13 +26,16 @@ export function TopupRow({ row }: { row: AdminTopupRequest }) {
   const [pending, startTransition] = useTransition();
 
   function handleApprove() {
-    if (!mru || Number(mru) <= 0) {
-      setMessage({ ok: false, text: "Indique un montant MRU > 0." });
+    // Crédits par défaut ; MRU seulement si rempli (autres apps du portefeuille).
+    const useMru = mru.trim() !== "";
+    if (useMru ? Number(mru) <= 0 : !(Number(credits) > 0)) {
+      setMessage({ ok: false, text: useMru ? "Indique un montant MRU > 0." : "Indique un nombre de crédits > 0." });
       return;
     }
     const fd = new FormData();
     fd.set("request_id", String(row.id));
-    fd.set("mru_credit", mru);
+    if (useMru) fd.set("mru_credit", mru);
+    else fd.set("dm_credits", credits);
     if (note) fd.set("admin_note", note);
     if (days) fd.set("extend_validity_days", days);
     startTransition(async () => {
@@ -78,7 +82,18 @@ export function TopupRow({ row }: { row: AdminTopupRequest }) {
             {row.reviewed_at && ` · Traitée le ${fmtDate(row.reviewed_at)}`}
           </div>
           <div className="mt-0.5 text-xs text-slate-400">📎 {row.original_filename}</div>
-          {row.granted_mru_approx != null && (
+          {row.requested_pack_credits != null && (
+            <div className="mt-1 text-sm font-bold text-indigo-700">
+              Pack demandé : {row.requested_pack_credits} crédits
+              {row.requested_pack_price_mru != null && ` · ${row.requested_pack_price_mru} MRU attendus`}
+            </div>
+          )}
+          {row.dm_credits_granted != null && (
+            <div className="mt-1 text-sm font-bold text-emerald-700">
+              Crédits accordés : +{row.dm_credits_granted}
+            </div>
+          )}
+          {row.dm_credits_granted == null && row.granted_mru_approx != null && (
             <div className="mt-1 text-sm font-bold text-emerald-700">
               Crédit accordé : +{row.granted_mru_approx.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MRU
             </div>
@@ -111,9 +126,28 @@ export function TopupRow({ row }: { row: AdminTopupRequest }) {
 
       {isPending && (
         <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-2">
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              Crédits Débloque-moi à accorder *
+            </span>
+            <input
+              type="number"
+              inputMode="numeric"
+              step="1"
+              min="1"
+              value={credits}
+              onChange={(e) => setCredits(e.target.value)}
+              placeholder="ex: 30"
+              disabled={pending || mru.trim() !== ""}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 disabled:opacity-50"
+            />
+          </label>
+          <details className="sm:col-span-2 text-xs text-slate-500">
+            <summary className="cursor-pointer">Créditer en MRU à la place (autres apps)</summary>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Montant MRU à créditer *
+              Montant MRU (laisse vide pour des crédits)
             </span>
             <input
               type="number"
@@ -143,6 +177,8 @@ export function TopupRow({ row }: { row: AdminTopupRequest }) {
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
             />
           </label>
+            </div>
+          </details>
           <label className="block sm:col-span-2">
             <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
               Note admin (visible par le user)

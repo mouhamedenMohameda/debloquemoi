@@ -1,17 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { mruToUnits, unitsForUsage } from "@/lib/billing";
-import { extractTextFromImage } from "@/lib/groq";
-import {
-  AuthApiError,
-  freeHintConsume,
-  walletDebit,
-  walletInfo,
-} from "@/lib/auth-api";
-import { OCR_FLAT_COST_MRU } from "@/lib/pricing";
+import { extractTextFromImage, VISION_MODEL } from "@/lib/groq";
+import { AuthApiError, dmCreditsConsume, dmCreditsRefund } from "@/lib/auth-api";
+import { CostBudget } from "@/lib/cost-budget";
 import { getSession } from "@/lib/session";
 
-const OCR_FLAT_COST_UNITS = mruToUnits(OCR_FLAT_COST_MRU);
+/**
+ * Estimation prudente des tokens d'entrée d'une photo (image ≤ 1600 px + consigne).
+ * Sert à plafonner la sortie pour rester sous le budget de coût par crédit.
+ */
+const OCR_INPUT_TOKENS_ESTIMATE = Number(process.env.OCR_INPUT_TOKENS_ESTIMATE) || 3000;
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -54,119 +52,75 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // ─── 3. Free hint d'abord ; sinon vérification solde MRU ──────────────
-  let freeHintUsed = false;
-  let freeHintsRemaining: number | undefined;
+  // ─── 3. Un crédit = une photo, débité AVANT l'appel IA ───────────────
+  let creditTx: number | null = null;
+  let creditsLeft = 0;
   try {
-    const fh = await freeHintConsume(session.user_id);
-    if (fh.consumed) {
-      freeHintUsed = true;
-    }
-    freeHintsRemaining = fh.remaining;
-  } catch (e) {
-    if (e instanceof AuthApiError && e.status === 404) {
+    const c = await dmCreditsConsume({
+      user_id: session.user_id,
+      external_ref: `ocr-${Date.now()}`,
+      note: "OCR énoncé",
+    });
+    if (!c.consumed) {
       return NextResponse.json(
-        { error: "Compte introuvable. Reconnecte-toi." },
-        { status: 401 },
+        { error: "Plus de crédits. Recharge pour continuer.", code: "no_credits", blocked: true, credits: c.credits },
+        { status: 402 },
       );
     }
-    console.error("[ocr] freeHintConsume hard error", e);
+    creditTx = c.transaction_id;
+    creditsLeft = c.credits;
+  } catch (e) {
+    if (e instanceof AuthApiError && e.status === 404) {
+      return NextResponse.json({ error: "Compte introuvable. Reconnecte-toi." }, { status: 401 });
+    }
+    console.error("[ocr] dmCreditsConsume error", e);
     return NextResponse.json(
-      {
-        error:
-          "Service temporairement indisponible. Réessaie dans quelques instants.",
-      },
+      { error: "Service temporairement indisponible. Réessaie dans quelques instants." },
       { status: 503 },
     );
   }
-
-  if (!freeHintUsed) {
+  const refundCredit = async (why: string) => {
+    if (creditTx == null) return;
     try {
-      const w = await walletInfo(session.user_id);
-      if (w.blocked_reason) {
-        return NextResponse.json(
-          { error: w.blocked_reason, blocked: true, balance_mru: w.balance_mru },
-          { status: 402 },
-        );
-      }
-      // Tarif forfaitaire : 1 MRU par photo. Refuse upfront si solde < 1 MRU.
-      if (w.balance_mru < OCR_FLAT_COST_MRU) {
-        return NextResponse.json(
-          {
-            error: `Il te faut au moins ${OCR_FLAT_COST_MRU} MRU pour extraire une photo. Recharge ton portefeuille.`,
-            blocked: true,
-            balance_mru: w.balance_mru,
-          },
-          { status: 402 },
-        );
-      }
+      creditsLeft = (await dmCreditsRefund({ user_id: session.user_id, transaction_id: creditTx, note: why })).credits;
     } catch (e) {
-      if (e instanceof AuthApiError && e.status === 404) {
-        return NextResponse.json(
-          { error: "Compte introuvable. Reconnecte-toi." },
-          { status: 401 },
-        );
-      }
-      console.error("walletInfo error", e);
-      return NextResponse.json(
-        { error: "Erreur de vérification du portefeuille." },
-        { status: 502 },
-      );
+      console.error("[ocr] dmCreditsRefund FAILED — user_id=%s tx=%s", session.user_id, creditTx, e);
     }
-  }
+  };
 
-  // ─── 4. Appel Groq Vision ─────────────────────────────────────────────
+  // ─── 4. Appel Groq Vision, sortie plafonnée par le budget ────────────
+  const budget = new CostBudget();
+  const maxTokens = budget.maxOutputTokens(VISION_MODEL, OCR_INPUT_TOKENS_ESTIMATE, 1500);
   let text: string;
   let usage;
   try {
-    const r = await extractTextFromImage(imageDataUrl);
+    const r = await extractTextFromImage(imageDataUrl, { maxTokens });
     text = r.text;
     usage = r.usage;
+    budget.add(VISION_MODEL, usage.prompt, usage.completion);
   } catch (err) {
+    await refundCredit("Échec de l'OCR");
     const message = err instanceof Error ? err.message : "Erreur inconnue";
     return NextResponse.json({ error: `Erreur Groq: ${message}` }, { status: 500 });
   }
 
   if (text === "IMAGE_INVALIDE" || text.length < 5) {
-    // On ne débite pas l'utilisateur si l'image est inutilisable.
+    // Image inutilisable : le crédit est rendu.
+    await refundCredit("Image illisible");
     return NextResponse.json(
-      { error: "Énoncé illisible. Reprends la photo, bien cadrée et nette.", usage },
+      { error: "Énoncé illisible. Reprends la photo, bien cadrée et nette.", usage, credits: creditsLeft },
       { status: 422 },
     );
   }
-
-  // ─── 5. Débit réel avec marge (sauf si free hint) ─────────────────────
-  const units = unitsForUsage(usage);
-  let balanceAfter: number | undefined;
-  let debitStatus: "ok" | "skipped" | "failed" = "skipped";
-  if (!freeHintUsed && units > 0) {
-    try {
-      const r = await walletDebit({
-        user_id: session.user_id,
-        amount_units: units,
-        external_ref: `ocr-${Date.now()}`,
-        note: "OCR énoncé",
-      });
-      balanceAfter = r.balance_mru;
-      debitStatus = "ok";
-    } catch (e) {
-      console.error(
-        "[ocr] walletDebit FAILED — user_id=%s units=%d err=%s",
-        session.user_id,
-        units,
-        e instanceof Error ? e.message : String(e),
-      );
-      debitStatus = "failed";
-    }
-  }
+  console.info(`[ocr] coût fournisseur ${budget.spentMRU.toFixed(4)} MRU (budget ${budget.limitMRU.toFixed(4)}, sortie max ${maxTokens})`);
 
   return NextResponse.json({
     text,
     usage,
-    debited_units: freeHintUsed ? 0 : units,
-    balance_mru: balanceAfter,
-    debit_status: debitStatus,
-    free_hint_used: freeHintUsed,
-    free_hints_remaining: freeHintsRemaining,
+    debited_units: 0,
+    debit_status: "ok",
+    free_hint_used: false,
+    debited_credits: 1,
+    credits: creditsLeft,
   });
 }

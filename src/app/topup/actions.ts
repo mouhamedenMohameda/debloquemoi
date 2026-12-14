@@ -41,7 +41,8 @@ export async function uploadTopupAction(
   }
 
   try {
-    const r = await createTopupRequest(jwt, file);
+    const pack = Number(formData.get("pack_credits")) || undefined;
+    const r = await createTopupRequest(jwt, file, pack);
     revalidatePath("/topup");
     return { ok: true, id: r.id, message: r.message };
   } catch (e) {

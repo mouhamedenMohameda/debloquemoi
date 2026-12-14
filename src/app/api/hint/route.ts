@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { unitsForUsage } from "@/lib/billing";
 import { chat, DEFAULT_MODEL } from "@/lib/groq";
 import { getCachedHint, hintCacheKey, putCachedHint } from "@/lib/hint-cache";
 import {
@@ -12,12 +11,11 @@ import {
 } from "@/lib/prompts";
 import {
   AuthApiError,
-  freeHintConsume,
+  dmCreditsConsume,
+  dmCreditsRefund,
   me,
-  walletDebit,
-  walletInfo,
 } from "@/lib/auth-api";
-import { MIN_HINT_BALANCE_MRU } from "@/lib/pricing";
+import { CostBudget, estimateTokens } from "@/lib/cost-budget";
 import { getChapter, getSubject } from "@/lib/subjects";
 import { getJwt, getSession } from "@/lib/session";
 import { getLocaleServer } from "@/lib/i18n";
@@ -247,74 +245,51 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // ─── 3. Free hint d'abord ; sinon vérification solde MRU ──────────────
-  // Politique : à l'inscription, le user reçoit 10 hints gratuits valides 24h.
-  // On les consomme en premier ; après expiration/épuisement, on bascule sur
-  // le portefeuille MRU classique.
-  let freeHintUsed = false;
-  let freeHintsRemaining: number | undefined;
+  // ─── 3. Un crédit = une correction, débité AVANT l'appel IA ──────────
+  // Atomique côté auth-api ; rendu automatiquement si l'IA échoue.
+  let creditTx: number | null = null;
+  let creditsLeft = 0;
   try {
-    const fh = await freeHintConsume(session.user_id);
-    if (fh.consumed) {
-      freeHintUsed = true;
-    }
-    freeHintsRemaining = fh.remaining;
-  } catch (e) {
-    // Hard error sur auth-api : on REFUSE plutôt que de tomber sur MRU.
-    // Sinon, un user avec des free hints dispos serait débité de son MRU
-    // chaque fois qu'auth-api flickerait, sans s'en rendre compte.
-    if (e instanceof AuthApiError && e.status === 404) {
+    const c = await dmCreditsConsume({
+      user_id: session.user_id,
+      external_ref: `hint-l${level}-${Date.now()}`,
+      note: `${isExplain ? "explain" : "hint"} L${level} (${subject.id})`,
+    });
+    if (!c.consumed) {
       return NextResponse.json(
-        { error: "Compte introuvable. Reconnecte-toi." },
-        { status: 401 },
+        {
+          error: ar ? "لم يبق لديك رصيد. اشحن للمتابعة." : "Plus de crédits. Recharge pour continuer.",
+          code: "no_credits",
+          blocked: true,
+          credits: c.credits,
+        },
+        { status: 402 },
       );
     }
-    console.error("[hint] freeHintConsume hard error", e);
+    creditTx = c.transaction_id;
+    creditsLeft = c.credits;
+  } catch (e) {
+    if (e instanceof AuthApiError && e.status === 404) {
+      return NextResponse.json({ error: "Compte introuvable. Reconnecte-toi." }, { status: 401 });
+    }
+    console.error("[hint] dmCreditsConsume error", e);
     return NextResponse.json(
-      {
-        error:
-          "Service temporairement indisponible. Réessaie dans quelques instants.",
-      },
+      { error: "Service temporairement indisponible. Réessaie dans quelques instants." },
       { status: 503 },
     );
   }
-
-  if (!freeHintUsed) {
+  const refundCredit = async (why: string) => {
+    if (creditTx == null) return;
     try {
-      const w = await walletInfo(session.user_id);
-      if (w.blocked_reason) {
-        return NextResponse.json(
-          { error: w.blocked_reason, blocked: true, balance_mru: w.balance_mru },
-          { status: 402 }, // Payment Required
-        );
-      }
-      // Seuil minimum : on refuse upfront si le solde ne couvre pas un
-      // hint typique. Évite le découvert systématique sur les Solutions
-      // complètes qui coûtent souvent ~0.5 MRU.
-      if (w.balance_mru < MIN_HINT_BALANCE_MRU) {
-        return NextResponse.json(
-          {
-            error: `Il te faut au moins ${MIN_HINT_BALANCE_MRU} MRU pour demander un indice. Recharge ou utilise tes corrections gratuites.`,
-            blocked: true,
-            balance_mru: w.balance_mru,
-          },
-          { status: 402 },
-        );
-      }
+      const r = await dmCreditsRefund({ user_id: session.user_id, transaction_id: creditTx, note: why });
+      creditsLeft = r.credits;
     } catch (e) {
-      if (e instanceof AuthApiError && e.status === 404) {
-        return NextResponse.json(
-          { error: "Compte introuvable. Reconnecte-toi." },
-          { status: 401 },
-        );
-      }
-      console.error("walletInfo error", e);
-      return NextResponse.json(
-        { error: "Erreur de vérification du portefeuille." },
-        { status: 502 },
-      );
+      console.error("[hint] dmCreditsRefund FAILED — user_id=%s tx=%s", session.user_id, creditTx, e);
     }
-  }
+  };
+  // Coût fournisseur plafonné (≥ 200 % de profit même dans le pire cas).
+  const budget = new CostBudget();
+  const promptTokens = (m: { content: string }[]) => estimateTokens(m.map((x) => x.content).join("\n")) + 50 * m.length;
 
   // ─── 4. Contexte : UNIQUEMENT du contenu vérifié ─────────────────────
   // Plus d'extraits de corrigés non vérifiés : ils pouvaient faire citer à
@@ -398,7 +373,16 @@ export async function POST(req: NextRequest) {
           },
         ];
 
-    const r = await chat(messages);
+    const firstMax = budget.maxOutputTokens(DEFAULT_MODEL, promptTokens(messages), 16384);
+    if (firstMax < 800) {
+      await refundCredit("Exercice trop long");
+      return NextResponse.json(
+        { error: ar ? "التمرين طويل جدا. أرسل سؤالا واحدا في كل مرة." : "Exercice trop long : envoie une question à la fois." },
+        { status: 413 },
+      );
+    }
+    const r = await chat(messages, { maxTokens: firstMax });
+    budget.add(DEFAULT_MODEL, r.usage.prompt, r.usage.completion);
     content = r.content;
     usage = r.usage;
     finishReason = r.finishReason;
@@ -417,12 +401,19 @@ export async function POST(req: NextRequest) {
           : `Tu n'as pas traité : ${missing.map((n) => `Question ${n}°`).join(", ")}. ` +
             `Traite-les maintenant, dans le même style et au même niveau d'aide, chacune sous son titre \`## Question N°\`. ` +
             "Ne répète rien de ce qui précède.";
-        console.warn(`[hint] relance ${round + 1} : ${cut ? "réponse coupée" : `questions manquantes ${missing.join(",")}`}`);
-        const more = await chat([
+        const followUp = [
           ...messages,
           { role: "assistant" as const, content },
           { role: "user" as const, content: ask },
-        ]);
+        ];
+        const moreMax = budget.maxOutputTokens(DEFAULT_MODEL, promptTokens(followUp), 16384);
+        if (moreMax < 400) {
+          console.warn(`[hint] relance ${round + 1} sautée : budget atteint (${budget.spentMRU.toFixed(3)} MRU)`);
+          break;
+        }
+        console.warn(`[hint] relance ${round + 1} : ${cut ? "réponse coupée" : `questions manquantes ${missing.join(",")}`}`);
+        const more = await chat(followUp, { maxTokens: moreMax });
+        budget.add(DEFAULT_MODEL, more.usage.prompt, more.usage.completion);
         if (!more.content.trim()) break;
         content = `${content.trimEnd()}\n\n${more.content.trim()}`;
         usage = addUsage(usage, more.usage);
@@ -434,10 +425,12 @@ export async function POST(req: NextRequest) {
     // Formules refusées par KaTeX → réparées par un petit appel IA (seulement
     // les formules fautives), sinon affichées en texte neutre (jamais en rouge).
     const repair: RepairFn = async (errs) => {
-      const fix = await chat(
-        [{ role: "user", content: buildRepairPrompt(errs) }],
-        { maxTokens: 4096 },
-      );
+      const prompt = buildRepairPrompt(errs);
+      const fixMax = budget.maxOutputTokens(DEFAULT_MODEL, estimateTokens(prompt) + 50, 4096);
+      // Budget épuisé : les formules restantes sont affichées en texte neutre.
+      if (fixMax < 256) throw new Error("budget de coût atteint");
+      const fix = await chat([{ role: "user", content: prompt }], { maxTokens: fixMax });
+      budget.add(DEFAULT_MODEL, fix.usage.prompt, fix.usage.completion);
       usage = addUsage(usage!, fix.usage);
       return parseRepairResponse(fix.content, errs.length);
     };
@@ -450,6 +443,7 @@ export async function POST(req: NextRequest) {
     content = check.text;
   } catch (err) {
     console.error("Groq error", err);
+    await refundCredit("Échec de l'IA");
     const message = err instanceof Error ? err.message : "Erreur inconnue";
     return NextResponse.json({ error: `Erreur Groq: ${message}` }, { status: 500 });
   }
@@ -459,32 +453,11 @@ export async function POST(req: NextRequest) {
     await putCachedHint(cacheKey, { content, model: DEFAULT_MODEL, usage_total: usage?.total ?? 0 });
   }
 
-  // ─── 5. Débit du portefeuille après succès Groq (sauf si free hint) ──
-  const units = unitsForUsage(usage);
-  let balanceAfter: number | undefined;
-  let debitStatus: "ok" | "skipped" | "failed" = "skipped";
-  if (!freeHintUsed && units > 0) {
-    try {
-      const r = await walletDebit({
-        user_id: session.user_id,
-        amount_units: units,
-        external_ref: `hint-l${level}-${Date.now()}`,
-        note: `${isExplainMode ? "explain" : "hint"} L${level} (${subject.id})`,
-      });
-      balanceAfter = r.balance_mru;
-      debitStatus = "ok";
-    } catch (e) {
-      // Groq a déjà répondu : on conserve la réponse mais on signale le
-      // problème pour que le client puisse afficher un avertissement.
-      console.error(
-        "[hint] walletDebit FAILED — user_id=%s units=%d err=%s",
-        session.user_id,
-        units,
-        e instanceof Error ? e.message : String(e),
-      );
-      debitStatus = "failed";
-    }
+  if (!content.trim()) {
+    await refundCredit("Réponse vide");
+    return NextResponse.json({ error: "Réponse vide de l'IA. Réessaie." }, { status: 502 });
   }
+  console.info(`[hint] coût fournisseur ${budget.spentMRU.toFixed(4)} MRU (budget ${budget.limitMRU.toFixed(4)})`);
 
   return NextResponse.json({
     hint: banner + content + footer,
@@ -492,12 +465,12 @@ export async function POST(req: NextRequest) {
     usage,
     truncated: finishReason === "length",
     mode: isExplainMode ? "explain" : "correct",
-    debited_units: freeHintUsed ? 0 : units,
-    balance_mru: balanceAfter,
-    debit_status: debitStatus,
-    // Free hint info (utile pour la maj UI côté client)
-    free_hint_used: freeHintUsed,
-    free_hints_remaining: freeHintsRemaining,
+    debited_units: 0,
+    debit_status: "ok",
+    free_hint_used: false,
+    // Crédits : 1 débité pour cette réponse, solde restant
+    debited_credits: 1,
+    credits: creditsLeft,
     // Référence de bac : seulement un sujet reconnu dans les annales vérifiées
     similar_exam: examRef,
     // verified | ai_verified_chapter | ai — l'UI peut l'afficher

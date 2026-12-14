@@ -1,4 +1,12 @@
 import { redirect } from "next/navigation";
+import {
+  CheckCircle,
+  ClockCountdown,
+  Coins,
+  Gift,
+  WhatsappLogo,
+  XCircle,
+} from "@phosphor-icons/react/dist/ssr";
 
 import { AuthApiError, creditsMe, myTopupRequests, type TopupRequest } from "@/lib/auth-api";
 import { getJwt } from "@/lib/session";
@@ -7,31 +15,21 @@ import { getTranslationsServer } from "@/lib/i18n";
 import { whatsappContactUrl } from "@/lib/contact";
 
 export async function generateMetadata() {
-  const { t } = await getTranslationsServer();
-  return {
-    title: `${t.topup.title} — Débloque-moi`,
-  };
+  const { locale } = await getTranslationsServer();
+  return { title: `${locale === "ar" ? "شحن الرصيد" : "Recharger"} — Débloque-moi` };
 }
 
-// Numéros de paiement (Bankily / Sedad / Masrvi)
+// Numéros de paiement
 const PAYMENT_CHANNELS = [
-  { label: "Bankily", value: "42986738", icon: "📱" },
-  { label: "Sedad", value: "32164356", icon: "💳" },
+  { label: "Bankily", value: "42986738" },
+  { label: "Sedad", value: "32164356" },
 ];
 
-function StatusBadge({ status, t }: { status: TopupRequest["status"]; t: any }) {
-  const map = {
-    pending: { label: t.topup.statusPending, cls: "bg-amber-50 text-amber-700 ring-amber-200" },
-    approved: { label: t.topup.statusApproved, cls: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
-    rejected: { label: t.topup.statusRejected, cls: "bg-red-50 text-red-700 ring-red-200" },
-  };
-  const m = map[status];
-  return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${m.cls}`}>
-      {m.label}
-    </span>
-  );
-}
+const FALLBACK_PACKS = [
+  { credits: 10, price_mru: 10, unit_price_mru: 1 },
+  { credits: 30, price_mru: 27, unit_price_mru: 0.9 },
+  { credits: 100, price_mru: 80, unit_price_mru: 0.8 },
+];
 
 function fmtDate(iso: string | null, locale: string): string {
   if (!iso) return "—";
@@ -43,6 +41,19 @@ function fmtDate(iso: string | null, locale: string): string {
   } catch {
     return iso;
   }
+}
+
+const STATUS = {
+  pending: { Icon: ClockCountdown, cls: "bg-sun/20 text-amber-700" },
+  approved: { Icon: CheckCircle, cls: "bg-brand-2/15 text-teal-700" },
+  rejected: { Icon: XCircle, cls: "bg-rose/10 text-rose" },
+} as const;
+
+function requestAmount(r: TopupRequest, ar: boolean): string | null {
+  if (r.dm_credits_granted != null) return `+${r.dm_credits_granted} ${ar ? "رصيد" : "crédits"}`;
+  if (r.status === "approved" && r.granted_mru_approx != null) return `+${r.granted_mru_approx.toFixed(2)} MRU`;
+  if (r.requested_pack_credits != null) return `${r.requested_pack_credits} ${ar ? "رصيد" : "crédits"}`;
+  return null;
 }
 
 export default async function TopupPage() {
@@ -60,112 +71,76 @@ export default async function TopupPage() {
       throw e;
     }),
   ]);
-
-  const balanceMru = credits.balance_mru;
-  const blockedReason = credits.block_reason;
-  const expiresAt = credits.credits_expire_at;
+  const ar = locale === "ar";
+  const packs = credits.dm_packs?.length ? credits.dm_packs : FALLBACK_PACKS;
+  const balance = credits.dm_credits ?? 0;
   const requests = mine.requests;
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="text-2xl font-extrabold text-slate-900">{t.topup.title}</h1>
-      <p className="mt-1 text-sm text-slate-600">
-        {t.topup.subtitle}{" "}
-        <strong>{balanceMru.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {t.common.mru}</strong>
-        {expiresAt && (
-          <span className="text-slate-500"> — {t.topup.validUntil} {fmtDate(expiresAt, locale)}</span>
-        )}
-        {blockedReason && (
-          <span className="ms-2 text-red-600">— {t.topup.blockedReason} {blockedReason}</span>
-        )}
-      </p>
-
-      {/* Instructions */}
-      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-base font-bold text-slate-900">{t.topup.howToTitle}</h2>
-        <ol className="mt-3 space-y-2 text-sm text-slate-700">
-          <li className="flex gap-1">
-            <span>{t.topup.howToStep1}</span>
-          </li>
-          <div className="ms-4 mt-1 space-y-1">
-            {PAYMENT_CHANNELS.map((c) => (
-              <div key={c.label} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2">
-                <span>{c.icon}</span>
-                <span className="text-xs font-semibold text-slate-500">{c.label}</span>
-                <span className="ms-auto font-mono text-sm font-bold text-slate-800">{c.value}</span>
-              </div>
-            ))}
+    <main className="mx-auto max-w-2xl px-4 py-6 sm:py-10">
+      {/* Solde */}
+      <section className="bg-brand-grad fade-up relative overflow-hidden rounded-[2rem] px-6 py-7 text-white shadow-[0_30px_60px_-30px_rgba(91,77,255,0.9)]">
+        <div aria-hidden className="absolute -top-16 -end-12 h-48 w-48 rounded-full bg-white/15 blur-2xl" />
+        <div className="relative flex items-center gap-4">
+          <span className="icon-tile h-14 w-14 bg-white/20">
+            <Coins size={30} weight="fill" />
+          </span>
+          <div>
+            <div className="font-display text-5xl font-extrabold tabular-nums leading-none">{balance}</div>
+            <div className="mt-1 text-sm font-medium text-white/80">
+              {ar ? "رصيد · 1 = تصحيح أو صورة" : "crédits · 1 = 1 correction ou 1 photo"}
+            </div>
           </div>
-          <li className="flex gap-1">
-            <span>{t.topup.howToStep2}</span>
-          </li>
-          <li className="flex gap-1">
-            <span>{t.topup.howToStep3}</span>
-          </li>
-        </ol>
-      </section>
-
-      {/* Contact support WhatsApp */}
-      <section className="mt-6 flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-base font-bold text-emerald-900">{t.topup.contactTitle}</h2>
-        <a
-          href={whatsappContactUrl(t.topup.contactWhatsappMsg)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.97]"
-        >
-          <span aria-hidden>💬</span>
-          <span>{t.topup.contactBtn}</span>
-        </a>
-      </section>
-
-      {/* Form */}
-      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-base font-bold text-slate-900">{t.topup.sendProofTitle}</h2>
-        <p className="mt-1 text-xs text-slate-500">
-          {t.topup.sendProofBonus}
-        </p>
-        <div className="mt-4">
-          <TopupForm />
         </div>
       </section>
 
-      {/* History */}
-      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-base font-bold text-slate-900">{t.topup.myRequestsTitle}</h2>
-        {requests.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">{t.topup.emptyRequests}</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-slate-100">
-            {requests.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-500">#{r.id}</span>
-                    <StatusBadge status={r.status} t={t} />
-                  </div>
-                  <div className="mt-0.5 text-xs text-slate-500">
-                    {t.topup.requestSent.replace("{date}", fmtDate(r.created_at, locale))}
-                    {r.reviewed_at && ` · ${t.topup.requestReviewed.replace("{date}", fmtDate(r.reviewed_at, locale))}`}
-                  </div>
-                  {r.admin_note && (
-                    <div className="mt-1 text-xs italic text-slate-600">
-                      &laquo; {r.admin_note} &raquo;
-                    </div>
-                  )}
-                </div>
-                {r.granted_mru_approx != null && (
-                  <div className="shrink-0 text-right">
-                    <div className="text-sm font-bold text-emerald-700">
-                      +{r.granted_mru_approx.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {t.common.mru}
-                    </div>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+      {/* Packs + virement + preuve */}
+      <section className="surface fade-up mt-5 p-5 sm:p-7" style={{ animationDelay: "80ms" }}>
+        <TopupForm packs={packs} channels={PAYMENT_CHANNELS} />
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs text-muted">
+          <Gift size={14} weight="fill" className="text-brand" />
+          {ar ? "شحنك الأول = رصيد إضافي لك ولمن دعاك" : "1re recharge : crédits bonus pour toi et ton parrain"}
+        </p>
       </section>
+
+      {/* Historique */}
+      {requests.length > 0 && (
+        <section className="fade-up mt-5" style={{ animationDelay: "160ms" }}>
+          <h2 className="mb-2 px-1 text-sm font-bold text-muted">{t.topup.myRequestsTitle}</h2>
+          <ul className="surface divide-y divide-[var(--line)] !p-0">
+            {requests.map((r) => {
+              const { Icon, cls } = STATUS[r.status];
+              const amount = requestAmount(r, ar);
+              return (
+                <li key={r.id} className="flex items-center gap-3 px-4 py-3">
+                  <span className={`icon-tile h-10 w-10 ${cls}`}>
+                    <Icon size={20} weight="fill" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-ink">
+                      {r.status === "pending" ? t.topup.statusPending : r.status === "approved" ? t.topup.statusApproved : t.topup.statusRejected}
+                    </div>
+                    <div className="text-xs text-muted">{fmtDate(r.created_at, locale)}</div>
+                    {r.admin_note && <div className="mt-0.5 truncate text-xs italic text-muted">« {r.admin_note} »</div>}
+                  </div>
+                  {amount && <span className="shrink-0 text-sm font-bold tabular-nums text-ink">{amount}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {/* Support */}
+      <a
+        href={whatsappContactUrl(t.topup.contactWhatsappMsg)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="press mx-auto mt-6 flex w-fit items-center gap-2 rounded-full bg-[#25D366]/12 px-4 py-2 text-sm font-semibold text-[#128C4B]"
+      >
+        <WhatsappLogo size={18} weight="fill" />
+        {t.topup.contactTitle}
+      </a>
     </main>
   );
 }

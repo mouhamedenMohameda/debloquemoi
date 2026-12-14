@@ -34,6 +34,15 @@ export type AuthUser = {
   referral_code: string | null;
   /** Série du bac (Débloque-moi) : "C", "D", ou null si pas encore choisie. */
   bac_filiere?: string | null;
+  /** Crédits Débloque-moi (1 crédit = 1 correction ou 1 photo). */
+  dm_credits?: number;
+};
+
+/** Pack de crédits vendu (prix en MRU). */
+export type CreditPack = {
+  credits: number;
+  price_mru: number;
+  unit_price_mru: number;
 };
 
 export type WalletInfo = {
@@ -66,6 +75,9 @@ export type CreditsMe = {
   is_admin: boolean;
   free_hints_remaining: number;
   free_hints_expires_at: string | null;
+  /** Crédits Débloque-moi. */
+  dm_credits: number;
+  dm_packs: CreditPack[];
 };
 
 export type FreeHintConsumeResult = {
@@ -83,12 +95,16 @@ export type TopupRequest = {
   credits_granted: number | null;
   granted_mru_approx: number | null;
   admin_note: string | null;
+  /** Pack demandé (nombre de crédits) et crédits accordés à la validation. */
+  requested_pack_credits?: number | null;
+  dm_credits_granted?: number | null;
 };
 
 export type AdminTopupRequest = TopupRequest & {
   user_id: number;
   user_email: string;
   original_filename: string;
+  requested_pack_price_mru?: number | null;
 };
 
 export type ReferralInfo = {
@@ -99,9 +115,10 @@ export type ReferralInfo = {
   bonus_signup_units: number;
   bonus_paid_units_referrer: number;
   bonus_paid_units_referred: number;
-  bonus_signup_mru: number;
-  bonus_paid_mru_referrer: number;
-  bonus_paid_mru_referred: number;
+  /** Bonus en crédits Débloque-moi. */
+  bonus_signup_credits: number;
+  bonus_paid_credits_referrer: number;
+  bonus_paid_credits_referred: number;
 };
 
 class AuthApiError extends Error {
@@ -229,6 +246,58 @@ export async function freeHintConsume(userId: number): Promise<FreeHintConsumeRe
   return jsonOrThrow<FreeHintConsumeResult>(res);
 }
 
+// ─── Crédits Débloque-moi (S2S) ─────────────────────────────────────────────
+
+export type DmConsumeResult = {
+  consumed: boolean;
+  credits: number;
+  transaction_id: number | null;
+};
+
+/** Solde de crédits Débloque-moi d'un utilisateur. */
+export async function dmCreditsMe(userId: number): Promise<{ user_id: number; credits: number }> {
+  const res = await fetch(`${BASE}/s2s/dm-credits/me?user_id=${userId}`, {
+    headers: { "X-Api-Key": S2S_KEY },
+    cache: "no-store",
+  });
+  return jsonOrThrow(res);
+}
+
+/**
+ * Débite des crédits AVANT l'appel IA (atomique côté auth-api).
+ * `consumed:false` → solde insuffisant, rien n'a été débité.
+ * En cas d'échec de l'IA, rendre les crédits avec `dmCreditsRefund`.
+ */
+export async function dmCreditsConsume(input: {
+  user_id: number;
+  amount?: number;
+  external_ref?: string;
+  note?: string;
+}): Promise<DmConsumeResult> {
+  const res = await fetch(`${BASE}/s2s/dm-credits/consume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Api-Key": S2S_KEY },
+    body: JSON.stringify(input),
+    cache: "no-store",
+  });
+  return jsonOrThrow<DmConsumeResult>(res);
+}
+
+/** Rend les crédits d'une consommation (une seule fois par consommation). */
+export async function dmCreditsRefund(input: {
+  user_id: number;
+  transaction_id: number;
+  note?: string;
+}): Promise<{ refunded: boolean; credits: number }> {
+  const res = await fetch(`${BASE}/s2s/dm-credits/refund`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Api-Key": S2S_KEY },
+    body: JSON.stringify(input),
+    cache: "no-store",
+  });
+  return jsonOrThrow(res);
+}
+
 export async function walletDebit(input: {
   user_id: number;
   amount_units: number;
@@ -295,9 +364,11 @@ export async function myTopupRequests(
 export async function createTopupRequest(
   jwt: string,
   file: File,
+  packCredits?: number,
 ): Promise<{ id: number; status: string; message: string }> {
   const form = new FormData();
   form.append("file", file, file.name);
+  if (packCredits) form.append("pack_credits", String(packCredits));
   const res = await fetch(`${BASE}/api/credits/topup-requests`, {
     method: "POST",
     headers: authHeaders(jwt), // pas de Content-Type : fetch le pose seul pour multipart
@@ -332,8 +403,17 @@ export async function adminListTopups(
 export async function adminApproveTopup(
   jwt: string,
   requestId: number,
-  body: { mru_credit: number; admin_note?: string; extend_validity_days?: number },
-): Promise<{ ok: true; user_id: number; balance_mru_approx: number; credits_expire_at: string | null }> {
+  body:
+    | { dm_credits: number; admin_note?: string }
+    | { mru_credit: number; admin_note?: string; extend_validity_days?: number },
+): Promise<{
+  ok: true;
+  user_id: number;
+  balance_mru_approx: number;
+  credits_expire_at: string | null;
+  dm_credits?: number;
+  dm_credits_granted?: number | null;
+}> {
   const res = await fetch(`${BASE}/api/admin/credit-topups/${requestId}/approve`, {
     method: "POST",
     headers: { ...authHeaders(jwt), "Content-Type": "application/json" },
@@ -372,7 +452,23 @@ export type AdminUserSummary = {
   balance_mru_approx: number;
   credits_expire_at?: string | null;
   created_at?: string | null;
+  dm_credits?: number;
 };
+
+/** Ajoute (ou retire, si négatif) des crédits Débloque-moi à un utilisateur. */
+export async function adminGrantDmCredits(
+  jwt: string,
+  userId: number,
+  body: { credits: number; admin_note?: string },
+): Promise<{ ok: true; user_id: number; dm_credits: number }> {
+  const res = await fetch(`${BASE}/api/admin/users/${userId}/grant-dm-credits`, {
+    method: "POST",
+    headers: { ...authHeaders(jwt), "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  return jsonOrThrow(res);
+}
 
 export async function adminListUsers(
   jwt: string,

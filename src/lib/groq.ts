@@ -88,12 +88,13 @@ export async function chat(
 
 export async function extractTextFromImage(
   imageDataUrl: string,
+  opts: { maxTokens?: number } = {},
 ): Promise<{ text: string; usage: Usage }> {
   const completion = await client().chat.completions.create({
     model: VISION_MODEL,
     temperature: 0,
     // Un énoncé complet de bac en LaTeX dépasse parfois 800 tokens.
-    max_completion_tokens: 1500,
+    max_completion_tokens: opts.maxTokens ?? 1500,
     // Transcription pure : pas de raisonnement (moins cher, pas de <think> dans le texte).
     reasoning_effort: "none",
     messages: [

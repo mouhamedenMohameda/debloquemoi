@@ -119,53 +119,24 @@ export default async function ProfilePage() {
         </dl>
       </section>
 
-      {/* Free hints (offre signup) */}
-      {credits.free_hints_remaining > 0 && (
-        <section className="mt-5 rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-emerald-50 p-5 shadow-sm">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-bold uppercase tracking-wide text-indigo-700">
-                {t.profile.sectionFreeHints}
-              </h2>
-              <div className="mt-2 text-4xl font-extrabold text-indigo-900">
-                {credits.free_hints_remaining}
-                <span className="ms-2 text-base font-bold text-indigo-600">
-                  {t.nav.remaining}
-                </span>
-              </div>
-              {credits.free_hints_expires_at && (
-                <div className="mt-1 text-xs text-indigo-700">
-                  {t.profile.freeHintsExpires.replace("{date}", fmtDate(credits.free_hints_expires_at, locale))}
-                </div>
-              )}
-              <p className="mt-2 text-xs text-slate-600">
-                {t.profile.freeHintsDesc}
-              </p>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Portefeuille */}
-      <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {/* Crédits Débloque-moi */}
+      <section className="mt-5 rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-emerald-50 p-5 shadow-sm">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
-              {t.profile.sectionWallet}
+            <h2 className="text-sm font-bold uppercase tracking-wide text-indigo-700">
+              {locale === "ar" ? "رصيدي" : "Mes crédits"}
             </h2>
-            <div className="mt-2 text-4xl font-extrabold text-slate-900">
-              {fmtMRU(credits.balance_mru, locale)}{" "}
-              <span className="text-base font-bold text-slate-500">{t.common.mru}</span>
+            <div className="mt-2 text-4xl font-extrabold tabular-nums text-indigo-900">
+              {credits.dm_credits ?? 0}
             </div>
-            {credits.credits_expire_at && (
-              <div className="mt-1 text-xs text-slate-500">
-                {t.profile.walletValidUntil.replace("{date}", fmtDateOnly(credits.credits_expire_at, locale))}
-              </div>
-            )}
-            {credits.block_reason && !credits.free_hints_remaining && (
-              <div className="mt-2 inline-flex rounded-lg bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 ring-1 ring-red-200">
-                ⛔ {credits.block_reason}
-              </div>
+            <p className="mt-1 text-xs text-slate-600">
+              {locale === "ar" ? "1 رصيد = تصحيح واحد أو صورة واحدة · بلا انتهاء صلاحية" : "1 crédit = 1 correction ou 1 photo · sans expiration"}
+            </p>
+            {credits.balance_mru > 0 && (
+              <p className="mt-2 text-xs text-slate-500">
+                {locale === "ar" ? "المحفظة القديمة" : "Ancien portefeuille"} : {fmtMRU(credits.balance_mru, locale)} {t.common.mru}
+                {credits.credits_expire_at && ` · ${t.profile.walletValidUntil.replace("{date}", fmtDateOnly(credits.credits_expire_at, locale))}`}
+              </p>
             )}
           </div>
           <Link

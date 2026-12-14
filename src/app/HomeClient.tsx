@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { APP_SUBJECTS, SUBJECTS } from "@/lib/subjects";
@@ -42,12 +43,6 @@ const LEVEL_ICON: Record<HintLevel, { Icon: Icon; tint: string }> = {
   3: { Icon: PencilSimple, tint: "bg-brand/10 text-brand" },
   4: { Icon: BookOpen, tint: "bg-brand-2/15 text-teal-600" },
 };
-import {
-  MIN_HINT_BALANCE_MRU,
-  OCR_FLAT_COST_MRU,
-  costFor,
-  formatMRU,
-} from "@/lib/pricing";
 
 // KaTeX + Markdown ne se chargent qu'au moment d'afficher un indice : l'accueil
 // (saisie de l'exercice) s'ouvre plus vite, surtout sur téléphone.
@@ -145,14 +140,23 @@ function relativeTime(t: number, tHome: any, locale: string): string {
 
 type HomeClientProps = {
   userId: number;
-  balanceMru: number;
-  freeHintsRemaining: number;
+  /** Crédits Débloque-moi (1 crédit = 1 correction ou 1 photo). */
+  credits: number;
 };
+
+/** Une réponse IA réellement générée coûte 1 crédit (cache et corrigé vérifié : 0). */
+function creditsFor(usage: Usage | null | undefined): number {
+  return usage && usage.total > 0 ? 1 : 0;
+}
+
+function creditLabel(n: number, locale: string): string {
+  if (locale === "ar") return `${n} رصيد`;
+  return `${n} crédit${n > 1 ? "s" : ""}`;
+}
 
 export default function HomeClient({
   userId,
-  balanceMru,
-  freeHintsRemaining,
+  credits,
 }: HomeClientProps) {
   const router = useRouter();
   const { t, locale } = useTranslation();
@@ -176,8 +180,8 @@ export default function HomeClient({
   // chaque photo = 1 free hint OU 1 MRU. Les photos déjà en file
   // « réservent » un crédit chacune (refus si on tente d'en queue de
   // plus). Le serveur refera la vérif à l'extraction.
-  const maxOcrCalls =
-    freeHintsRemaining + Math.floor(balanceMru / OCR_FLAT_COST_MRU);
+  const maxOcrCalls = credits;
+  const [noCredits, setNoCredits] = useState(false);
   const [subjectId, setSubjectId] = useState(APP_SUBJECTS[0].id);
   const subject = useMemo(
     () => SUBJECTS.find((s) => s.id === subjectId)!,
@@ -271,25 +275,12 @@ export default function HomeClient({
   }
 
 
-  // Coût total (en MRU) sur TOUS les groupes + OCR (énoncé + correction)
+  // Crédits utilisés sur cet exercice : photos lues + réponses IA générées.
   const allHints = useMemo(() => groups.flatMap((g) => g.hints), [groups]);
-  const totalMRU =
-    (ocrUsage ? costFor(ocrUsage.model, ocrUsage.prompt, ocrUsage.completion).mru : 0) +
-    (correctionOcrUsage
-      ? costFor(
-          correctionOcrUsage.model,
-          correctionOcrUsage.prompt,
-          correctionOcrUsage.completion,
-        ).mru
-      : 0) +
-    allHints.reduce(
-      (sum, h) =>
-        sum +
-        (h.usage
-          ? costFor(h.usage.model, h.usage.prompt, h.usage.completion).mru
-          : 0),
-      0,
-    );
+  const totalCredits =
+    (ocrUsage ? imagePreviews.length : 0) +
+    (correctionOcrUsage ? correctionImagePreviews.length : 0) +
+    allHints.reduce((sum, h) => sum + creditsFor(h.usage), 0);
 
   // Upload = preview seulement. La transcription (OCR + débit) ne se déclenche
   // que lorsque l'utilisateur appuie sur « Extraire le texte ». Ça permet de
@@ -314,12 +305,11 @@ export default function HomeClient({
       }
       if (remainingOcrCalls <= 0) {
         if (maxOcrCalls === 0) {
-          setError(
-            `Solde insuffisant pour transcrire des photos. Il te faut au moins ${OCR_FLAT_COST_MRU} MRU par photo (ou des corrections gratuites).`,
-          );
+          setNoCredits(true);
+          setError(locale === "ar" ? "لم يبق لديك رصيد لقراءة الصور." : "Plus de crédits pour lire des photos.");
         } else {
           setError(
-            `Tu as déjà ${pendingCount} photo${pendingCount > 1 ? "s" : ""} en attente — c'est le maximum pour ton solde actuel (${maxOcrCalls} max). Extrais-les d'abord ou recharge.`,
+            `Tu as déjà ${pendingCount} photo${pendingCount > 1 ? "s" : ""} en attente : 1 crédit par photo, il t'en reste ${maxOcrCalls}. Extrais-les d'abord ou recharge.`,
           );
         }
         return { ok: false };
@@ -330,7 +320,7 @@ export default function HomeClient({
       setQueue((p) => [...p, dataUrl]);
       return { ok: true };
     },
-    [maxOcrCalls, pendingCount, remainingOcrCalls],
+    [maxOcrCalls, pendingCount, remainingOcrCalls, locale],
   );
 
   // Transcrit toutes les photos en attente d'une cible. Chaque image
@@ -365,6 +355,7 @@ export default function HomeClient({
             });
             const data = await res.json();
             if (!res.ok) {
+              if (data.code === "no_credits") setNoCredits(true);
               setError(data.error ?? "Erreur OCR");
               // On stoppe le batch — les photos restantes restent en attente
               break;
@@ -648,6 +639,7 @@ export default function HomeClient({
         });
         const data = await res.json();
         if (!res.ok) {
+          if (data.code === "no_credits") setNoCredits(true);
           setError(locale === "ar" ? `خطأ في ${focusLabel} : ${data.error ?? "غير معروف"}` : `Erreur sur ${focusLabel} : ${data.error ?? "inconnue"}`);
           break;
         }
@@ -718,7 +710,10 @@ export default function HomeClient({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Erreur");
+      if (!res.ok) {
+        if (data.code === "no_credits") setNoCredits(true);
+        throw new Error(data.error ?? "Erreur");
+      }
       router.refresh();
 
       const newHint: Hint = {
@@ -908,12 +903,14 @@ export default function HomeClient({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {totalMRU > 0 && (
-              <span className="pill bg-brand/10 font-mono text-brand" title={locale === "ar" ? "تكلفة هذا التمرين" : "Coût de cet exercice"}>
-                <Coins size={15} weight="fill" />
-                {formatMRU(totalMRU)}
-              </span>
-            )}
+            <Link
+              href="/topup"
+              className={`press pill font-bold ${credits > 0 ? "bg-brand/10 text-brand" : "bg-rose/10 text-rose"}`}
+              title={locale === "ar" ? "رصيدك" : "Tes crédits"}
+            >
+              <Coins size={15} weight="fill" />
+              <span className="tabular-nums">{credits}</span>
+            </Link>
             <button
               type="button"
               onClick={() => setHistoryOpen(true)}
@@ -1042,7 +1039,7 @@ export default function HomeClient({
                   <Info size={14} weight="fill" className="mt-px shrink-0 text-muted/60" />
                   <span>
                   {maxOcrCalls === 0 ? (
-                    <>{t.home.msgInsufficientBalance.replace("{cost}", String(OCR_FLAT_COST_MRU))}</>
+                    <>{locale === "ar" ? "لا يوجد رصيد: صورة واحدة = 1 رصيد." : "Plus de crédits : 1 photo = 1 crédit."}</>
                   ) : (
                     <>{t.home.msgPendingPhotos.replace("{count}", String(remainingOcrCalls)).replace("{plural}", remainingOcrCalls > 1 ? "s" : "")}</>
                   )}
@@ -1053,7 +1050,6 @@ export default function HomeClient({
                   <PendingImageList
                     previews={pendingImages}
                     loading={ocrLoading}
-                    freeHintsRemaining={freeHintsRemaining}
                     onRemove={(i) =>
                       setPendingImages((p) => p.filter((_, idx) => idx !== i))
                     }
@@ -1124,10 +1120,6 @@ export default function HomeClient({
                     <PendingImageList
                       previews={pendingCorrectionImages}
                       loading={correctionOcrLoading}
-                      freeHintsRemaining={Math.max(
-                        0,
-                        freeHintsRemaining - pendingImages.length,
-                      )}
                       onRemove={(i) =>
                         setPendingCorrectionImages((p) =>
                           p.filter((_, idx) => idx !== i),
@@ -1235,14 +1227,19 @@ export default function HomeClient({
               <div className="mt-4 space-y-2.5">
 
                 {canSubmit && (
-                  <div className={`pill !font-semibold ${freeHintsRemaining > 0 ? "bg-brand/10 text-brand" : "bg-ink/5 text-muted"}`}>
-                    <Coins size={14} weight="fill" />
-                    {freeHintsRemaining > 0 ? (
-                      <>{t.home.hintCostFree.replace("{count}", String(freeHintsRemaining)).replace("{plural}", freeHintsRemaining > 1 ? "s" : "")}</>
-                    ) : (
-                      <>{t.home.hintCostPaid.replace("{cost}", String(MIN_HINT_BALANCE_MRU))}</>
-                    )}
-                  </div>
+                  credits > 0 ? (
+                    <div className="pill !font-semibold bg-brand/10 text-brand">
+                      <Coins size={14} weight="fill" />
+                      {locale === "ar"
+                        ? `1 رصيد · يتبقى لك ${credits}`
+                        : `1 crédit · il t'en reste ${credits}`}
+                    </div>
+                  ) : (
+                    <Link href="/topup" className="press pill !font-semibold bg-rose/10 text-rose">
+                      <Coins size={14} weight="fill" />
+                      {locale === "ar" ? "لا يوجد رصيد · اشحن" : "Plus de crédits · Recharger"}
+                    </Link>
+                  )
                 )}
 
                 {(() => {
@@ -1369,7 +1366,13 @@ export default function HomeClient({
               {error && (
                 <div className="animate-in mt-4 flex items-start gap-2 rounded-2xl bg-rose/10 px-4 py-3 text-sm font-medium text-rose-700">
                   <WarningCircle size={18} weight="fill" className="mt-px shrink-0 text-rose" />
-                  <span>{error}</span>
+                  <span className="flex-1">{error}</span>
+                  {noCredits && (
+                    <Link href="/topup" className="btn-brand shrink-0 !rounded-full !px-4 !py-1.5 !text-xs">
+                      <Coins size={14} weight="fill" />
+                      {locale === "ar" ? "اشحن" : "Recharger"}
+                    </Link>
+                  )}
                 </div>
               )}
 
@@ -1510,15 +1513,15 @@ export default function HomeClient({
                 </div>
 
                 {/* Session Cost Recap Box */}
-                {totalMRU > 0 && (
+                {totalCredits > 0 && (
                   <section className="surface p-5">
                     <div className="mb-2 flex items-center justify-between">
                       <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
                         <Coins size={18} weight="duotone" className="text-brand" />
-                        {locale === "ar" ? "التكلفة الإجمالية" : "Coût total"}
+                        {locale === "ar" ? "الرصيد المستعمل" : "Crédits utilisés"}
                       </h3>
                       <div className="font-display text-lg font-extrabold tabular-nums text-brand">
-                        {formatMRU(totalMRU)} {t.common.mru}
+                        {creditLabel(totalCredits, locale)}
                       </div>
                     </div>
                     <ul className="divide-y divide-[var(--line)] text-xs text-muted">
@@ -1693,7 +1696,6 @@ function PhotoButton({
 function PendingImageList({
   previews,
   loading,
-  freeHintsRemaining,
   onRemove,
   onClearAll,
   onExtract,
@@ -1702,7 +1704,6 @@ function PendingImageList({
 }: {
   previews: string[];
   loading: boolean;
-  freeHintsRemaining: number;
   onRemove: (index: number) => void;
   onClearAll: () => void;
   onExtract: () => void;
@@ -1711,24 +1712,7 @@ function PendingImageList({
 }) {
   const count = previews.length;
   if (count === 0) return null;
-  // Combien de photos pourront utiliser un free hint vs MRU :
-  const willUseFree = Math.min(count, freeHintsRemaining);
-  const willUseMru = count - willUseFree;
-  const mruCost = willUseMru * OCR_FLAT_COST_MRU;
-  let costSummary: string;
-  if (willUseFree > 0 && willUseMru > 0) {
-    costSummary = locale === "ar"
-      ? `${willUseFree} مجانية + ${mruCost} أوقية`
-      : `${willUseFree} gratuite${willUseFree > 1 ? "s" : ""} + ${mruCost} MRU`;
-  } else if (willUseFree > 0) {
-    costSummary = locale === "ar"
-      ? `${willUseFree} مجانية`
-      : `${willUseFree} gratuite${willUseFree > 1 ? "s" : ""}`;
-  } else {
-    costSummary = locale === "ar"
-      ? `${mruCost} أوقية`
-      : `${mruCost} MRU`;
-  }
+  const costSummary = creditLabel(count, locale);
   return (
     <div className="animate-in mt-3 space-y-2.5 rounded-[1.2rem] bg-sun/10 p-3">
       <div className="flex items-center justify-between gap-2">
@@ -1789,11 +1773,9 @@ function PendingImageList({
         )}
       </button>
       <p className="px-1 text-[10px] text-amber-700/70">
-        {locale === "ar" ? (
-          `تقدير ${OCR_FLAT_COST_MRU} أوقية لكل صورة (الحد الأدنى المطلوب). سيتم خصم التكلفة الحقيقية للذكاء الاصطناعي فقط في النهاية.`
-        ) : (
-          `Estimation de ${OCR_FLAT_COST_MRU} MRU par photo (seuil requis). Seul le coût réel de l'IA (avec marge) est facturé à la fin.`
-        )}
+        {locale === "ar"
+          ? "صورة واحدة = 1 رصيد. يُعاد الرصيد إذا تعذرت قراءة الصورة."
+          : "1 photo = 1 crédit, rendu si la photo est illisible."}
       </p>
     </div>
   );
@@ -1859,7 +1841,7 @@ function ImagePreviewList({
             <CheckCircle size={16} weight="fill" />
             {count}
           </span>
-          <UsageBadge usage={ocrUsage} variant="dark" />
+          <UsageBadge usage={ocrUsage} variant="dark" credits={count} />
         </div>
       )}
     </div>
@@ -1878,41 +1860,72 @@ function Spinner() {
 function UsageBadge({
   usage,
   variant,
+  credits,
 }: {
   usage: Usage;
   variant: "light" | "dark";
+  credits?: number;
 }) {
+  const { locale } = useTranslation();
+  const n = credits ?? creditsFor(usage);
+  if (n === 0) return null;
   const cls =
     variant === "light"
       ? "bg-white/25 text-white ring-white/40"
       : "bg-brand/10 text-brand ring-transparent";
-  const cost = costFor(usage.model, usage.prompt, usage.completion);
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ring-1 ring-inset ${cls}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${cls}`}
     >
-      <Coins size={12} weight="fill" /> {formatMRU(cost.mru)} MRU
+      <Coins size={12} weight="fill" /> {creditLabel(n, locale)}
     </span>
   );
 }
 
 function UsageRow({ label, usage }: { label: string; usage: Usage }) {
-  const cost = costFor(usage.model, usage.prompt, usage.completion);
+  const { locale } = useTranslation();
   return (
     <li className="flex items-center justify-between gap-3 py-2">
       <span className="truncate text-ink">{label}</span>
-      <span className="min-w-[80px] text-end font-mono text-[12px] font-bold text-brand">
-        {formatMRU(cost.mru)} MRU
+      <span className="min-w-[80px] text-end text-[12px] font-bold text-brand">
+        {creditLabel(creditsFor(usage), locale)}
       </span>
     </li>
   );
 }
 
-function fileToDataUrl(file: File): Promise<string> {
+function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
+}
+
+/**
+ * Lit la photo et la réduit à 1600 px de côté max (JPEG 0,85) : lisible pour
+ * l'OCR, plus légère à envoyer, et coût IA borné. Repli sur l'original si le
+ * navigateur ne sait pas décoder le format (HEIC…).
+ */
+async function fileToDataUrl(file: File, maxSide = 1600): Promise<string> {
+  const original = await readAsDataUrl(file);
+  try {
+    const img = new Image();
+    img.src = original;
+    await img.decode();
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    if (scale === 1 && file.size < 1_500_000) return original;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return original;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } catch {
+    return original;
+  }
 }

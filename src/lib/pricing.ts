@@ -41,6 +41,11 @@ const PRICES: Record<string, ModelPrice> = {
 // Fallback prudent si un nouveau modèle apparaît
 const FALLBACK_PRICE: ModelPrice = { inputPerMillion: 0.6, outputPerMillion: 0.8 };
 
+/** Tarif fournisseur d'un modèle (USD / 1M tokens), sans marge. */
+export function modelPrice(model: string): ModelPrice {
+  return PRICES[model] ?? FALLBACK_PRICE;
+}
+
 export type CostBreakdown = {
   usd: number;
   mru: number;

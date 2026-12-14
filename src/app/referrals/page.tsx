@@ -12,13 +12,6 @@ export async function generateMetadata() {
   };
 }
 
-function fmtMRU(value: number): string {
-  return value.toLocaleString("fr-FR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
 export default async function ReferralsPage() {
   const jwt = await getJwt();
   if (!jwt) redirect("/login?next=/referrals");
@@ -115,8 +108,8 @@ export default async function ReferralsPage() {
               <span>
                 {t.referrals.howItWorksStep2.replace(
                   "{bonusText}",
-                  info.bonus_signup_mru > 0
-                    ? t.referrals.bonusTextBoth.replace("{amount}", fmtMRU(info.bonus_signup_mru))
+                  info.bonus_signup_credits > 0
+                    ? t.referrals.bonusTextBoth.replace("{amount}", String(info.bonus_signup_credits))
                     : ""
                 )}
               </span>
@@ -125,10 +118,10 @@ export default async function ReferralsPage() {
               <div>{t.referrals.howItWorksStep3}</div>
               <ul className={`${locale === "ar" ? "mr-5" : "ml-5"} list-disc text-xs text-slate-600 space-y-1`}>
                 <li>
-                  {t.referrals.howItWorksBonusReferrer.replace("{amount}", fmtMRU(info.bonus_paid_mru_referrer))}
+                  {t.referrals.howItWorksBonusReferrer.replace("{amount}", String(info.bonus_paid_credits_referrer))}
                 </li>
                 <li>
-                  {t.referrals.howItWorksBonusReferred.replace("{amount}", fmtMRU(info.bonus_paid_mru_referred))}
+                  {t.referrals.howItWorksBonusReferred.replace("{amount}", String(info.bonus_paid_credits_referred))}
                 </li>
               </ul>
             </li>

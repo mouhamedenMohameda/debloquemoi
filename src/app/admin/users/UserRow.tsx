@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 
 import type { AdminUserSummary } from "@/lib/auth-api";
-import { grantWalletAction } from "../actions";
+import { grantDmCreditsAction, grantWalletAction } from "../actions";
 
 function fmtMRU(value: number): string {
   return value.toLocaleString("fr-FR", {
@@ -23,11 +23,29 @@ function fmtDate(iso: string | null | undefined): string {
 
 export function UserRow({ user }: { user: AdminUserSummary }) {
   const [open, setOpen] = useState(false);
+  const [credits, setCredits] = useState("");
   const [mru, setMru] = useState("");
   const [note, setNote] = useState("");
   const [days, setDays] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
+
+  function handleCredits() {
+    const n = Number(credits);
+    if (!Number.isInteger(n) || n === 0) {
+      setMessage({ ok: false, text: "Indique un nombre de crédits entier non nul." });
+      return;
+    }
+    const fd = new FormData();
+    fd.set("user_id", String(user.id));
+    fd.set("credits", credits);
+    if (note) fd.set("admin_note", note);
+    startTransition(async () => {
+      const r = await grantDmCreditsAction(fd);
+      setMessage({ ok: r.ok, text: r.ok ? (r.message ?? "OK") : r.error });
+      if (r.ok) setCredits("");
+    });
+  }
 
   function handleSubmit() {
     const n = Number(mru);
@@ -78,6 +96,12 @@ export function UserRow({ user }: { user: AdminUserSummary }) {
           </div>
         </div>
         <div className="text-right">
+          <div className="text-sm font-extrabold tabular-nums text-indigo-700">
+            {user.dm_credits ?? 0}
+          </div>
+          <div className="text-[10px] text-slate-500">crédits</div>
+        </div>
+        <div className="text-right">
           <div className="text-sm font-extrabold tabular-nums text-emerald-700">
             {fmtMRU(user.balance_mru_approx)}
           </div>
@@ -90,6 +114,30 @@ export function UserRow({ user }: { user: AdminUserSummary }) {
 
       {open && (
         <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+          <div className="flex items-end gap-2">
+            <label className="block flex-1">
+              <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                Crédits Débloque-moi (signé)
+              </span>
+              <input
+                type="number"
+                step="1"
+                value={credits}
+                onChange={(e) => setCredits(e.target.value)}
+                placeholder="ex : 10 ou -5"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-sm tabular-nums"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={handleCredits}
+              disabled={pending}
+              className="rounded-full bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {pending ? "…" : "Appliquer crédits"}
+            </button>
+          </div>
+          <p className="pt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Portefeuille MRU (autres apps)</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <label className="block">
               <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
