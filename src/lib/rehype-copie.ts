@@ -16,10 +16,11 @@ type HNode = {
   children?: HNode[];
 };
 
-/** « 1) », « 12) », « 2° », « 3. » → niveau 1 ; « a) », « b- » → niveau 2. */
+/** « 1) », « 12) », « 2° », « 3. », « 1. a) » → niveau 1 ; « a) », « b- » → niveau 2. */
 export function labelLevel(label: string): 1 | 2 | 0 {
   const t = label.trim();
   if (/^\d{1,2}\s*[)°.]$/.test(t)) return 1;
+  if (/^\d{1,2}\s*[)°.]?\s*[a-h]\s*[)\-]$/.test(t)) return 1;
   if (/^[a-h]\s*[)\-]$/.test(t)) return 2;
   return 0;
 }

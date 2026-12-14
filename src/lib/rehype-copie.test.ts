@@ -11,6 +11,8 @@ test("niveaux des numéros", () => {
   assert.equal(labelLevel("12)"), 1);
   assert.equal(labelLevel("2°"), 1);
   assert.equal(labelLevel("b)"), 2);
+  assert.equal(labelLevel("1. a)"), 1);
+  assert.equal(labelLevel("2° b)"), 1);
   assert.equal(labelLevel("Réponse B."), 0);
   assert.equal(labelLevel("a"), 0);
 });
