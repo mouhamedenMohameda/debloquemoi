@@ -1,16 +1,19 @@
 /**
  * Vue élève d'un chapitre (mobile) : pour chaque notion, les années où elle est
  * tombée au bac, le cours validé et les exercices avec leur correction.
- * Équivalent mobile de app/src/components/ChapterView.tsx (sans infos admin).
+ * Équivalent de src/components/ChapterView.tsx du site, en mode « compact ».
  *
  * Les formules sont rendues par MathMarkdown (une WebView par bloc) : on ne
  * les monte qu'à l'ouverture d'un bloc pour garder l'écran léger.
  */
-import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { BookOpen, CalendarBlank, CaretDown, Eye, EyeSlash, FileText, ListBullets } from "phosphor-react-native";
+import { useState, type ReactNode } from "react";
+import { Pressable, View } from "react-native";
 
 import { MathMarkdown } from "@/components/MathMarkdown";
+import { Surface, Text } from "@/components/ui";
 import { useTranslation } from "@/lib/i18n";
+import { colors } from "@/lib/theme";
 
 export type Occurrence = {
   id: string;
@@ -36,12 +39,30 @@ export function sessionLabel(s: string, ar: boolean): string {
   return compl ? "session complémentaire" : "session normale";
 }
 
-function Chip({ label, onPress, tone = "slate" }: { label: string; onPress: () => void; tone?: "slate" | "indigo" | "emerald" }) {
-  const bg = tone === "indigo" ? "bg-indigo-50" : tone === "emerald" ? "bg-emerald-50" : "bg-slate-100";
-  const fg = tone === "indigo" ? "text-indigo-700" : tone === "emerald" ? "text-emerald-700" : "text-slate-700";
+/** Petit bouton arrondi (« pill » du site), coloré ou plein quand il est actif. */
+export function PillButton({
+  active,
+  activeBg = colors.ink,
+  bg,
+  fg,
+  onPress,
+  children,
+}: {
+  active: boolean;
+  activeBg?: string;
+  bg: string;
+  fg: string;
+  onPress: () => void;
+  children: (color: string) => ReactNode;
+}) {
+  const color = active ? "#fff" : fg;
   return (
-    <Pressable onPress={onPress} className={`self-start rounded-full px-3 py-1.5 ${bg} active:opacity-70`}>
-      <Text className={`text-xs font-semibold ${fg}`}>{label}</Text>
+    <Pressable
+      onPress={onPress}
+      className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5 active:scale-[0.96]"
+      style={{ backgroundColor: active ? activeBg : bg }}
+    >
+      {children(color)}
     </Pressable>
   );
 }
@@ -50,111 +71,155 @@ function OccurrenceRow({ o }: { o: Occurrence }) {
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const [open, setOpen] = useState(false);
-  const [showCorr, setShowCorr] = useState(false);
+  const [showCorrection, setShowCorrection] = useState(false);
   return (
-    <View className="rounded-xl border border-slate-200 mb-2">
-      <Pressable onPress={() => setOpen((v) => !v)} className="flex-row justify-between items-center px-3 py-2.5 active:bg-slate-50">
-        <Text className="text-sm font-semibold text-slate-800 flex-1">
+    <View className="overflow-hidden rounded-2xl bg-background">
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityLabel={open ? (ar ? "إخفاء" : "Masquer") : ar ? "عرض" : "Voir"}
+        className="flex-row items-center gap-3 px-3 py-2.5"
+      >
+        <FileText size={18} weight="duotone" color={colors.brand} />
+        <Text className="flex-1 text-sm font-semibold text-ink">
           {ar
             ? `باك ${o.annee} · ${sessionLabel(o.session, true)} · التمرين ${o.exercice_numero}`
             : `Bac ${o.annee} · ${sessionLabel(o.session, false)} · Exercice ${o.exercice_numero}`}
         </Text>
-        <Text className="text-xs text-slate-500">{open ? (ar ? "إخفاء" : "Masquer") : ar ? "عرض" : "Voir"}</Text>
+        <View style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}>
+          <CaretDown size={16} weight="bold" color={colors.muted} />
+        </View>
       </Pressable>
-      {open && (
-        <View className="border-t border-slate-100 px-2 py-2">
+      {open ? (
+        <View className="border-t border-line bg-white px-2 py-3">
           <MathMarkdown markdown={o.enonce || (ar ? "_النص غير متوفر._" : "_Énoncé indisponible._")} />
           {o.correction ? (
-            <View className="mt-2">
-              <Chip
-                tone="indigo"
-                label={showCorr ? (ar ? "إخفاء التصحيح" : "Masquer la correction") : ar ? "عرض التصحيح" : "Voir la correction"}
-                onPress={() => setShowCorr((v) => !v)}
-              />
-              {showCorr && (
-                <View className="mt-2 rounded-lg bg-slate-50 p-1">
+            <View className="mt-3 px-2">
+              <PillButton active={false} bg="rgba(0,194,168,0.15)" fg="#0f766e" onPress={() => setShowCorrection((v) => !v)}>
+                {(c) => (
+                  <>
+                    {showCorrection ? <EyeSlash size={14} weight="bold" color={c} /> : <Eye size={14} weight="bold" color={c} />}
+                    <Text className="text-[13px] font-semibold" style={{ color: c }}>
+                      {showCorrection
+                        ? ar ? "إخفاء التصحيح" : "Masquer la correction"
+                        : ar ? "عرض التصحيح" : "Voir la correction"}
+                    </Text>
+                  </>
+                )}
+              </PillButton>
+              {showCorrection ? (
+                <View className="mt-3 rounded-2xl bg-background p-1">
                   <MathMarkdown markdown={o.correction} />
                 </View>
-              )}
+              ) : null}
             </View>
           ) : (
-            <Text className="mt-2 text-xs text-slate-500">{ar ? "التصحيح غير متوفر بعد." : "Correction pas encore disponible."}</Text>
+            <Text className="mt-3 px-2 text-xs text-muted">
+              {ar ? "التصحيح غير متوفر بعد." : "Correction pas encore disponible."}
+            </Text>
           )}
         </View>
-      )}
-    </View>
-  );
-}
-
-function NotionCard({ n }: { n: ChapterNotion }) {
-  const { locale } = useTranslation();
-  const ar = locale === "ar";
-  const [lesson, setLesson] = useState(false);
-  const [list, setList] = useState(false);
-  const count = n.occurrences.length;
-  return (
-    <View className="bg-white border border-slate-200 rounded-2xl p-4 mb-3">
-      <Text className="text-base font-bold text-slate-900">{n.label}</Text>
-
-      {n.years.length > 0 ? (
-        <View className="flex-row flex-wrap items-center mt-2" style={{ gap: 6 }}>
-          <Text className="text-xs text-slate-500">{ar ? "جاء في الباكالوريا سنة" : "Tombé au bac en"}</Text>
-          {n.years.map((y) => (
-            <View key={y} className="rounded-full bg-indigo-50 px-2 py-0.5">
-              <Text className="text-xs font-semibold text-indigo-700">{y}</Text>
-            </View>
-          ))}
-        </View>
-      ) : (
-        <Text className="mt-2 text-xs text-slate-500">
-          {ar ? "لا يوجد تمرين باكالوريا متاح لهذا المفهوم." : "Aucun exercice de bac disponible pour cette notion."}
-        </Text>
-      )}
-
-      <View className="flex-row flex-wrap mt-3" style={{ gap: 8 }}>
-        {n.lesson && (
-          <Chip
-            tone="emerald"
-            label={lesson ? (ar ? "إغلاق الدرس" : "Fermer le cours") : ar ? "📖 قراءة الدرس" : "📖 Lire le cours"}
-            onPress={() => setLesson((v) => !v)}
-          />
-        )}
-        {count > 0 && (
-          <Chip
-            label={
-              list
-                ? ar ? "إخفاء التمارين" : "Masquer les exercices"
-                : ar
-                  ? count > 1 ? `عرض التمارين (${count})` : "عرض التمرين"
-                  : count > 1 ? `Voir les ${count} exercices` : "Voir l'exercice"
-            }
-            onPress={() => setList((v) => !v)}
-          />
-        )}
-      </View>
-
-      {lesson && n.lesson && (
-        <View className="mt-2 rounded-lg bg-slate-50 p-1">
-          <MathMarkdown markdown={n.lesson} />
-        </View>
-      )}
-      {list && (
-        <View className="mt-3">
-          {n.occurrences.map((o) => (
-            <OccurrenceRow key={o.id} o={o} />
-          ))}
-        </View>
-      )}
+      ) : null}
     </View>
   );
 }
 
 export function ChapterView({ notions }: { notions: ChapterNotion[] }) {
+  const { locale } = useTranslation();
+  const ar = locale === "ar";
+  const [openLesson, setOpenLesson] = useState<string | null>(null);
+  const [openList, setOpenList] = useState<Set<string>>(new Set());
+  const toggleList = (id: string) =>
+    setOpenList((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  if (notions.length === 0) {
+    return <Text className="text-sm text-muted">{ar ? "لا توجد مفاهيم محددة لهذا الفصل." : "Aucune notion retenue pour ce chapitre."}</Text>;
+  }
+
   return (
-    <View>
-      {notions.map((n) => (
-        <NotionCard key={n.notion_id} n={n} />
-      ))}
+    <View className="gap-4">
+      {notions.map((n) => {
+        const lessonOpen = openLesson === n.notion_id;
+        const listOpen = openList.has(n.notion_id);
+        return (
+          <Surface key={n.notion_id} className="p-5">
+            <Text className="text-base font-bold text-ink">{n.label}</Text>
+
+            {n.years.length > 0 ? (
+              <View className="mt-2 flex-row flex-wrap items-center gap-1.5">
+                <CalendarBlank size={16} weight="duotone" color={colors.muted} />
+                {n.years.map((y) => (
+                  <View key={y} className="rounded-full px-2.5 py-1" style={{ backgroundColor: "rgba(91,77,255,0.1)" }}>
+                    <Text className="text-xs font-bold text-brand" style={{ fontVariant: ["tabular-nums"] }}>
+                      {y}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <Text className="mt-2 text-xs text-muted">
+                {ar ? "لا يوجد تمرين باكالوريا متاح لهذا المفهوم." : "Aucun exercice de bac disponible pour cette notion."}
+              </Text>
+            )}
+
+            {n.lesson || n.occurrences.length > 0 ? (
+              <View className="mt-4 flex-row flex-wrap gap-2">
+                {n.lesson ? (
+                  <PillButton
+                    active={lessonOpen}
+                    bg="rgba(255,181,71,0.2)"
+                    fg="#b45309"
+                    onPress={() => setOpenLesson(lessonOpen ? null : n.notion_id)}
+                  >
+                    {(c) => (
+                      <>
+                        <BookOpen size={15} weight="fill" color={c} />
+                        <Text className="text-[13px] font-semibold" style={{ color: c }}>
+                          {lessonOpen ? (ar ? "إغلاق الدرس" : "Fermer") : ar ? "الدرس" : "Cours"}
+                        </Text>
+                      </>
+                    )}
+                  </PillButton>
+                ) : null}
+                {n.occurrences.length > 0 ? (
+                  <PillButton active={listOpen} bg="rgba(91,77,255,0.1)" fg={colors.brand} onPress={() => toggleList(n.notion_id)}>
+                    {(c) => (
+                      <>
+                        <ListBullets size={15} weight="bold" color={c} />
+                        <Text className="text-[13px] font-semibold" style={{ color: c }}>
+                          {ar ? "تمارين" : "Exercices"}
+                        </Text>
+                        <View className="rounded-full px-1.5" style={{ backgroundColor: "rgba(255,255,255,0.25)" }}>
+                          <Text className="text-[12px] font-semibold" style={{ color: c, fontVariant: ["tabular-nums"] }}>
+                            {n.occurrences.length}
+                          </Text>
+                        </View>
+                      </>
+                    )}
+                  </PillButton>
+                ) : null}
+              </View>
+            ) : null}
+
+            {n.lesson && lessonOpen ? (
+              <View className="mt-3 rounded-2xl bg-background p-1">
+                <MathMarkdown markdown={n.lesson} />
+              </View>
+            ) : null}
+            {listOpen ? (
+              <View className="mt-3 gap-2">
+                {n.occurrences.map((o) => (
+                  <OccurrenceRow key={o.id} o={o} />
+                ))}
+              </View>
+            ) : null}
+          </Surface>
+        );
+      })}
     </View>
   );
 }
