@@ -24,12 +24,15 @@ const GRID = 22;
 const USE_NATIVE = Platform.OS !== "web";
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-// Déroulé (ms) : quadrillé 0-500, courbe 200-1300, symboles 450-1500,
+// Déroulé (ms) : quadrillé 0-500, courbe 200-1300, symboles 450-1450,
 // logo qui monte 1000-1600, mot BacUp 1150-1750, pause, fondu 2100-2500.
-const BUILD = 1750;
+// Chaque étape a sa propre valeur et sa propre courbe d'accélération dans
+// Animated.timing : le module natif refuse `easing` dans interpolate().
 const HOLD_UNTIL = 2100;
 const FADE = 400;
-const at = (ms: number) => ms / BUILD;
+const EASE_OUT = Easing.out(Easing.cubic);
+const EASE_IN_OUT = Easing.inOut(Easing.cubic);
+const symbolDelay = (i: number) => 450 + (i % 6) * 70;
 
 const SYMBOLS = [
   { g: "∫", x: 0.15, y: 0.12, size: 50, o: 0.38 },
@@ -68,7 +71,10 @@ export function SplashIntro({ ready, onDone }: { ready: boolean; onDone: () => v
   const { width: W, height: H } = useWindowDimensions();
   const [reduce, setReduce] = useState<boolean | null>(null);
   const [shown, setShown] = useState(false);
-  const progress = useRef(new Animated.Value(0)).current;
+  const grid = useRef(new Animated.Value(0)).current;
+  const symbols = useRef(SYMBOLS.map(() => new Animated.Value(0))).current;
+  const mark = useRef(new Animated.Value(0)).current;
+  const word = useRef(new Animated.Value(0)).current;
   const draw = useRef(new Animated.Value(0)).current; // tracé de la courbe (propriété SVG, pilotée en JS)
   const fade = useRef(new Animated.Value(1)).current;
   const start = useRef(Date.now()).current;
@@ -87,28 +93,28 @@ export function SplashIntro({ ready, onDone }: { ready: boolean; onDone: () => v
   // 1. Apparition (symboles, courbe, mot) une fois la préférence connue.
   useEffect(() => {
     if (reduce === null) return;
+    const all = [grid, ...symbols, mark, word, draw];
     if (reduce) {
-      progress.setValue(1);
-      draw.setValue(1);
+      all.forEach((v) => v.setValue(1));
       setShown(true);
       return;
     }
+    const step = (value: Animated.Value, delay: number, duration: number, easing = EASE_OUT) =>
+      Animated.timing(value, { toValue: 1, delay, duration, easing, useNativeDriver: USE_NATIVE });
     Animated.parallel([
-      Animated.timing(progress, {
-        toValue: 1,
-        duration: BUILD,
-        easing: Easing.linear,
-        useNativeDriver: USE_NATIVE,
-      }),
+      step(grid, 0, 500),
+      ...symbols.map((v, i) => step(v, symbolDelay(i), 650)),
+      step(mark, 1000, 600, EASE_IN_OUT),
+      step(word, 1150, 600),
       Animated.timing(draw, {
         toValue: 1,
         delay: 200,
         duration: 1100,
-        easing: Easing.inOut(Easing.cubic),
+        easing: EASE_IN_OUT,
         useNativeDriver: false,
       }),
     ]).start(() => setShown(true));
-  }, [reduce, progress, draw]);
+  }, [reduce, grid, symbols, mark, word, draw]);
 
   // 2. Disparition vers l'app quand tout est prêt.
   useEffect(() => {
@@ -126,16 +132,11 @@ export function SplashIntro({ ready, onDone }: { ready: boolean; onDone: () => v
   }, [shown, ready, reduce, fade, onDone, start]);
 
   const lift = reduce ? 0 : LIFT;
-  const ease = Easing.out(Easing.cubic);
-  const markY = progress.interpolate({
-    inputRange: [0, at(1000), at(1600), 1],
-    outputRange: [0, 0, -lift, -lift],
-    easing: Easing.inOut(Easing.cubic),
-  });
-  const wordOpacity = progress.interpolate({ inputRange: [0, at(1150), 1], outputRange: [0, 0, 1], easing: ease });
-  const wordY = progress.interpolate({ inputRange: [0, at(1150), 1], outputRange: [reduce ? 0 : 10, reduce ? 0 : 10, 0], easing: ease });
+  const markY = mark.interpolate({ inputRange: [0, 1], outputRange: [0, -lift] });
+  const wordOpacity = word;
+  const wordY = word.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 10, 0] });
   const dashOffset = draw.interpolate({ inputRange: [0, 1], outputRange: [curve.len, 0] });
-  const gridOpacity = progress.interpolate({ inputRange: [0, at(500)], outputRange: [0, 1], extrapolate: "clamp" });
+  const gridOpacity = grid;
   const cy = H / 2;
 
   return (
@@ -168,14 +169,8 @@ export function SplashIntro({ ready, onDone }: { ready: boolean; onDone: () => v
         />
       </Svg>
       {SYMBOLS.map((s, i) => {
-        const d = at(450 + (i % 6) * 70);
-        const e = at(450 + (i % 6) * 70 + 650);
-        const opacity = progress.interpolate({ inputRange: [0, d, e, 1], outputRange: [0, 0, s.o, s.o], easing: ease });
-        const translateY = progress.interpolate({
-          inputRange: [0, d, e, 1],
-          outputRange: reduce ? [0, 0, 0, 0] : [16, 16, 0, 0],
-          easing: ease,
-        });
+        const opacity = symbols[i].interpolate({ inputRange: [0, 1], outputRange: [0, s.o] });
+        const translateY = symbols[i].interpolate({ inputRange: [0, 1], outputRange: reduce ? [0, 0] : [16, 0] });
         return (
           <Animated.View
             key={s.g}
