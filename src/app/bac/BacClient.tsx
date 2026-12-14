@@ -19,6 +19,25 @@ import { useRouter } from "next/navigation";
 import { ChapterView, type ChapterViewData } from "@/components/ChapterView";
 import { MathText } from "@/components/MathText";
 import { BacSearch } from "./BacSearch";
+import {
+  ArrowRight,
+  ArrowsClockwise,
+  BookOpenText,
+  Camera,
+  ChartBar,
+  Eye,
+  EyeSlash,
+  GraduationCap,
+  Hourglass,
+  Leaf,
+  Lightbulb,
+  MagnifyingGlass,
+  MathOperations,
+  Question,
+  SealCheck,
+  Tag,
+  WarningCircle,
+} from "@phosphor-icons/react";
 import { useTranslation } from "@/components/LanguageProvider";
 
 type Filiere = "C" | "D";
@@ -173,59 +192,77 @@ export function BacClient({ initialFiliere }: { initialFiliere: Filiere | null }
   // ── Étape 0 : la série ─────────────────────────────────────────────────────
   if (!filiere || changingFiliere) {
     return (
-      <main className="mx-auto max-w-xl px-4 py-12 text-center">
-        <h1 className="text-2xl font-extrabold text-slate-900">{ar ? "في أي شعبة أنت؟" : "Tu es en quelle série ?"}</h1>
-        <p className="mt-2 text-sm text-slate-600">
-          {ar
-            ? "نعرض لك مواضيع الباكالوريا الخاصة بشعبتك. يمكنك تغييرها لاحقاً."
-            : "On te montre les sujets du bac de ta série. Tu pourras la changer plus tard."}
-        </p>
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          {(["C", "D"] as const).map((f) => (
-            <button
-              key={f}
-              disabled={busy === "filiere"}
-              onClick={() => saveFiliere(f)}
-              className={`rounded-2xl px-4 py-6 text-start ring-1 transition hover:ring-indigo-400 disabled:opacity-50 ${
-                filiere === f ? "bg-indigo-50 ring-indigo-400" : "bg-white ring-slate-200"
-              }`}
-            >
-              <div className="text-2xl font-extrabold text-slate-900">{ar ? `شعبة ${f}` : `Série ${f}`}</div>
-              <div className="mt-1 text-xs text-slate-500">
-                {f === "C" ? (ar ? "الرياضيات" : "Mathématiques") : ar ? "العلوم الطبيعية" : "Sciences de la nature"}
-              </div>
-            </button>
-          ))}
+      <main className="mx-auto max-w-md px-4 py-14 text-center">
+        <span className="float-y bg-brand-grad mx-auto flex h-16 w-16 items-center justify-center rounded-[1.4rem] text-white shadow-[0_16px_32px_-12px_rgba(91,77,255,0.75)]">
+          <GraduationCap size={32} weight="fill" />
+        </span>
+        <h1 className="font-display mt-5 text-[1.7rem] font-extrabold text-ink">
+          {ar ? "في أي شعبة أنت؟" : "Tu es en quelle série ?"}
+        </h1>
+        <div className="mt-7 grid grid-cols-2 gap-3">
+          {(["C", "D"] as const).map((f) => {
+            const Ico = f === "C" ? MathOperations : Leaf;
+            const selected = filiere === f;
+            return (
+              <button
+                key={f}
+                disabled={busy === "filiere"}
+                onClick={() => saveFiliere(f)}
+                className={[
+                  "surface surface-hover press flex cursor-pointer flex-col items-center gap-3 px-4 py-7 disabled:opacity-50",
+                  selected ? "!border-brand/50 ring-4 ring-brand/10" : "",
+                ].join(" ")}
+              >
+                <span
+                  className={`icon-tile h-14 w-14 ${f === "C" ? "bg-brand/10 text-brand" : "bg-brand-2/15 text-teal-600"}`}
+                >
+                  <Ico size={28} weight="duotone" />
+                </span>
+                <span className="font-display text-2xl font-extrabold text-ink">
+                  {ar ? `شعبة ${f}` : `Série ${f}`}
+                </span>
+                <span className="text-xs text-muted">
+                  {f === "C" ? (ar ? "الرياضيات" : "Maths") : ar ? "العلوم الطبيعية" : "Sciences nat."}
+                </span>
+              </button>
+            );
+          })}
         </div>
         {changingFiliere && (
-          <button onClick={() => setChangingFiliere(false)} className="mt-4 text-sm text-slate-500 hover:underline">
+          <button onClick={() => setChangingFiliere(false)} className="press mt-5 cursor-pointer text-sm font-semibold text-muted hover:text-ink">
             {ar ? "إلغاء" : "Annuler"}
           </button>
         )}
-        {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
+        {error && <div className="mt-4"><ErrorNote message={error} /></div>}
       </main>
     );
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-extrabold text-slate-900">{ar ? "📸 حولياتي" : "📸 Mes annales"}</h1>
-        <button onClick={() => setChangingFiliere(true)} className="text-xs font-semibold text-indigo-600 hover:underline">
-          {ar ? `شعبة ${filiere} · تغيير` : `Série ${filiere} · changer`}
+    <main className="mx-auto max-w-3xl px-4 py-7">
+      {/* En-tête */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="icon-tile h-12 w-12 bg-brand/10 text-brand">
+            <BookOpenText size={26} weight="duotone" />
+          </span>
+          <h1 className="font-display text-2xl font-extrabold text-ink">{ar ? "حولياتي" : "Mes annales"}</h1>
+        </div>
+        <button
+          onClick={() => setChangingFiliere(true)}
+          className="pill press cursor-pointer bg-white/90 text-ink shadow-[var(--shadow-soft)]"
+          title={ar ? "تغيير الشعبة" : "Changer de série"}
+        >
+          {ar ? `شعبة ${filiere}` : `Série ${filiere}`}
+          <ArrowsClockwise size={14} weight="bold" className="text-brand" />
         </button>
       </div>
-      <p className="mt-1 text-sm text-slate-600">
-        {ar
-          ? "صوّر تمرينك: نخبرك بالفصل الذي ينتمي إليه، والمفاهيم التي يستعملها، والسنوات التي جاءت فيها في الباكالوريا، مع التصحيحات والدروس."
-          : "Prends ton exercice en photo : on te dit de quel chapitre il s'agit, les notions qu'il utilise et les années où elles sont tombées au bac, avec les corrections et le cours."}
-      </p>
 
-      {/* ── Recherche par question écrite (V1) ─────────────────────────── */}
+      {/* Recherche */}
       <BacSearch />
 
-      {/* ── Énoncé ─────────────────────────────────────────────────────── */}
-      <section className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+      {/* Photo / énoncé */}
+      <section className="surface mt-4 p-4 sm:p-5">
         <input
           ref={fileRef}
           type="file"
@@ -237,81 +274,93 @@ export function BacClient({ initialFiliere }: { initialFiliere: Filiere | null }
         <button
           disabled={busy !== null}
           onClick={() => fileRef.current?.click()}
-          className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-base font-bold text-white shadow hover:bg-indigo-700 disabled:opacity-50"
+          className="press group relative flex w-full cursor-pointer flex-col items-center gap-3 overflow-hidden rounded-[1.4rem] border-2 border-dashed border-brand/25 bg-brand/[0.04] px-4 py-8 hover:border-brand/45 hover:bg-brand/[0.07] disabled:cursor-wait"
         >
-          {busy === "ocr"
-            ? ar ? "جارٍ قراءة الصورة…" : "Lecture de la photo…"
-            : ar ? "📷 التقط أو اختر صورة" : "📷 Prendre ou choisir une photo"}
+          <span className="bg-brand-grad flex h-16 w-16 items-center justify-center rounded-full text-white shadow-[0_14px_30px_-12px_rgba(91,77,255,0.85)] transition-transform duration-300 group-hover:scale-105">
+            {busy === "ocr" ? (
+              <span className="spinner h-7 w-7 rounded-full border-[3px] border-white/40 border-t-white" />
+            ) : (
+              <Camera size={30} weight="fill" />
+            )}
+          </span>
+          <span className="font-display text-base font-bold text-ink">
+            {busy === "ocr"
+              ? ar ? "جارٍ قراءة الصورة…" : "Lecture de la photo…"
+              : ar ? "صوّر تمرينك" : "Photographie ton exercice"}
+          </span>
         </button>
-        <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          {ar ? "أو اكتب / الصق نص التمرين" : "Ou écris / colle l'énoncé"}
-        </p>
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          rows={text ? 8 : 4}
-          dir="auto"
-          placeholder={ar ? "مثال: نضع P(z) = z³ − (5 + 4i)z² + (1 + 16i)z + 3 − 12i…" : "Ex. : On pose P(z) = z³ − (5 + 4i)z² + (1 + 16i)z + 3 − 12i…"}
-          className="mt-1 w-full rounded-lg border border-slate-200 p-3 text-sm"
-        />
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+
+        <div className="my-4 flex items-center gap-3 text-xs font-semibold text-muted">
+          <span className="h-px flex-1 bg-[var(--line)]" />
+          {ar ? "أو" : "ou"}
+          <span className="h-px flex-1 bg-[var(--line)]" />
+        </div>
+
+        <div className="relative">
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={text ? 7 : 3}
+            dir="auto"
+            placeholder={ar ? "الصق نص التمرين هنا…" : "Colle l'énoncé ici…"}
+            className="w-full resize-none rounded-[1.1rem] border-[1.5px] border-transparent bg-[#f1f0f8] p-4 pb-16 text-[15px] text-ink outline-none transition focus:border-brand/50 focus:bg-white focus:shadow-[0_0_0_5px_rgba(91,77,255,0.1)]"
+          />
           <button
             disabled={busy !== null || text.trim().length < 10}
             onClick={() => analyze()}
-            className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            className="btn-brand absolute bottom-3 end-3 !rounded-full !px-4 !py-2.5 !text-sm"
           >
-            {busy === "analyze" ? (ar ? "جارٍ البحث…" : "Recherche…") : ar ? "ابحث في الحوليات" : "Trouver dans les annales"}
+            {busy === "analyze" ? (
+              <span className="spinner h-4 w-4 rounded-full border-2 border-white/40 border-t-white" />
+            ) : (
+              <MagnifyingGlass size={17} weight="bold" />
+            )}
+            {ar ? "ابحث" : "Trouver"}
           </button>
-          {text && <span className="text-xs text-slate-500">{ar ? "يمكنك تصحيح النص المقروء قبل البحث." : "Tu peux corriger le texte lu avant de chercher."}</span>}
         </div>
-        {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <div className="mt-3"><ErrorNote message={error} /></div>}
       </section>
 
-      {/* ── Résultat ───────────────────────────────────────────────────── */}
+      {/* Résultat */}
       {result && (
-        <section className="mt-6">
+        <section className="animate-in mt-6 space-y-4">
           {result.status === "not_published" && (
-            <div className="rounded-2xl bg-amber-50 p-5 text-center ring-1 ring-amber-200">
-              <div className="text-lg font-bold text-amber-900">{ar ? "الحوليات غير متوفرة بعد" : "Annales pas encore disponibles"}</div>
-              <p className="mt-1 text-sm text-amber-800">
-                {ar ? (
-                  <>يتعلق هذا التمرين بـ <b>{result.chapitre ?? "فصل"}</b>. مواضيع الباكالوريا والتصحيحات والدروس المُراجَعة لهذا الفصل قيد الإعداد للشعبة {filiere}.</>
-                ) : (
-                  <>Cet exercice porte sur <b>{result.chapitre ?? "un chapitre"}</b>. Les sujets du bac, corrections et
-                  cours vérifiés de ce chapitre sont en préparation pour la série {filiere}.</>
-                )}
-              </p>
-              <p className="mt-2 text-sm text-amber-800">
-                {ar
-                  ? "يمكنك مع ذلك طلب مساعدة الذكاء الاصطناعي: جوابه لن يكون مُراجَعاً من طرف أستاذ."
-                  : "Tu peux quand même te faire aider par l'IA : sa réponse ne sera pas vérifiée par un professeur."}
-              </p>
-            </div>
+            <StatusCard
+              icon={<Hourglass size={28} weight="duotone" />}
+              tint="bg-sun/20 text-amber-600"
+              title={ar ? "الحوليات غير متوفرة بعد" : "Annales pas encore disponibles"}
+            >
+              {ar ? (
+                <>يتعلق هذا التمرين بـ <b>{result.chapitre ?? "فصل"}</b> — قيد الإعداد للشعبة {filiere}.</>
+              ) : (
+                <>Chapitre <b>{result.chapitre ?? "—"}</b> : en préparation pour la série {filiere}.</>
+              )}
+            </StatusCard>
           )}
 
           {result.status === "unknown" && (
-            <div className="rounded-2xl bg-slate-50 p-5 text-center ring-1 ring-slate-200">
-              <div className="text-lg font-bold text-slate-900">{ar ? "لم نتعرف على هذا التمرين" : "On n'a pas reconnu cet exercice"}</div>
-              <p className="mt-1 text-sm text-slate-600">
-                {ar
-                  ? "لا يطابق أي موضوع باكالوريا مُراجَع. تأكد من أن النص المقروء مطابق للتمرين، أو اطلب مساعدة الذكاء الاصطناعي (جواب غير مُراجَع من طرف أستاذ)."
-                  : "Il ne correspond à aucun sujet du bac vérifié. Vérifie que le texte lu correspond bien à l'énoncé, ou fais-toi aider par l'IA (réponse non vérifiée par un professeur)."}
-              </p>
-            </div>
+            <StatusCard
+              icon={<Question size={28} weight="duotone" />}
+              tint="bg-ink/5 text-muted"
+              title={ar ? "لم نتعرف على هذا التمرين" : "Exercice non reconnu"}
+            >
+              {ar ? "تأكد من النص المقروء، أو اطلب مساعدة الذكاء الاصطناعي." : "Vérifie le texte lu, ou demande l'aide de l'IA."}
+            </StatusCard>
           )}
 
           {(result.status === "matched" || result.status === "detected") && (
             <>
-              <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  {ar ? `شعبة ${filiere}` : `Série ${filiere}`} ·{" "}
+              <div className="surface p-5">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+                  <span className="pill !px-2 !py-1 bg-brand/10 text-brand">{ar ? `شعبة ${filiere}` : `Série ${filiere}`}</span>
                   {MATIERE_LABEL[ar ? "ar" : "fr"][result.matiere_id ?? ""] ?? result.matiere_id}
                 </p>
-                <h2 className="text-xl font-extrabold text-slate-900">{result.chapitre}</h2>
+                <h2 className="font-display mt-2 text-xl font-extrabold text-ink">{result.chapitre}</h2>
                 {(result.notions?.length ?? 0) > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+                  <div className="mt-3 flex flex-wrap gap-1.5">
                     {result.notions!.map((n) => (
-                      <span key={n.notion_id} className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+                      <span key={n.notion_id} className="pill bg-[#f1f0f8] !font-semibold text-ink">
+                        <Tag size={13} weight="fill" className="text-brand" />
                         {n.label}
                       </span>
                     ))}
@@ -320,37 +369,51 @@ export function BacClient({ initialFiliere }: { initialFiliere: Filiere | null }
               </div>
 
               {result.exercise && (
-                <div className="mt-4 rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200">
-                  <div className="text-sm font-bold text-emerald-900">
-                    {ar
-                      ? `✅ هذا موضوع باكالوريا: باك ${filiere} ${result.exercise.annee} · ${sessionLabel(result.exercise.session, true)} · التمرين ${result.exercise.exercice_numero}`
-                      : `✅ C'est un sujet du bac : Bac ${filiere} ${result.exercise.annee} · ${sessionLabel(result.exercise.session)} · Exercice ${result.exercise.exercice_numero}`}
+                <div className="surface overflow-hidden !border-brand-2/30 p-5">
+                  <div className="flex items-start gap-3">
+                    <span className="icon-tile h-11 w-11 bg-brand-2/15 text-teal-600">
+                      <SealCheck size={24} weight="fill" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-display font-bold text-ink">
+                        {ar ? `باك ${filiere} ${result.exercise.annee}` : `Bac ${filiere} ${result.exercise.annee}`}
+                      </p>
+                      <p className="text-sm text-muted">
+                        {sessionLabel(result.exercise.session, ar)} · {ar ? "التمرين" : "Exercice"} {result.exercise.exercice_numero}
+                      </p>
+                    </div>
                   </div>
                   {result.exercise.correction ? (
                     <>
                       <button
                         onClick={() => setShowCorrection((v) => !v)}
-                        className="mt-3 rounded-full bg-emerald-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700"
+                        className="press mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full bg-brand-2 px-4 py-2.5 text-sm font-bold text-white shadow-[0_10px_22px_-10px_rgba(0,194,168,0.9)]"
                       >
+                        {showCorrection ? <EyeSlash size={17} weight="bold" /> : <Eye size={17} weight="bold" />}
                         {showCorrection
-                          ? ar ? "إخفاء التصحيح" : "Masquer la correction"
+                          ? ar ? "إخفاء التصحيح" : "Masquer"
                           : ar ? "عرض التصحيح" : "Voir la correction"}
                       </button>
                       {showCorrection && (
-                        <div className="mt-3 rounded-xl bg-white p-3">
+                        <div className="animate-in mt-4 rounded-2xl bg-[#f6f5fb] p-4">
                           <MathText text={result.exercise.correction} />
                         </div>
                       )}
                     </>
                   ) : (
-                    <p className="mt-1 text-xs text-emerald-800">{ar ? "التصحيح قادم قريباً." : "La correction arrive bientôt."}</p>
+                    <p className="mt-3 flex items-center gap-1.5 text-sm text-muted">
+                      <Hourglass size={16} /> {ar ? "التصحيح قادم قريباً." : "Correction bientôt."}
+                    </p>
                   )}
                 </div>
               )}
 
               {(result.notions?.length ?? 0) > 0 && (
-                <div className="mt-5">
-                  <h3 className="mb-2 text-base font-bold text-slate-900">{ar ? "مفاهيم تمرينك في الباكالوريا" : "Les notions de ton exercice au bac"}</h3>
+                <div>
+                  <h3 className="font-display mb-3 flex items-center gap-2 px-1 text-lg font-bold text-ink">
+                    <ChartBar size={20} weight="duotone" className="text-brand" />
+                    {ar ? "في الباكالوريا" : "Au bac"}
+                  </h3>
                   <ChapterView
                     compact
                     view={{
@@ -364,30 +427,62 @@ export function BacClient({ initialFiliere }: { initialFiliere: Filiere | null }
               )}
 
               {(result.other_notions?.length ?? 0) > 0 && (
-                <p className="mt-4 text-xs text-slate-500">
-                  {ar ? "مفاهيم أخرى من الفصل: " : "Autres notions du chapitre : "}{result.other_notions!.map((n) => n.label).join(" · ")}
+                <p className="px-1 text-xs text-muted">
+                  {ar ? "مفاهيم أخرى: " : "Autres notions : "}{result.other_notions!.map((n) => n.label).join(" · ")}
                 </p>
               )}
             </>
           )}
 
-          <div className="mt-6 rounded-2xl bg-indigo-50 p-4 text-center ring-1 ring-indigo-100">
-            <p className="text-sm text-indigo-900">
-              {result.status === "matched" && result.exercise?.correction
-                ? ar ? "تفضّل البحث بنفسك؟ التلميحات تعتمد على التصحيح المُراجَع." : "Tu préfères chercher toi-même ? Les indices s'appuient sur la correction vérifiée."
-                : result.status === "matched" || result.status === "detected"
-                  ? ar ? "تحتاج مساعدة لحله؟ التلميحات يكتبها الذكاء الاصطناعي (غير مُراجَعة)." : "Besoin d'aide pour le résoudre ? Les indices sont rédigés par l'IA (non vérifiés)."
-                  : ar ? "مساعدة الذكاء الاصطناعي خطوة بخطوة (غير مُراجَعة من طرف أستاذ)." : "Aide de l'IA, étape par étape (non vérifiée par un professeur)."}
-            </p>
-            <button
-              onClick={goToHints}
-              className="mt-2 rounded-full bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-            >
-              {ar ? "💡 تلميحات خطوة بخطوة" : "💡 Indices pas à pas"}
-            </button>
-          </div>
+          {/* Passer aux indices */}
+          <button
+            onClick={goToHints}
+            className="press group flex w-full cursor-pointer items-center gap-4 rounded-[1.75rem] bg-ink p-4 text-start text-white shadow-[0_20px_40px_-20px_rgba(20,19,43,0.7)]"
+          >
+            <span className="icon-tile h-12 w-12 bg-sun text-ink">
+              <Lightbulb size={26} weight="fill" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="font-display block font-bold">{ar ? "تلميحات خطوة بخطوة" : "Indices pas à pas"}</span>
+              <span className="block text-xs text-white/60">
+                {result.status === "matched" && result.exercise?.correction
+                  ? ar ? "مبنية على التصحيح المُراجَع" : "Basés sur la correction vérifiée"
+                  : ar ? "بالذكاء الاصطناعي · غير مُراجَعة" : "Par l'IA · non vérifiés"}
+              </span>
+            </span>
+            <ArrowRight size={20} weight="bold" className="transition-transform duration-300 group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1" />
+          </button>
         </section>
       )}
     </main>
+  );
+}
+
+function StatusCard({
+  icon,
+  tint,
+  title,
+  children,
+}: {
+  icon: React.ReactNode;
+  tint: string;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="surface flex flex-col items-center p-6 text-center">
+      <span className={`icon-tile h-14 w-14 ${tint}`}>{icon}</span>
+      <p className="font-display mt-3 text-lg font-bold text-ink">{title}</p>
+      <p className="mt-1 max-w-sm text-sm text-muted">{children}</p>
+    </div>
+  );
+}
+
+export function ErrorNote({ message }: { message: string }) {
+  return (
+    <p className="animate-in flex items-center gap-2 rounded-2xl bg-rose/10 px-4 py-3 text-sm font-medium text-rose-700">
+      <WarningCircle size={18} weight="fill" className="shrink-0 text-rose" />
+      {message}
+    </p>
   );
 }

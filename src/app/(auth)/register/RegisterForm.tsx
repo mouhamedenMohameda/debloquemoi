@@ -1,8 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import {
+  ArrowRight,
+  EnvelopeSimple,
+  IdentificationCard,
+  LockSimple,
+  Ticket,
+  WhatsappLogo,
+} from "@phosphor-icons/react";
 import { registerAction } from "../actions";
 import { useTranslation } from "@/components/LanguageProvider";
+import { FormError, IconField } from "@/components/ui/IconField";
 
 export function RegisterForm() {
   const { t } = useTranslation();
@@ -20,17 +29,17 @@ export function RegisterForm() {
   }
 
   return (
-    <form action={onSubmit} className="space-y-4">
-      <Field
+    <form action={onSubmit} className="space-y-3">
+      <IconField
+        icon={EnvelopeSimple}
         label={t.auth.fieldEmail}
         name="email"
         type="email"
         autoComplete="email"
         required
-        placeholder="ton@email.com"
       />
-
-      <Field
+      <IconField
+        icon={LockSimple}
         label={t.auth.fieldPassword}
         name="password"
         type="password"
@@ -39,18 +48,17 @@ export function RegisterForm() {
         minLength={8}
         hint={t.auth.passwordMinLength}
       />
-
-      <Field
+      <IconField
+        icon={IdentificationCard}
         label={t.auth.fieldNni}
         name="nni"
-        type="text"
         inputMode="numeric"
         required
         placeholder={t.auth.fieldNniPlaceholder}
         hint={t.auth.fieldNniHint}
       />
-
-      <Field
+      <IconField
+        icon={WhatsappLogo}
         label={t.auth.fieldWhatsapp}
         name="whatsapp"
         type="tel"
@@ -59,51 +67,26 @@ export function RegisterForm() {
         placeholder={t.auth.fieldWhatsappPlaceholder}
         hint={t.auth.fieldWhatsappHint}
       />
-
-      <Field
+      <IconField
+        icon={Ticket}
         label={t.auth.fieldReferralCode}
         name="referral_code"
-        type="text"
         placeholder={t.auth.fieldReferralCodePlaceholder}
         hint={t.auth.fieldReferralCodeHint}
       />
 
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          ⚠️ {error}
-        </div>
-      )}
+      {error && <FormError message={error} />}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-      >
-        {pending ? t.auth.btnRegistering : t.auth.btnRegister}
+      <button type="submit" disabled={pending} className="btn-brand mt-2 w-full">
+        {pending ? (
+          <span className="spinner h-5 w-5 rounded-full border-2 border-white/40 border-t-white" />
+        ) : (
+          <>
+            {t.auth.btnRegister}
+            <ArrowRight size={18} weight="bold" className="rtl:rotate-180" />
+          </>
+        )}
       </button>
     </form>
   );
 }
-
-function Field({
-  label,
-  hint,
-  ...input
-}: React.InputHTMLAttributes<HTMLInputElement> & {
-  label: string;
-  hint?: string;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-        {label}
-      </span>
-      <input
-        {...input}
-        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-100"
-      />
-      {hint && <span className="mt-1 block text-[11px] text-slate-500">{hint}</span>}
-    </label>
-  );
-}
-

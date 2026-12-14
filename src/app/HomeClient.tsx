@@ -7,6 +7,42 @@ import dynamic from "next/dynamic";
 import { detectSubQuestions } from "@/lib/sub-questions";
 import { useTranslation } from "@/components/LanguageProvider";
 import {
+  ArrowCounterClockwise,
+  BookBookmark,
+  BookOpen,
+  Camera,
+  CheckCircle,
+  Checks,
+  ClockCounterClockwise,
+  Coins,
+  Images,
+  Info,
+  Lightbulb,
+  MagnifyingGlass,
+  PencilSimple,
+  Plus,
+  Recycle,
+  Sparkle,
+  Target,
+  TextT,
+  Trash,
+  WarningCircle,
+  X,
+  type Icon,
+} from "@phosphor-icons/react";
+
+/** Retire l'emoji de tête des libellés traduits (l'icône est dessinée à part). */
+function noEmoji(s: string): string {
+  return s.replace(/^[^\p{L}\p{N}«"(]+/u, "").trim();
+}
+
+const LEVEL_ICON: Record<HintLevel, { Icon: Icon; tint: string }> = {
+  1: { Icon: Lightbulb, tint: "bg-sun/20 text-amber-600" },
+  2: { Icon: MagnifyingGlass, tint: "bg-sky-500/10 text-sky-600" },
+  3: { Icon: PencilSimple, tint: "bg-brand/10 text-brand" },
+  4: { Icon: BookOpen, tint: "bg-brand-2/15 text-teal-600" },
+};
+import {
   MIN_HINT_BALANCE_MRU,
   OCR_FLAT_COST_MRU,
   costFor,
@@ -732,13 +768,15 @@ export default function HomeClient({
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/40 to-emerald-50/40">
+    <div className="min-h-screen">
       {/* Overlay de drag global */}
       {dragOver && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-indigo-600/10 backdrop-blur-sm">
-          <div className="rounded-3xl border-4 border-dashed border-indigo-500 bg-white px-10 py-8 text-center shadow-2xl">
-            <div className="text-5xl">📸</div>
-            <div className="mt-2 text-lg font-semibold text-indigo-700">
+        <div className="backdrop-show pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-brand/10 backdrop-blur-md">
+          <div className="modal-show flex flex-col items-center rounded-[2rem] border-2 border-dashed border-brand/50 bg-white px-12 py-10 text-center shadow-2xl">
+            <span className="bg-brand-grad flex h-16 w-16 items-center justify-center rounded-full text-white">
+              <Camera size={32} weight="fill" />
+            </span>
+            <div className="font-display mt-4 text-lg font-bold text-ink">
               {t.home.dragOverOverlay}
             </div>
           </div>
@@ -749,48 +787,51 @@ export default function HomeClient({
       {historyOpen && (
         <div className="fixed inset-0 z-40">
           <div
-            className="absolute inset-0 bg-black/30 backdrop-blur-sm"
+            className="backdrop-show absolute inset-0 bg-ink/30 backdrop-blur-sm"
             onClick={() => setHistoryOpen(false)}
           />
-          <aside className={`absolute ${locale === "ar" ? "left-0" : "right-0"} top-0 flex h-full w-full flex-col bg-white shadow-2xl sm:w-[400px]`}>
-            <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                {t.home.historyTitle}
-                <span className={`rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 ${locale === "ar" ? "mr-1.5" : "ml-1.5"}`}>
+          <aside className={`animate-in absolute ${locale === "ar" ? "left-0" : "right-0"} top-0 flex h-full w-full flex-col bg-[var(--background)] shadow-2xl sm:w-[400px] sm:rounded-s-[2rem]`}>
+            <header className="flex items-center justify-between px-5 pt-5 pb-3">
+              <h2 className="font-display flex items-center gap-2.5 text-lg font-bold text-ink">
+                <span className="icon-tile h-10 w-10 bg-brand/10 text-brand">
+                  <ClockCounterClockwise size={22} weight="duotone" />
+                </span>
+                {noEmoji(t.home.historyTitle)}
+                <span className="pill !px-2 !py-1 bg-ink/5 text-muted">
                   {savedSessions.length}
                 </span>
               </h2>
               <button
                 type="button"
                 onClick={() => setHistoryOpen(false)}
-                className="rounded-full p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                className="press flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-muted shadow-[var(--shadow-soft)] hover:text-ink"
                 aria-label={t.common.close}
               >
-                ✕
+                <X size={18} weight="bold" />
               </button>
             </header>
 
-            <div className="border-b border-slate-100 p-3">
+            <div className="px-5 pb-3">
               <button
                 type="button"
                 onClick={newSession}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow active:scale-[0.98] hover:bg-indigo-700"
+                className="btn-brand w-full"
               >
-                {t.home.btnNewSession}
+                <Plus size={18} weight="bold" />
+                {noEmoji(t.home.btnNewSession)}
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto px-3 pb-6">
               {savedSessions.length === 0 ? (
-                <div className="px-5 py-10 text-center text-sm text-slate-400">
-                  {t.home.historyEmpty}
-                  <br />
-                  <span className="text-xs">
-                    {t.home.historyEmptyDesc}
+                <div className="flex flex-col items-center px-5 py-14 text-center text-sm text-muted">
+                  <span className="icon-tile mb-3 h-14 w-14 bg-ink/5 text-muted">
+                    <ClockCounterClockwise size={28} weight="duotone" />
                   </span>
+                  {noEmoji(t.home.historyEmpty)}
                 </div>
               ) : (
-                <ul className="divide-y divide-slate-100">
+                <ul className="space-y-2">
                   {[...savedSessions]
                     .filter((s) => APP_SUBJECTS.some((x) => x.id === s.subjectId))
                     .sort((a, b) => b.updatedAt - a.updatedAt)
@@ -801,32 +842,33 @@ export default function HomeClient({
                       return (
                         <li
                           key={s.id}
-                          className={`group flex items-stretch ${
-                            isActive ? "bg-indigo-50/50" : ""
+                          className={`surface group flex items-stretch overflow-hidden !rounded-[1.25rem] ${
+                            isActive ? "!border-brand/40 ring-4 ring-brand/10" : ""
                           }`}
                         >
                           <button
                             type="button"
                             onClick={() => loadSession(s.id)}
-                            className="flex-1 px-4 py-3 text-left transition hover:bg-slate-50"
+                            className="press flex flex-1 cursor-pointer items-start gap-3 px-3.5 py-3 text-start"
                           >
-                            <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                              <span>{s.mode === "explain" ? "📖" : "✏️"}</span>
-                              <span>{subj?.emoji ?? "•"}</span>
+                            <span className={`icon-tile mt-0.5 h-9 w-9 ${s.mode === "explain" ? "bg-sun/20 text-amber-600" : "bg-brand/10 text-brand"}`}>
+                              {s.mode === "explain" ? <Checks size={18} weight="bold" /> : <Lightbulb size={18} weight="fill" />}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 text-[11px] font-semibold text-muted">
                               <span className="truncate">{subjName}</span>
-                              <span className="ms-auto text-slate-400">
+                              <span className="ms-auto shrink-0 text-muted/70">
                                 {relativeTime(s.updatedAt, t.home, locale)}
                               </span>
                             </div>
-                            <div className="mt-1 line-clamp-2 text-[13px] text-slate-800">
+                            <div className="mt-0.5 line-clamp-2 text-[13px] font-medium text-ink">
                               {sessionTitle(s, locale === "ar" ? "(فارغ)" : "(vide)")}
                             </div>
-                            <div className="mt-1 text-[10px] text-slate-400">
-                              {t.home.historyCorrectionsCount
-                                .replace("{count}", String(s.groups.length))
-                                .replace("{plural}", s.groups.length > 1 ? "s" : "")}
-                              {s.mode === "explain" ? ` · ${t.home.historyExplainMode}` : ""}
+                            <div className="mt-1 flex items-center gap-1 text-[11px] text-muted">
+                              <Sparkle size={12} weight="fill" className="text-brand" />
+                              {s.groups.length}
                             </div>
+                            </span>
                           </button>
                           <button
                             type="button"
@@ -839,10 +881,10 @@ export default function HomeClient({
                                 deleteSession(s.id);
                               }
                             }}
-                            className="px-3 text-slate-300 transition hover:bg-red-50 hover:text-red-600"
+                            className="press cursor-pointer px-3.5 text-muted/50 hover:bg-rose/10 hover:text-rose"
                             aria-label={t.home.toastDelete}
                           >
-                            🗑
+                            <Trash size={18} weight="bold" />
                           </button>
                         </li>
                       );
@@ -854,29 +896,34 @@ export default function HomeClient({
         </div>
       )}
 
-      <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-10">
-        {/* Toolbar : compteur de coût local + bouton Historique (non-sticky, plus léger sur mobile) */}
-        <div className="mb-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl font-black bg-gradient-to-r from-indigo-600 to-emerald-600 bg-clip-text text-transparent">
-              Débloque-moi 🎓
-            </span>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
+        {/* En-tête compact : titre + coût + historique */}
+        <div className="mb-6 flex items-start justify-between gap-4 sm:mb-8">
+          <div className="min-w-0">
+            <h1 className="font-display text-[1.9rem] font-extrabold leading-[1.05] text-ink sm:text-5xl">
+              {t.home.heroTitle}
+            </h1>
+            <p className="text-gradient mt-1.5 text-[15px] font-semibold sm:text-lg">
+              {t.home.heroSubtitle}
+            </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {totalMRU > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 font-mono text-[11px] font-bold text-indigo-700 ring-1 ring-inset ring-indigo-200">
-                💸 {formatMRU(totalMRU)} {t.common.mru}
+              <span className="pill bg-brand/10 font-mono text-brand" title={locale === "ar" ? "تكلفة هذا التمرين" : "Coût de cet exercice"}>
+                <Coins size={15} weight="fill" />
+                {formatMRU(totalMRU)}
               </span>
             )}
             <button
               type="button"
               onClick={() => setHistoryOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 transition active:scale-95 hover:bg-slate-50 cursor-pointer shadow-sm"
-              title={t.home.historyTitle}
+              className="press relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl bg-white text-ink shadow-[var(--shadow-soft)]"
+              title={noEmoji(t.home.historyTitle)}
+              aria-label={noEmoji(t.home.historyTitle)}
             >
-              📚 <span className="hidden sm:inline">{t.home.historyTitle.replace("📚 ", "")}</span>
+              <ClockCounterClockwise size={22} weight="duotone" />
               {savedSessions.length > 0 && (
-                <span className="rounded-full bg-indigo-600 px-1.5 text-[10px] font-bold text-white">
+                <span className="bg-brand-grad absolute -top-1.5 -end-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ring-2 ring-[var(--background)]">
                   {savedSessions.length}
                 </span>
               )}
@@ -884,33 +931,16 @@ export default function HomeClient({
           </div>
         </div>
 
-        <section className="mb-8 text-center sm:mb-10">
-          <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-5xl">
-            {t.home.heroTitle}
-            <br />
-            <span className="bg-gradient-to-r from-indigo-600 to-emerald-600 bg-clip-text text-transparent">
-              {t.home.heroSubtitle}
-            </span>
-          </h1>
-          <p className="mx-auto mt-3 max-w-2xl text-sm text-slate-600 sm:text-base">
-            {t.home.heroDesc}
-          </p>
-        </section>
-
         {/* 2-Column Split Workspace Grid */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
           
           {/* Column 1: Config, Inputs & Actions (Left Side, 1/3 width) */}
           <div className="lg:col-span-1 space-y-6">
             
-            <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xl shadow-slate-200/50 sm:p-6">
-              
-              <h2 className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                {locale === "ar" ? "1. حدد وضع المساعدة" : "1. Mode d'assistance"}
-              </h2>
+            <section className="surface p-4 sm:p-5 lg:sticky lg:top-20">
 
-              {/* Mode Cards Switcher */}
-              <div className="mb-6 grid grid-cols-2 gap-3">
+              {/* Mode : segmenté */}
+              <div className="mb-4 grid grid-cols-2 gap-1 rounded-[1.2rem] bg-ink/[0.05] p-1" role="tablist">
                 
                 {/* Mode Indices */}
                 <button
@@ -922,23 +952,16 @@ export default function HomeClient({
                       setError(null);
                     }
                   }}
-                  className={`group relative flex flex-col items-center justify-center rounded-2xl border-2 p-3 text-center transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${
+                  role="tab"
+                  aria-selected={mode === "correct"}
+                  className={`press flex cursor-pointer items-center justify-center gap-2 rounded-[0.95rem] px-2 py-2.5 text-[13px] font-bold ${
                     mode === "correct"
-                      ? "border-indigo-600 bg-indigo-50/30 ring-4 ring-indigo-50"
-                      : "border-slate-100 bg-slate-50/50 hover:border-slate-200 hover:bg-slate-50"
+                      ? "bg-white text-brand shadow-[0_2px_10px_-4px_rgba(20,19,43,0.25)]"
+                      : "text-muted hover:text-ink"
                   }`}
                 >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 text-lg text-white shadow-sm group-hover:scale-105 transition-transform">
-                    💡
-                  </div>
-                  <span className="mt-2 block text-xs font-bold text-slate-800 leading-tight">
-                    {locale === "ar" ? "التصحيح الكامل" : "Correction complète"}
-                  </span>
-                  {mode === "correct" && (
-                    <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-[8px] font-bold text-white">
-                      ✓
-                    </span>
-                  )}
+                  <Lightbulb size={18} weight={mode === "correct" ? "fill" : "regular"} />
+                  {locale === "ar" ? "التصحيح" : "Correction"}
                 </button>
 
                 {/* Mode Explication */}
@@ -951,31 +974,21 @@ export default function HomeClient({
                       setError(null);
                     }
                   }}
-                  className={`group relative flex flex-col items-center justify-center rounded-2xl border-2 p-3 text-center transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${
+                  role="tab"
+                  aria-selected={mode === "explain"}
+                  className={`press flex cursor-pointer items-center justify-center gap-2 rounded-[0.95rem] px-2 py-2.5 text-[13px] font-bold ${
                     mode === "explain"
-                      ? "border-amber-500 bg-amber-50/30 ring-4 ring-amber-50"
-                      : "border-slate-100 bg-slate-50/50 hover:border-slate-200 hover:bg-slate-50"
+                      ? "bg-white text-amber-600 shadow-[0_2px_10px_-4px_rgba(20,19,43,0.25)]"
+                      : "text-muted hover:text-ink"
                   }`}
                 >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 text-lg text-white shadow-sm group-hover:scale-105 transition-transform">
-                    📖
-                  </div>
-                  <span className="mt-2 block text-xs font-bold text-slate-800 leading-tight">
-                    {locale === "ar" ? "شرح ورقتي" : "Vérifier ma copie"}
-                  </span>
-                  {mode === "explain" && (
-                    <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[8px] font-bold text-white">
-                      ✓
-                    </span>
-                  )}
+                  <Checks size={18} weight="bold" />
+                  {locale === "ar" ? "ورقتي" : "Ma copie"}
                 </button>
               </div>
 
               {/* Subject & Chapter Selects */}
-              <h2 className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                {locale === "ar" ? "2. الدرس" : "2. Chapitre"}
-              </h2>
-              <div className="mb-5 grid grid-cols-1 gap-3">
+              <div className="mb-3">
                 <SelectField
                   label={t.home.fieldChapter}
                   value={chapterId}
@@ -988,54 +1001,52 @@ export default function HomeClient({
               </div>
 
               {/* Statement Input Box */}
-              <h2 className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                {locale === "ar" ? "3. نص التمرين" : "3. Énoncé de l'exercice"}
-              </h2>
               <div
-                className={`rounded-2xl transition ${
-                  dragOver ? "ring-4 ring-indigo-200 ring-offset-2" : ""
+                className={`rounded-[1.2rem] transition ${
+                  dragOver ? "ring-4 ring-brand/20 ring-offset-2" : ""
                 }`}
                 data-drop-target="exercise"
               >
-                <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-slate-500">
-                  <span>{t.home.fieldExercise}</span>
-                  <span className={exercise.length > 0 ? "text-emerald-600 font-mono" : "text-slate-400 font-mono"}>
-                    {t.home.exerciseLength
-                      .replace("{count}", String(exercise.length))
-                      .replace("{plural}", exercise.length > 1 ? "s" : "")}
-                  </span>
+                <div className="relative">
+                  <TextT size={18} weight="bold" className="pointer-events-none absolute top-4 start-4 text-muted/70" />
+                  <textarea
+                    value={exercise}
+                    onChange={(e) => setExercise(e.target.value)}
+                    rows={4}
+                    aria-label={t.home.fieldExercise}
+                    placeholder={locale === "ar" ? "نص التمرين…" : "Énoncé de l'exercice…"}
+                    className="w-full resize-y rounded-[1.2rem] border-[1.5px] border-transparent bg-[#f1f0f8] p-4 ps-11 text-[15px] leading-relaxed text-ink outline-none transition focus:border-brand/50 focus:bg-white focus:shadow-[0_0_0_5px_rgba(91,77,255,0.1)]"
+                  />
                 </div>
-                <textarea
-                  value={exercise}
-                  onChange={(e) => setExercise(e.target.value)}
-                  rows={4}
-                  placeholder={t.home.exercisePlaceholder}
-                  className="w-full resize-y rounded-2xl border border-slate-200 bg-slate-50 p-4 font-mono text-sm leading-relaxed text-slate-800 outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-100"
-                />
 
                 {/* Photo buttons (énoncé) */}
-                <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                <div className="mt-2 grid grid-cols-2 gap-2">
                   <PhotoButton
                     variant="primary"
                     multiple
                     onChange={(file) => handleFile(file)}
                   >
-                    {t.home.btnChoosePhotos}
+                    <Images size={20} weight="duotone" />
+                    {noEmoji(t.home.btnChoosePhotos)}
                   </PhotoButton>
                   <PhotoButton
                     variant="secondary"
                     capture
                     onChange={(file) => handleFile(file)}
                   >
-                    {t.home.btnTakePhoto}
+                    <Camera size={20} weight="duotone" />
+                    {noEmoji(t.home.btnTakePhoto)}
                   </PhotoButton>
                 </div>
-                <p className="mt-1.5 text-[10px] text-slate-500 font-medium">
+                <p className="mt-2 flex items-start gap-1.5 px-1 text-[11px] text-muted" title={noEmoji(t.home.tipIphone)}>
+                  <Info size={14} weight="fill" className="mt-px shrink-0 text-muted/60" />
+                  <span>
                   {maxOcrCalls === 0 ? (
                     <>{t.home.msgInsufficientBalance.replace("{cost}", String(OCR_FLAT_COST_MRU))}</>
                   ) : (
                     <>{t.home.msgPendingPhotos.replace("{count}", String(remainingOcrCalls)).replace("{plural}", remainingOcrCalls > 1 ? "s" : "")}</>
                   )}
+                  </span>
                 </p>
 
                 {pendingImages.length > 0 && (
@@ -1073,44 +1084,39 @@ export default function HomeClient({
               {/* Explain Mode Correction input */}
               {mode === "explain" && (
                 <div
-                  className={`mt-5 rounded-2xl border-t border-slate-100 pt-4 transition ${
-                    dragOver ? "ring-4 ring-amber-200 ring-offset-2" : ""
+                  className={`animate-in mt-4 rounded-[1.2rem] border-t border-[var(--line)] pt-4 transition ${
+                    dragOver ? "ring-4 ring-sun/30 ring-offset-2" : ""
                   }`}
                   data-drop-target="correction"
                 >
-                  <h2 className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {locale === "ar" ? "4. محاولتك / الحل المتوفر" : "4. Ta tentative de correction"}
-                  </h2>
-                  <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-slate-500">
-                    <span>{t.home.fieldCorrection}</span>
-                    <span className={correction.length > 0 ? "text-emerald-600 font-mono" : "text-slate-400 font-mono"}>
-                      {t.home.exerciseLength
-                        .replace("{count}", String(correction.length))
-                        .replace("{plural}", correction.length > 1 ? "s" : "")}
-                    </span>
+                  <div className="relative">
+                    <PencilSimple size={18} weight="bold" className="pointer-events-none absolute top-4 start-4 text-amber-500" />
+                    <textarea
+                      value={correction}
+                      onChange={(e) => setCorrection(e.target.value)}
+                      rows={4}
+                      aria-label={t.home.fieldCorrection}
+                      placeholder={locale === "ar" ? "محاولتك…" : "Ta copie…"}
+                      className="w-full resize-y rounded-[1.2rem] border-[1.5px] border-transparent bg-sun/10 p-4 ps-11 text-[15px] leading-relaxed text-ink outline-none transition focus:border-sun focus:bg-white focus:shadow-[0_0_0_5px_rgba(255,181,71,0.18)]"
+                    />
                   </div>
-                  <textarea
-                    value={correction}
-                    onChange={(e) => setCorrection(e.target.value)}
-                    rows={4}
-                    placeholder={t.home.correctionPlaceholder}
-                    className="w-full resize-y rounded-2xl border border-slate-200 bg-slate-50 p-4 font-mono text-sm leading-relaxed text-slate-800 outline-none transition focus:border-amber-400 focus:bg-white focus:ring-4 focus:ring-amber-100"
-                  />
 
-                  <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                  <div className="mt-2 grid grid-cols-2 gap-2">
                     <PhotoButton
                       variant="primary"
                       multiple
                       onChange={(file) => handleCorrectionFile(file)}
                     >
-                      {t.home.btnChoosePhotosCorrection}
+                      <Images size={20} weight="duotone" />
+                      {locale === "ar" ? "صور" : "Photos"}
                     </PhotoButton>
                     <PhotoButton
                       variant="secondary"
                       capture
                       onChange={(file) => handleCorrectionFile(file)}
                     >
-                      {t.home.btnTakePhotoCorrection}
+                      <Camera size={20} weight="duotone" />
+                      {locale === "ar" ? "كاميرا" : "Caméra"}
                     </PhotoButton>
                   </div>
 
@@ -1154,21 +1160,14 @@ export default function HomeClient({
                 </div>
               )}
 
-              <p className="mt-2 text-[10px] text-slate-400 leading-normal">
-                {t.home.tipIphone}
-              </p>
 
               {/* Focus Question Area */}
               {canSubmit && (
-                <div className="mt-4 border-t border-slate-100 pt-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      {t.home.fieldFocus}
-                      <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-normal normal-case text-slate-500">
-                        {t.home.focusOptional}
-                      </span>
-                    </span>
-                  </div>
+                <div className="animate-in mt-4 space-y-2.5 border-t border-[var(--line)] pt-4">
+                  <span className="flex items-center gap-1.5 text-[13px] font-bold text-ink">
+                    <Target size={17} weight="duotone" className="text-brand" />
+                    {noEmoji(t.home.fieldFocus)}
+                  </span>
 
                   {subQuestions.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
@@ -1227,17 +1226,17 @@ export default function HomeClient({
                         ? (locale === "ar" ? "أو اكتب تفصيلاً حراً" : "Ou tape une précision libre")
                         : t.home.focusPlaceholder
                     }
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-100"
+                    className="w-full rounded-[0.9rem] border-[1.5px] border-transparent bg-[#f1f0f8] px-3.5 py-2.5 text-[13px] text-ink outline-none transition focus:border-brand/50 focus:bg-white"
                   />
                 </div>
               )}
 
               {/* Action Buttons & Progression */}
-              <div className="mt-5 border-t border-slate-100 pt-4 space-y-3">
-                
+              <div className="mt-4 space-y-2.5">
+
                 {canSubmit && (
-                  <div className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1 text-[10px] text-slate-600 w-fit font-medium">
-                    <span>💰</span>
+                  <div className={`pill !font-semibold ${freeHintsRemaining > 0 ? "bg-brand/10 text-brand" : "bg-ink/5 text-muted"}`}>
+                    <Coins size={14} weight="fill" />
                     {freeHintsRemaining > 0 ? (
                       <>{t.home.hintCostFree.replace("{count}", String(freeHintsRemaining)).replace("{plural}", freeHintsRemaining > 1 ? "s" : "")}</>
                     ) : (
@@ -1263,14 +1262,14 @@ export default function HomeClient({
                             !canSubmit ||
                             !correctionReady
                           }
-                          className="group inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
+                          className="press inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[1.1rem] bg-gradient-to-br from-amber-400 to-orange-500 px-4 py-3.5 text-[15px] font-bold text-white shadow-[0_10px_24px_-10px_rgba(255,140,40,0.8)] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {loading ? (
                             <><Spinner /> {locale === "ar" ? "جاري قراءة التصحيح..." : "Lecture..."}</>
                           ) : (
                             <>
-                              <span className="text-base">📖</span>
-                              <span>{t.home.btnExplainCorrection}</span>
+                              <Checks size={20} weight="bold" />
+                              <span>{noEmoji(t.home.btnExplainCorrection)}</span>
                             </>
                           )}
                         </button>
@@ -1278,7 +1277,7 @@ export default function HomeClient({
                         <button
                           onClick={() => askAllQuestions()}
                           disabled={loading || ocrLoading || !canSubmit}
-                          className="group inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
+                          className="btn-brand flex-1"
                         >
                           {loading ? (
                             <>
@@ -1291,8 +1290,8 @@ export default function HomeClient({
                             </>
                           ) : (
                             <>
-                              <span className="text-base">✦</span>
-                              <span>{t.home.btnCorrectAll.replace("{count}", String(subQuestions.length))}</span>
+                              <Sparkle size={19} weight="fill" />
+                              <span>{noEmoji(t.home.btnCorrectAll.replace("{count}", String(subQuestions.length)))}</span>
                             </>
                           )}
                         </button>
@@ -1302,13 +1301,13 @@ export default function HomeClient({
                             <button
                               onClick={() => askHint(4)}
                               disabled={loading || ocrLoading || hasSolution || !canSubmit}
-                              className="group inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
+                              className="btn-brand flex-1"
                             >
                               {loading ? (
                                 <><Spinner /> {t.common.loading}</>
                               ) : (
                                 <>
-                                  <span className="text-base">📘</span>
+                                  <Sparkle size={19} weight="fill" />
                                   <span>{levelButtons[4]}</span>
                                 </>
                               )}
@@ -1317,13 +1316,13 @@ export default function HomeClient({
                             <button
                               onClick={() => askHint()}
                               disabled={loading || ocrLoading || !canAskMore || !canSubmit}
-                              className="group inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
+                              className="btn-brand flex-1"
                             >
                               {loading ? (
                                 <><Spinner /> {t.common.loading}</>
                               ) : nextLevel ? (
                                 <>
-                                  <span className="text-base">{levelLabels[nextLevel].icon}</span>
+                                  {(() => { const L = LEVEL_ICON[nextLevel].Icon; return <L size={19} weight="fill" />; })()}
                                   <span>{levelButtons[nextLevel]}</span>
                                 </>
                               ) : (
@@ -1338,9 +1337,11 @@ export default function HomeClient({
                         <button
                           onClick={fullReset}
                           disabled={loading}
-                          className="rounded-2xl border border-slate-200 bg-white px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50 active:scale-[0.98] cursor-pointer disabled:opacity-50"
+                          title={locale === "ar" ? "جديد" : "Nouveau"}
+                          aria-label={locale === "ar" ? "جديد" : "Nouveau"}
+                          className="btn-soft !px-3.5 disabled:opacity-50"
                         >
-                          {locale === "ar" ? "↻ جديد" : "↻ Nouveau"}
+                          <ArrowCounterClockwise size={20} weight="bold" />
                         </button>
                       )}
                     </div>
@@ -1366,8 +1367,8 @@ export default function HomeClient({
               </div>
 
               {error && (
-                <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                  <span>⚠️</span>
+                <div className="animate-in mt-4 flex items-start gap-2 rounded-2xl bg-rose/10 px-4 py-3 text-sm font-medium text-rose-700">
+                  <WarningCircle size={18} weight="fill" className="mt-px shrink-0 text-rose" />
                   <span>{error}</span>
                 </div>
               )}
@@ -1381,122 +1382,36 @@ export default function HomeClient({
             
             {/* Case A: Empty Workspace -> ShowGuided Visual Onboarding */}
             {groups.length === 0 && (
-              <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xl shadow-slate-200/50 sm:p-10">
-                {locale === "ar" ? (
-                  <div className="space-y-8">
-                    <div className="text-center">
-                      <div className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-indigo-50 text-3xl shadow-inner">
-                        💡
-                      </div>
-                      <h2 className="mt-4 text-2xl font-black text-slate-800">كيف يعمل تطبيق "Débloque-moi" ؟</h2>
-                      <p className="mt-2 text-sm text-slate-500 max-w-lg mx-auto leading-relaxed">
-                        مساعدك الشخصي في الرياضيات للباكالوريا الموريتانية (الشعبتان C وD): تصحيحات كاملة ومفصّلة، وتصحيحات مُراجَعة من حوليات الباكالوريا.
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      
-                      <div className="rounded-2xl border border-slate-100 bg-indigo-50/20 p-5 transition hover:scale-[1.01]">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500 text-white font-bold text-sm shadow-sm">
-                          ١
-                        </div>
-                        <h3 className="mt-3 text-sm font-bold text-slate-800">اختر الدرس</h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                          حدد الدرس المطلوب لكي تتطابق التصحيحات مع منهج الرياضيات للباكالوريا.
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl border border-slate-100 bg-sky-50/20 p-5 transition hover:scale-[1.01]">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500 text-white font-bold text-sm shadow-sm">
-                          ٢
-                        </div>
-                        <h3 className="mt-3 text-sm font-bold text-slate-800">أدخل نص التمرين أو صورته</h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                          اكتب نص التمرين أو التقط صورة لورقتك. سيقوم الذكاء الاصطناعي بنسخ النص تلقائياً للبدء فوراً.
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl border border-slate-100 bg-amber-50/20 p-5 transition hover:scale-[1.01]">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500 text-white font-bold text-sm shadow-sm">
-                          ٣
-                        </div>
-                        <h3 className="mt-3 text-sm font-bold text-slate-800">حدد وضع العمل</h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-500 flex flex-col gap-1">
-                          <span>• <strong>التصحيح الكامل</strong> : الحل كاملاً، مُحرَّراً ومفصّلاً.</span>
-                          <span>• <strong>شرح ورقتي</strong> : لتدقيق وتصحيح محاولتك في الحل.</span>
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl border border-slate-100 bg-emerald-50/20 p-5 transition hover:scale-[1.01]">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500 text-white font-bold text-sm shadow-sm">
-                          ٤
-                        </div>
-                        <h3 className="mt-3 text-sm font-bold text-slate-800">احصل على المساعدة</h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                          انقر على « عرض التصحيح » لتحصل على التصحيح الكامل للتمرين أو لكل سؤال. يظهر التصحيح الرسمي المُراجَع أولاً عندما يوجد.
-                        </p>
-                      </div>
-
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-8">
-                    <div className="text-center">
-                      <div className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-indigo-50 text-3xl shadow-inner">
-                        💡
-                      </div>
-                      <h2 className="mt-4 text-2xl font-black text-slate-800">Comment fonctionne Débloque-moi ?</h2>
-                      <p className="mt-2 text-sm text-slate-500 max-w-lg mx-auto">
-                        Ton assistant de maths pour le Bac mauritanien (séries C et D) : la correction complète et détaillée de chaque exercice, et les corrigés vérifiés issus des annales.
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      
-                      <div className="rounded-2xl border border-slate-100 bg-indigo-50/20 p-5 transition hover:scale-[1.01]">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500 text-white font-bold text-sm shadow-sm">
-                          1
-                        </div>
-                        <h3 className="mt-3 text-sm font-bold text-slate-800">Chapitre</h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                          Choisis le chapitre pour aligner les corrections et les méthodes sur le programme officiel mauritanien.
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl border border-slate-100 bg-sky-50/20 p-5 transition hover:scale-[1.01]">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500 text-white font-bold text-sm shadow-sm">
-                          2
-                        </div>
-                        <h3 className="mt-3 text-sm font-bold text-slate-800">Énoncé en photo ou texte</h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                          Saisis le texte ou prends une photo nette de ton cahier/feuille. Notre IA extrait l'énoncé en quelques secondes.
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl border border-slate-100 bg-amber-50/20 p-5 transition hover:scale-[1.01]">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500 text-white font-bold text-sm shadow-sm">
-                          3
-                        </div>
-                        <h3 className="mt-3 text-sm font-bold text-slate-800">Choisis ta méthode</h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-500 flex flex-col gap-1">
-                          <span>• <strong>Correction complète</strong> : la solution entière, rédigée et détaillée.</span>
-                          <span>• <strong>Vérifier ma copie</strong> : pour analyser ton propre brouillon et repérer tes erreurs.</span>
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl border border-slate-100 bg-emerald-50/20 p-5 transition hover:scale-[1.01]">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500 text-white font-bold text-sm shadow-sm">
-                          4
-                        </div>
-                        <h3 className="mt-3 text-sm font-bold text-slate-800">Progresse intelligemment</h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                          Clique sur « Voir la correction » pour l'exercice entier ou pour chaque question. Le corrigé officiel vérifié passe en premier quand il existe.
-                        </p>
-                      </div>
-
-                    </div>
-                  </div>
-                )}
+              <div className="surface flex flex-col items-center px-5 py-10 text-center sm:py-14">
+                <span className="float-y bg-brand-grad flex h-20 w-20 items-center justify-center rounded-[1.6rem] text-white shadow-[0_20px_40px_-16px_rgba(91,77,255,0.8)]">
+                  <Lightbulb size={40} weight="fill" />
+                </span>
+                <h2 className="font-display mt-6 text-2xl font-extrabold text-ink">
+                  {locale === "ar" ? "ابدأ في ٣ خطوات" : "3 gestes, c'est tout"}
+                </h2>
+                <ol className="mt-8 grid w-full max-w-xl grid-cols-3 gap-3">
+                  {(
+                    [
+                      { Icon: BookBookmark, fr: "Chapitre", ar: "الدرس", tint: "bg-brand/10 text-brand" },
+                      { Icon: Camera, fr: "Photo ou texte", ar: "صورة أو نص", tint: "bg-sky-500/10 text-sky-600" },
+                      { Icon: Sparkle, fr: "Correction", ar: "التصحيح", tint: "bg-brand-2/15 text-teal-600" },
+                    ] as const
+                  ).map(({ Icon: StepIcon, fr, ar, tint }, i) => (
+                    <li key={fr} className="flex flex-col items-center gap-2.5">
+                      <span className={`icon-tile relative h-16 w-16 !rounded-[1.3rem] ${tint}`}>
+                        <StepIcon size={30} weight="duotone" />
+                        <span className="absolute -top-1.5 -end-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink text-[11px] font-bold text-white">
+                          {i + 1}
+                        </span>
+                      </span>
+                      <span className="text-[13px] font-semibold text-ink">{locale === "ar" ? ar : fr}</span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="mt-8 flex items-center gap-1.5 text-xs text-muted">
+                  <CheckCircle size={15} weight="fill" className="text-brand-2" />
+                  {locale === "ar" ? "التصحيح الرسمي المُراجَع أولاً عندما يوجد" : "Corrigé officiel vérifié en priorité"}
+                </p>
               </div>
             )}
 
@@ -1514,36 +1429,34 @@ export default function HomeClient({
                     >
                       <header className="flex items-center justify-between gap-2 px-1">
                         <h3
-                          className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${
-                            group.focusKey === currentKey
-                              ? "text-indigo-700 font-extrabold"
-                              : "text-slate-500"
+                          className={`font-display flex items-center gap-2 text-[15px] font-bold ${
+                            group.focusKey === currentKey ? "text-ink" : "text-muted"
                           }`}
                         >
                           {group.focusKey === currentKey && (
-                            <span
-                              className="inline-block h-2.5 w-2.5 rounded-full bg-indigo-600 animate-pulse"
-                              aria-label="actif"
-                            />
+                            <span className="relative flex h-2.5 w-2.5" aria-label="actif">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-60" />
+                              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-brand" />
+                            </span>
                           )}
                           {group.focusLabel}
                         </h3>
                         <button
                           onClick={() => removeGroup(group.focusKey)}
-                          className="rounded-full px-2 py-1 text-[10px] font-bold text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                          className="press flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink"
                           title={locale === "ar" ? "حذف هذا التصحيح" : "Supprimer cette correction"}
+                          aria-label={locale === "ar" ? "حذف هذا التصحيح" : "Supprimer cette correction"}
                         >
-                          ✕
+                          <X size={16} weight="bold" />
                         </button>
                       </header>
                       
                       <div className="space-y-4">
                         {group.hints.map((h) => {
                           const isExplain = h.mode === "explain";
-                          const color = isExplain
-                            ? "from-amber-500 to-orange-600"
-                            : levelLabels[h.level].color;
-                          const icon = isExplain ? "📖" : levelLabels[h.level].icon;
+                          const { Icon: HintIcon, tint } = isExplain
+                            ? { Icon: Checks, tint: "bg-sun/20 text-amber-600" }
+                            : LEVEL_ICON[h.level];
                           const title = isExplain
                             ? (locale === "ar" ? "شرح وتصحيح محاولتك" : "Explication de ta correction")
                             : (locale === "ar"
@@ -1552,14 +1465,14 @@ export default function HomeClient({
                           return (
                             <div
                               key={h.level}
-                              className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-lg shadow-slate-200/40 transition hover:shadow-xl"
+                              className="surface animate-in overflow-hidden"
                             >
-                              <div
-                                className={`flex items-center justify-between gap-2 bg-gradient-to-r ${color} px-5 py-3.5 text-white`}
-                              >
-                                <div className="flex items-center gap-2">
-                                  <span className="text-xl">{icon}</span>
-                                  <span className="text-xs font-black uppercase tracking-wider">
+                              <div className="flex items-center justify-between gap-2 px-5 pt-5">
+                                <div className="flex min-w-0 items-center gap-3">
+                                  <span className={`icon-tile h-10 w-10 ${tint}`}>
+                                    <HintIcon size={21} weight="fill" />
+                                  </span>
+                                  <span className="font-display truncate text-[15px] font-bold text-ink">
                                     {title}
                                   </span>
                                 </div>
@@ -1571,19 +1484,19 @@ export default function HomeClient({
                                         ? "سبق توليد هذا الجواب: لم يُستدعَ الذكاء الاصطناعي ولم يُخصم شيء."
                                         : "Réponse déjà générée : aucun appel à l'IA, rien n'a été débité."
                                     }
-                                    className="inline-flex items-center gap-1 rounded-full bg-white/25 px-2 py-0.5 text-[10px] font-semibold text-white ring-1 ring-inset ring-white/40"
+                                    className="pill shrink-0 bg-brand-2/15 !text-[11px] text-teal-700"
                                   >
-                                    ♻️ {locale === "ar" ? "مُولَّد سابقاً — مجاني" : "Déjà générée — gratuite"}
+                                    <Recycle size={13} weight="bold" /> {locale === "ar" ? "مجاني" : "Gratuite"}
                                   </span>
                                 ) : (
-                                  h.usage && <UsageBadge usage={h.usage} variant="light" />
+                                  h.usage && <UsageBadge usage={h.usage} variant="dark" />
                                 )}
                               </div>
-                              <div className="px-5 py-5 text-[15px] leading-relaxed text-slate-800 sm:px-6 sm:py-6 prose max-w-none">
+                              <div className="prose max-w-none px-5 py-5 text-[15px] leading-relaxed text-ink sm:px-6 sm:pb-6">
                                 <MathText text={h.text} />
                                 {h.similarExam && (
-                                  <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200">
-                                    <span aria-hidden>💡</span>
+                                  <p className="pill not-prose mt-4 bg-brand/10 text-brand">
+                                    <Lightbulb size={14} weight="fill" />
                                     <span>{locale === "ar" ? `مشابه لـ : ${h.similarExam}` : `Similaire à : ${h.similarExam}`}</span>
                                   </p>
                                 )}
@@ -1598,25 +1511,26 @@ export default function HomeClient({
 
                 {/* Session Cost Recap Box */}
                 {totalMRU > 0 && (
-                  <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-lg shadow-slate-200/40">
-                    <div className="mb-3 flex items-center justify-between">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        {locale === "ar" ? "💸 التكلفة الإجمالية لهذا التمرين" : "💸 Coût total de cet exercice"}
+                  <section className="surface p-5">
+                    <div className="mb-2 flex items-center justify-between">
+                      <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
+                        <Coins size={18} weight="duotone" className="text-brand" />
+                        {locale === "ar" ? "التكلفة الإجمالية" : "Coût total"}
                       </h3>
-                      <div className="font-mono text-base font-black text-indigo-700">
+                      <div className="font-display text-lg font-extrabold tabular-nums text-brand">
                         {formatMRU(totalMRU)} {t.common.mru}
                       </div>
                     </div>
-                    <ul className="divide-y divide-slate-100 text-xs text-slate-600">
+                    <ul className="divide-y divide-[var(--line)] text-xs text-muted">
                       {ocrUsage && (
-                        <UsageRow label={locale === "ar" ? "📸 قراءة الصورة (OCR)" : "📸 Lecture photo (OCR)"} usage={ocrUsage} />
+                        <UsageRow label={locale === "ar" ? "قراءة الصورة" : "Lecture photo"} usage={ocrUsage} />
                       )}
                       {groups.map((g) =>
                         g.hints.map((h) =>
                           h.usage ? (
                             <UsageRow
                               key={`${g.focusKey}-${h.level}`}
-                              label={`${levelLabels[h.level].icon} ${g.focusLabel} — ${levelLabels[h.level].title}`}
+                              label={`${g.focusLabel} — ${levelLabels[h.level].title}`}
                               usage={h.usage}
                             />
                           ) : null,
@@ -1633,33 +1547,9 @@ export default function HomeClient({
 
         </div>
 
-        {/* Footer info */}
-        <footer className="mt-16 pb-8 text-center text-xs text-slate-400">
-          {locale === "ar" ? (
-            <>
-              موقع مخصص للتحضير للباكالوريا في موريتانيا · تلميح: يمكنك{" "}
-              <kbd className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] border border-slate-200 shadow-sm">
-                سحب
-              </kbd>{" "}
-              أو{" "}
-              <kbd className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] border border-slate-200 shadow-sm">
-                لصق
-              </kbd>{" "}
-              صورة في أي مكان.
-            </>
-          ) : (
-            <>
-              Plateforme de préparation au Bac Mauritanie · Astuce : tu peux{" "}
-              <kbd className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] border border-slate-200 shadow-sm">
-                glisser
-              </kbd>{" "}
-              ou{" "}
-              <kbd className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] border border-slate-200 shadow-sm">
-                coller
-              </kbd>{" "}
-              une photo n&apos;importe où pour la transcrire.
-            </>
-          )}
+        <footer className="mt-14 flex items-center justify-center gap-2 pb-6 text-xs text-muted">
+          <Images size={15} weight="duotone" />
+          {locale === "ar" ? "اسحب أو الصق صورة في أي مكان" : "Glisse ou colle une photo n'importe où"}
         </footer>
 
       </main>
@@ -1681,14 +1571,14 @@ function SelectField({
   options: { value: string; label: string }[];
 }) {
   return (
-    <label className="flex flex-col">
-      <span className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-        {label}
-      </span>
+    <label className="field-wrap relative flex flex-col">
+      <span className="sr-only">{label}</span>
+      <BookBookmark size={19} weight="duotone" className="field-icon" />
       <select
         value={value}
+        aria-label={label}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-100"
+        className="field cursor-pointer appearance-none !py-3 font-semibold"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -1740,17 +1630,17 @@ function Chip({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition active:scale-95 ${
+      className={`press inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${
         active
-          ? "bg-indigo-600 text-white shadow shadow-indigo-200"
-          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+          ? "bg-ink text-white shadow-[0_6px_14px_-6px_rgba(20,19,43,0.6)]"
+          : "bg-[#f1f0f8] text-ink hover:bg-ink/10"
       }`}
     >
       {children}
       {badge !== undefined && badge > 0 && (
         <span
           className={`inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold mx-0.5 ${
-            active ? "bg-white/30 text-white" : "bg-emerald-500 text-white"
+            active ? "bg-white/25 text-white" : "bg-brand-2 text-white"
           }`}
           title={`${badge} correction${badge > 1 ? "s" : ""} disponible${badge > 1 ? "s" : ""}`}
         >
@@ -1776,14 +1666,14 @@ function PhotoButton({
 }) {
   const cls =
     variant === "primary"
-      ? "bg-indigo-600 text-white shadow active:bg-indigo-700"
-      : "border border-slate-300 bg-white text-slate-700 shadow-sm active:bg-slate-100";
+      ? "bg-brand/10 text-brand hover:bg-brand/15"
+      : "bg-ink/[0.05] text-ink hover:bg-ink/10";
   return (
     <label
       style={{ touchAction: "manipulation", WebkitTapHighlightColor: "transparent" }}
-      className={`relative inline-flex min-h-[52px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-semibold transition active:scale-[0.98] ${cls}`}
+      className={`press relative inline-flex min-h-[52px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[1.1rem] px-3 py-3 text-[13px] font-bold ${cls}`}
     >
-      <span className="pointer-events-none">{children}</span>
+      <span className="pointer-events-none flex items-center gap-2 truncate">{children}</span>
       <input
         type="file"
         accept="image/*"
@@ -1840,29 +1730,28 @@ function PendingImageList({
       : `${mruCost} MRU`;
   }
   return (
-    <div className="mt-3 space-y-2 rounded-2xl border border-amber-200 bg-amber-50/60 p-3">
+    <div className="animate-in mt-3 space-y-2.5 rounded-[1.2rem] bg-sun/10 p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
-          {locale === "ar" ? (
-            `⏳ ${count} صورة في الانتظار (${label === "énoncé" ? "نص التمرين" : "التصحيح"})`
-          ) : (
-            `⏳ ${count} photo${count > 1 ? "s" : ""} ${label} en attente`
-          )}
+        <span className="flex items-center gap-1.5 text-[12px] font-bold text-amber-700">
+          <Images size={16} weight="fill" />
+          {count}
         </span>
         <button
           type="button"
           onClick={onClearAll}
           disabled={loading}
-          className="text-[11px] font-medium text-slate-500 underline-offset-2 hover:underline disabled:opacity-50"
+          title={locale === "ar" ? "إزالة الكل" : "Tout retirer"}
+          aria-label={locale === "ar" ? "إزالة الكل" : "Tout retirer"}
+          className="press flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-muted hover:bg-white hover:text-rose disabled:opacity-50"
         >
-          {locale === "ar" ? "إزالة الكل" : "tout retirer"}
+          <Trash size={16} weight="bold" />
         </button>
       </div>
       <div className="flex gap-1.5 overflow-x-auto py-1">
         {previews.map((src, i) => (
           <div
             key={i}
-            className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg border border-amber-300 bg-white"
+            className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-2xl bg-white shadow-[var(--shadow-soft)]"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -1875,9 +1764,9 @@ function PendingImageList({
               onClick={() => onRemove(i)}
               disabled={loading}
               aria-label={locale === "ar" ? `إزالة الصورة ${i + 1}` : `Retirer la photo ${i + 1}`}
-              className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-[11px] font-bold text-white hover:bg-black disabled:opacity-50"
+              className="absolute top-1 end-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-ink/70 text-white backdrop-blur hover:bg-ink disabled:opacity-50"
             >
-              ✕
+              <X size={12} weight="bold" />
             </button>
             <span className="absolute bottom-0.5 left-0.5 rounded bg-black/60 px-1 text-[10px] font-bold text-white">
               {i + 1}
@@ -1889,17 +1778,17 @@ function PendingImageList({
         type="button"
         onClick={onExtract}
         disabled={loading}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-50"
+        className="press inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[1rem] bg-gradient-to-br from-amber-400 to-orange-500 px-4 py-3 text-sm font-bold text-white shadow-[0_10px_22px_-10px_rgba(255,140,40,0.8)] disabled:opacity-50"
       >
         {loading ? (
           <>
             <Spinner /> {locale === "ar" ? "جاري النسخ..." : "Transcription…"}
           </>
         ) : (
-          <>{locale === "ar" ? `📝 استخراج النص — ${costSummary}` : `📝 Extraire le texte — ${costSummary}`}</>
+          <><TextT size={18} weight="bold" />{locale === "ar" ? `استخراج النص · ${costSummary}` : `Extraire le texte · ${costSummary}`}</>
         )}
       </button>
-      <p className="text-[10px] text-amber-700/80 font-medium">
+      <p className="px-1 text-[10px] text-amber-700/70">
         {locale === "ar" ? (
           `تقدير ${OCR_FLAT_COST_MRU} أوقية لكل صورة (الحد الأدنى المطلوب). سيتم خصم التكلفة الحقيقية للذكاء الاصطناعي فقط في النهاية.`
         ) : (
@@ -1934,7 +1823,7 @@ function ImagePreviewList({
             {previews.map((src, i) => (
               <div
                 key={i}
-                className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+                className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-2xl bg-white shadow-[var(--shadow-soft)]"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -1951,25 +1840,24 @@ function ImagePreviewList({
           <button
             type="button"
             onClick={onClear}
-            className="flex-shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+            title={locale === "ar" ? "إزالة الكل" : "Retirer tout"}
+            aria-label={locale === "ar" ? "إزالة الكل" : "Retirer tout"}
+            className="press flex h-9 w-9 flex-shrink-0 cursor-pointer items-center justify-center rounded-full bg-white text-muted shadow-[var(--shadow-soft)] hover:text-rose"
           >
-            {locale === "ar" ? "✕ إزالة الكل" : "✕ Retirer tout"}
+            <Trash size={16} weight="bold" />
           </button>
         </div>
       )}
       {ocrLoading && (
-        <div className="flex items-center gap-2 rounded-xl bg-indigo-50 p-3 text-sm text-indigo-700">
+        <div className="flex items-center gap-2 rounded-[1rem] bg-brand/10 p-3 text-sm font-semibold text-brand">
           <Spinner /> {locale === "ar" ? "جاري القراءة..." : "Lecture en cours..."}
         </div>
       )}
       {!ocrLoading && ocrUsage && count > 0 && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-          <span className="font-semibold uppercase tracking-wide">
-            {locale === "ar" ? (
-              `✓ تم نسخ ${count} صورة`
-            ) : (
-              `✓ ${count} photo${count > 1 ? "s" : ""} transcrite${count > 1 ? "s" : ""}`
-            )}
+        <div className="flex items-center justify-between gap-2 rounded-[1rem] bg-brand-2/10 px-3 py-2 text-xs text-teal-700">
+          <span className="flex items-center gap-1.5 font-bold">
+            <CheckCircle size={16} weight="fill" />
+            {count}
           </span>
           <UsageBadge usage={ocrUsage} variant="dark" />
         </div>
@@ -1997,13 +1885,13 @@ function UsageBadge({
   const cls =
     variant === "light"
       ? "bg-white/25 text-white ring-white/40"
-      : "bg-emerald-100 text-emerald-800 ring-emerald-200";
+      : "bg-brand/10 text-brand ring-transparent";
   const cost = costFor(usage.model, usage.prompt, usage.completion);
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ring-1 ring-inset ${cls}`}
     >
-      💸 {formatMRU(cost.mru)} MRU
+      <Coins size={12} weight="fill" /> {formatMRU(cost.mru)} MRU
     </span>
   );
 }
@@ -2012,8 +1900,8 @@ function UsageRow({ label, usage }: { label: string; usage: Usage }) {
   const cost = costFor(usage.model, usage.prompt, usage.completion);
   return (
     <li className="flex items-center justify-between gap-3 py-2">
-      <span className="truncate text-slate-700">{label}</span>
-      <span className="min-w-[80px] text-right font-mono text-[12px] font-bold text-indigo-700">
+      <span className="truncate text-ink">{label}</span>
+      <span className="min-w-[80px] text-end font-mono text-[12px] font-bold text-brand">
         {formatMRU(cost.mru)} MRU
       </span>
     </li>

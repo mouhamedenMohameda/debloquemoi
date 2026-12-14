@@ -1,5 +1,6 @@
 "use client";
 
+import { Translate } from "@phosphor-icons/react";
 import { useTranslation } from "./LanguageProvider";
 
 export function LanguageSwitcher() {
@@ -10,10 +11,10 @@ export function LanguageSwitcher() {
       type="button"
       onClick={() => setLocale(locale === "fr" ? "ar" : "fr")}
       title={locale === "fr" ? "Passer en Arabe / تحويل إلى العربية" : "Passer en Français / التحويل للفرنسية"}
-      className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 transition hover:bg-slate-50 active:scale-95 cursor-pointer shadow-sm"
+      className="press flex h-9 cursor-pointer items-center gap-1 rounded-full border border-[var(--line)] bg-white/90 px-2.5 text-[12px] font-bold text-ink shadow-[var(--shadow-soft)]"
     >
-      <span aria-hidden>🌐</span>
-      <span className="font-semibold">{locale === "fr" ? "عربي" : "FR"}</span>
+      <Translate size={17} weight="bold" className="text-brand" />
+      <span>{locale === "fr" ? "ع" : "FR"}</span>
     </button>
   );
 }

@@ -25,7 +25,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#4f46e5",
+  themeColor: "#5b4dff",
 };
 
 export default async function RootLayout({
@@ -42,10 +42,19 @@ export default async function RootLayout({
       dir={dir}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <head>
+        {/* Police Thmanyah (arabe + latin) — servie par jsDelivr, non hébergée ici.
+            Licence : https://font.thmanyah.com/licenses */}
+        <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="" />
+        <link
+          rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/@dawod/thmanyah-font-web/index.css"
+        />
+      </head>
+      <body className="app-bg min-h-full flex flex-col text-ink">
         <LanguageProvider initialLocale={locale}>
           <Header />
-          <div className="flex-1 pb-20 sm:pb-0">
+          <div className="flex-1 pb-24 sm:pb-0">
             {children}
           </div>
         </LanguageProvider>

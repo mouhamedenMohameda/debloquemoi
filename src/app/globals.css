@@ -1,8 +1,20 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f7f8fc;
-  --foreground: #0f172a;
+  --background: #f6f5fb;
+  --foreground: #14132b;
+
+  /* Débloque-moi — palette « humaine & brillante » */
+  --brand: #5b4dff;
+  --brand-2: #00c2a8;
+  --sun: #ffb547;
+  --rose: #ff6b8b;
+  --ink: #14132b;
+  --muted: #6b6a85;
+  --line: rgba(20, 19, 43, 0.07);
+  --grad-brand: linear-gradient(135deg, #5b4dff 0%, #7c5cff 45%, #00c2a8 100%);
+  --shadow-soft: 0 1px 2px rgba(20, 19, 43, 0.04), 0 8px 24px -8px rgba(20, 19, 43, 0.1);
+  --shadow-lift: 0 2px 4px rgba(20, 19, 43, 0.04), 0 18px 40px -12px rgba(91, 77, 255, 0.28);
 
   /* Custom easing curves — stronger than CSS defaults */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -13,14 +25,195 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: "Thmanyah Sans", var(--font-geist-sans), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
+  --color-brand: var(--brand);
+  --color-brand-2: var(--brand-2);
+  --color-sun: var(--sun);
+  --color-rose: var(--rose);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+}
+
+/* ───────────── Design system : composants réutilisables ───────────── */
+@layer components {
+  /* Fond d'app : halo coloré très doux, fixe */
+  .app-bg {
+    background:
+      radial-gradient(60rem 40rem at 110% -10%, rgba(0, 194, 168, 0.12), transparent 60%),
+      radial-gradient(50rem 36rem at -10% -5%, rgba(91, 77, 255, 0.13), transparent 60%),
+      radial-gradient(40rem 30rem at 50% 120%, rgba(255, 181, 71, 0.1), transparent 60%),
+      var(--background);
+    background-attachment: fixed;
+  }
+  .font-display {
+    font-family: "Thmanyah Sans", var(--font-geist-sans), system-ui, sans-serif;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+  }
+  .text-gradient {
+    background: var(--grad-brand);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .bg-brand-grad {
+    background: var(--grad-brand);
+  }
+  /* Carte principale */
+  .surface {
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid var(--line);
+    border-radius: 1.75rem;
+    box-shadow: var(--shadow-soft);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .surface-hover {
+    transition: transform 280ms var(--ease-out), box-shadow 280ms var(--ease-out);
+  }
+  @media (hover: hover) {
+    .surface-hover:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-lift);
+    }
+  }
+  /* Feedback tactile */
+  .press {
+    transition: transform 160ms var(--ease-out), filter 160ms var(--ease-out),
+      background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  }
+  .press:active {
+    transform: scale(0.96);
+  }
+  /* Boutons */
+  .btn-brand {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 1.1rem;
+    padding: 0.85rem 1.25rem;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: #fff;
+    background: var(--grad-brand);
+    background-size: 160% 160%;
+    background-position: 0% 50%;
+    box-shadow: 0 10px 24px -10px rgba(91, 77, 255, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transition: background-position 500ms var(--ease-out), transform 160ms var(--ease-out),
+      box-shadow 200ms var(--ease-out), opacity 160ms;
+    cursor: pointer;
+  }
+  .btn-brand:hover {
+    background-position: 100% 50%;
+  }
+  .btn-brand:active {
+    transform: scale(0.97);
+  }
+  .btn-brand:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .btn-soft {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 1.1rem;
+    padding: 0.75rem 1.1rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-soft);
+    transition: transform 160ms var(--ease-out), background-color 160ms;
+    cursor: pointer;
+  }
+  .btn-soft:hover {
+    background: #fff;
+  }
+  .btn-soft:active {
+    transform: scale(0.97);
+  }
+  /* Champ de saisie avec icône à gauche (ou à droite en RTL) */
+  .field {
+    width: 100%;
+    border-radius: 1.1rem;
+    border: 1.5px solid transparent;
+    background: #f1f0f8;
+    padding: 0.9rem 1rem;
+    padding-inline-start: 2.9rem;
+    font-size: 0.95rem;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 180ms var(--ease-out), background-color 180ms, box-shadow 180ms;
+  }
+  .field::placeholder {
+    color: #a3a2b8;
+  }
+  .field:focus {
+    background: #fff;
+    border-color: rgba(91, 77, 255, 0.55);
+    box-shadow: 0 0 0 5px rgba(91, 77, 255, 0.1);
+  }
+  .field-icon {
+    position: absolute;
+    inset-inline-start: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #9b9ab3;
+    pointer-events: none;
+    transition: color 180ms;
+  }
+  .field-wrap:focus-within .field-icon {
+    color: var(--brand);
+  }
+  /* Tuile d'icône teintée */
+  .icon-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 1rem;
+  }
+  /* Pastille */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 999px;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+}
+
+/* Petite lévitation pour les icônes héro */
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.float-y {
+  animation: float-y 4.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .float-y {
+    animation: none;
+  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  font-family: "Thmanyah Sans", var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   /* Empêche un scroll horizontal global causé par une équation math trop large.
      Les blocs .katex-display ci-dessous gardent un scroll local au besoin. */
   overflow-x: hidden;

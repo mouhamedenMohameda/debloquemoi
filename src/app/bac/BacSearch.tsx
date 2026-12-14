@@ -7,6 +7,14 @@
  */
 import { useState } from "react";
 
+import {
+  ArrowRight,
+  FileText,
+  Hourglass,
+  MagnifyingGlass,
+  SealCheck,
+  TextAa,
+} from "@phosphor-icons/react";
 import { MathText } from "@/components/MathText";
 import { useTranslation } from "@/components/LanguageProvider";
 
@@ -70,63 +78,88 @@ export function BacSearch() {
     setOpen((o) => ({ ...o, [id]: o[id] === what ? undefined : what }));
 
   return (
-    <section className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+    <section className="mt-5">
       <form
         onSubmit={(e) => {
           e.preventDefault();
           run();
         }}
-        className="flex gap-2"
+        className="field-wrap relative"
       >
+        <MagnifyingGlass size={20} weight="bold" className="field-icon" />
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           dir="auto"
-          placeholder={ar ? "مثال: الأعداد العقدية 2019" : "Ex. : exercice nombres complexes 2019"}
-          className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+          aria-label={ar ? "ابحث في الحوليات" : "Chercher dans les annales"}
+          placeholder={ar ? "الأعداد العقدية 2019…" : "Nombres complexes 2019…"}
+          className="field !bg-white/90 !py-4 pe-28 shadow-[var(--shadow-soft)]"
         />
         <button
           disabled={busy || q.trim().length < 2}
-          className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+          className="btn-brand absolute inset-y-0 end-2 my-auto h-11 !rounded-[0.9rem] !px-4 !py-0 !text-sm"
         >
-          {busy ? (ar ? "…" : "…") : ar ? "🔎 ابحث" : "🔎 Chercher"}
+          {busy ? (
+            <span className="spinner h-4 w-4 rounded-full border-2 border-white/40 border-t-white" />
+          ) : (
+            <ArrowRight size={18} weight="bold" className="rtl:rotate-180" />
+          )}
         </button>
       </form>
-      {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {error && (
+        <p className="animate-in mt-3 rounded-2xl bg-rose/10 px-4 py-3 text-sm font-medium text-rose-700">{error}</p>
+      )}
 
       {res && (
-        <div className="mt-4 space-y-3">
+        <div className="animate-in mt-3 space-y-2.5">
           {res.results.length === 0 && (
-            <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
-              {ar ? "لا يوجد تمرين مُراجَع يطابق بحثك حالياً." : "Aucun exercice vérifié ne correspond à ta recherche pour l'instant."}
-            </p>
+            <div className="surface flex items-center gap-3 p-4 text-sm text-muted">
+              <MagnifyingGlass size={22} weight="duotone" className="shrink-0 text-muted" />
+              {ar ? "لا نتيجة مُراجَعة حالياً." : "Aucun exercice vérifié pour l'instant."}
+            </div>
           )}
           {res.results.map((h) => (
-            <div key={h.id} className="rounded-xl p-3 ring-1 ring-slate-200">
-              <div className="text-sm font-bold text-slate-900">📄 {source(h, ar)}</div>
-              <div className="text-xs text-slate-500">{h.chapitre}</div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <button onClick={() => toggle(h.id, "enonce")} className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-800">
-                  {ar ? "نص التمرين" : "Énoncé"}
+            <div key={h.id} className="surface p-4">
+              <div className="flex items-start gap-3">
+                <span className="icon-tile h-10 w-10 bg-brand/10 text-brand">
+                  <FileText size={21} weight="duotone" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="font-display text-[15px] font-bold text-ink">{source(h, ar)}</div>
+                  <div className="truncate text-xs text-muted">{h.chapitre}</div>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  onClick={() => toggle(h.id, "enonce")}
+                  className={`pill press cursor-pointer ${open[h.id] === "enonce" ? "bg-ink text-white" : "bg-[#f1f0f8] text-ink"}`}
+                >
+                  <TextAa size={15} weight="bold" />
+                  {ar ? "النص" : "Énoncé"}
                 </button>
                 {h.correction && (
-                  <button onClick={() => toggle(h.id, "correction")} className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white">
-                    {ar ? "التصحيح المُراجَع" : "Correction vérifiée"}
+                  <button
+                    onClick={() => toggle(h.id, "correction")}
+                    className={`pill press cursor-pointer ${open[h.id] === "correction" ? "bg-teal-600 text-white" : "bg-brand-2/15 text-teal-700"}`}
+                  >
+                    <SealCheck size={15} weight="fill" />
+                    {ar ? "التصحيح" : "Correction"}
                   </button>
                 )}
               </div>
               {open[h.id] && (
-                <div className="mt-3 rounded-lg bg-slate-50 p-3">
+                <div className="animate-in mt-3 rounded-2xl bg-[#f6f5fb] p-4">
                   <MathText text={open[h.id] === "correction" ? h.correction ?? "" : h.enonce} />
                 </div>
               )}
             </div>
           ))}
           {res.pending_total > 0 && (
-            <p className="text-xs text-amber-800">
+            <p className="flex items-center gap-1.5 px-1 text-xs text-amber-700">
+              <Hourglass size={14} weight="fill" />
               {ar
-                ? `${res.pending_total} تمارين أخرى تطابق بحثك وهي قيد المراجعة: لن تظهر قبل أن يتحقق منها أستاذ.`
-                : `${res.pending_total} autre(s) exercice(s) correspondent à ta recherche mais sont en cours de vérification : ils apparaîtront quand un professeur les aura validés.`}
+                ? `${res.pending_total} تمارين أخرى قيد المراجعة.`
+                : `${res.pending_total} autre(s) en cours de vérification par un professeur.`}
             </p>
           )}
         </div>
