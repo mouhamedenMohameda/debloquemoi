@@ -176,7 +176,12 @@ export default function Topup() {
               {t.topup.subtitle}
             </Text>
             <Text className="text-2xl font-bold text-slate-900">
-              {fmtMRU(user.balance_mru, locale)} {t.common.mru}
+              {user.dm_credits ?? 0} {locale === "ar" ? "رصيد" : "crédits"}
+            </Text>
+            <Text className="text-xs text-slate-500 mt-1">
+              {locale === "ar"
+                ? "10 رصيد = 10 أوقية · 30 = 27 أوقية · 100 = 80 أوقية"
+                : "10 crédits = 10 MRU · 30 = 27 MRU · 100 = 80 MRU"}
             </Text>
             {user.credits_expire_at ? (
               <Text className="text-xs text-slate-500 mt-1">

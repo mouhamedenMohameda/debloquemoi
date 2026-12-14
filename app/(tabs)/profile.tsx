@@ -87,11 +87,15 @@ export default function Profile() {
           ) : null}
         </Card>
 
-        <Card title={locale === "ar" ? "المحفظة" : "Portefeuille"}>
+        <Card title={locale === "ar" ? "رصيدي" : "Mes crédits"}>
           <Row
-            label={locale === "ar" ? "الرصيد" : "Solde"}
-            value={`${fmtMRU(user?.balance_mru, locale)} MRU`}
+            label={locale === "ar" ? "1 رصيد = تصحيح أو صورة" : "1 crédit = 1 correction ou 1 photo"}
+            value={`${user?.dm_credits ?? 0}`}
             big
+          />
+          <Row
+            label={locale === "ar" ? "المحفظة القديمة" : "Ancien portefeuille"}
+            value={`${fmtMRU(user?.balance_mru, locale)} MRU`}
           />
           <Row
             label={locale === "ar" ? "تنتهي في" : "Expire le"}
@@ -106,17 +110,6 @@ export default function Profile() {
           ) : null}
         </Card>
 
-        <Card title={locale === "ar" ? "تلميحات مجانية" : "Indices gratuits"}>
-          <Row
-            label={locale === "ar" ? "المتبقي" : "Restants"}
-            value={`${user?.free_hints_remaining ?? 0}`}
-            big
-          />
-          <Row
-            label={locale === "ar" ? "تنتهي في" : "Expirent le"}
-            value={fmtDate(user?.free_hints_expires_at, locale)}
-          />
-        </Card>
 
         <Card title={locale === "ar" ? "اللغة" : "Langue"}>
           <View className="flex-row gap-2">

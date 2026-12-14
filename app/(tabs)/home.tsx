@@ -402,17 +402,10 @@ export default function Home() {
             </Text>
             {user ? (
               <View className="flex-row items-center mt-2 gap-2 flex-wrap">
-                <Badge label={`${user.balance_mru?.toFixed(2) ?? "0.00"} MRU`} />
-                {(user.free_hints_remaining ?? 0) > 0 ? (
-                  <Badge
-                    label={
-                      ar
-                        ? `${user.free_hints_remaining} تلميحات مجانية`
-                        : `${user.free_hints_remaining} indices gratuits`
-                    }
-                    tone="emerald"
-                  />
-                ) : null}
+                <Badge
+                  label={ar ? `${user.dm_credits ?? 0} رصيد` : `${user.dm_credits ?? 0} crédit${(user.dm_credits ?? 0) > 1 ? "s" : ""}`}
+                  tone={(user.dm_credits ?? 0) > 0 ? "emerald" : undefined}
+                />
               </View>
             ) : null}
           </View>
@@ -741,7 +734,11 @@ export default function Home() {
                   <Text className="text-xs text-slate-500">
                     {h.balance_mru.toFixed(2)} MRU
                   </Text>
-                ) : null}
+                ) : (
+                  <Text className="text-xs text-slate-500">
+                    {ar ? "1 رصيد" : "1 crédit"}
+                  </Text>
+                )}
               </View>
               <MathMarkdown markdown={h.text} />
               {h.similar_exam ? (
