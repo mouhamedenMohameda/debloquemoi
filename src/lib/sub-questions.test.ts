@@ -162,3 +162,30 @@ test("corrigé en Partie A / Partie B numérotées pareil : pas de découpage", 
   assert.equal(correctionSections(ab), null);
   assert.equal(extractCorrection(ab, ["1"]), null);
 });
+
+// --- Découpage des énoncés réels (124 annales vérifiées, décembre 2026) ---
+
+const { detectSubQuestions } = await import(new URL("./sub-questions.ts", import.meta.url).href) as Mod;
+const keysOf = (s: string) => detectSubQuestions(s).map((q) => questionKey(q)).filter(Boolean);
+
+test("un renvoi à une autre question n'ouvre pas de question", () => {
+  const s = "1° a) Calculer f(0).\nb) En utilisant la question 1° a), en déduire g(0).\n2° a) Étudier f (on pourra utiliser 1° b)).\nb) D'après la question 2 a), conclure.\n3° Conclure.";
+  assert.deepEqual(keysOf(s), ["1.a", "1.b", "2.a", "2.b", "3"]);
+});
+
+test("« a) » suivi d'une minuscule ou d'une formule reste une question", () => {
+  const s = "1° Soit f la fonction.\na) montrer que f est paire.\nb) $f(x)=x^2$ pour tout x ; conclure.\n2° Calculer.";
+  assert.deepEqual(keysOf(s), ["1.a", "1.b", "2"]);
+});
+
+test("parties A et B numérotées pareil : clés distinctes « A.1 » et « B.1 »", () => {
+  const s = "Partie A\n1. Calculer u1.\n2. a) Montrer.\nb) Conclure.\nPartie B\n1. Étudier g.\n2. Tracer.";
+  const k = keysOf(s);
+  assert.deepEqual(k, ["A.1", "A.2.a", "A.2.b", "B.1", "B.2"]);
+  assert.equal(questionKey("Question B. 1° a)"), "B.1.a");
+});
+
+test("« b) » mal lu « 6) » en tête de ligne n'invente pas une question 6", () => {
+  const s = "1° a) Calculer.\nb) Montrer.\n2° a) Étudier.\n6) Conclure.\n3° Tracer.";
+  assert.deepEqual(keysOf(s).includes("6"), false);
+});
