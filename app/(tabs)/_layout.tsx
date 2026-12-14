@@ -17,6 +17,7 @@ export default function TabsLayout() {
     );
   }
   if (!user) return <Redirect href="/(auth)/login" />;
+  if (user.must_change_password) return <Redirect href="/(auth)/change-password" />;
 
   return (
     <Tabs

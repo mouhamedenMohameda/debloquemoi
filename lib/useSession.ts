@@ -18,17 +18,11 @@ export type SessionUser = {
   bac_filiere?: "C" | "D" | null;
   /** Crédits Débloque-moi (1 crédit = 1 correction ou 1 photo). */
   dm_credits?: number;
+  /** Mot de passe temporaire donné par l'admin : à remplacer avant de continuer. */
+  must_change_password?: boolean;
 };
 
 type LoginPayload = { email: string; password: string };
-
-type RegisterPayload = {
-  email: string;
-  password: string;
-  nni: string;
-  whatsapp: string;
-  referral_code?: string;
-};
 
 type AuthResponse = {
   access_token: string;
@@ -81,25 +75,28 @@ export function useSession() {
     return off;
   }, []);
 
-  const login = useCallback(async ({ email, password }: LoginPayload) => {
+  const login = useCallback(async ({ email, password }: LoginPayload): Promise<SessionUser> => {
     const r = await authApi.post<AuthResponse>("/api/auth/login", {
       email,
       password,
     });
     await saveToken(r.access_token);
     setUser(r.user);
+    return r.user;
   }, []);
 
-  const register = useCallback(async (body: RegisterPayload) => {
-    const r = await authApi.post<AuthResponse>("/api/auth/register", body);
-    await saveToken(r.access_token);
-    setUser(r.user);
-  }, []);
+  const changePassword = useCallback(
+    async (body: { current_password: string; new_password: string }) => {
+      await authApi.post("/api/auth/change-password", body);
+      setUser((u) => (u ? { ...u, must_change_password: false } : u));
+    },
+    [],
+  );
 
   const logout = useCallback(async () => {
     await clearToken();
     setUser(null);
   }, []);
 
-  return { user, loading, login, register, logout, refresh };
+  return { user, loading, login, changePassword, logout, refresh };
 }

@@ -30,23 +30,16 @@ export default function Login() {
     if (!e || !password) {
       setError(
         locale === "ar"
-          ? "البريد الإلكتروني وكلمة المرور مطلوبان."
-          : "Email et mot de passe requis.",
-      );
-      return;
-    }
-    if (!e.includes("@") || !e.includes(".")) {
-      setError(
-        locale === "ar"
-          ? "بريد إلكتروني غير صالح (مثال: tu@exemple.com)."
-          : "Email invalide (ex: tu@exemple.com).",
+          ? "الرقم وكلمة المرور مطلوبان."
+          : "Numéro et mot de passe requis.",
       );
       return;
     }
     setPending(true);
     try {
-      await login({ email: e.toLowerCase(), password });
-      router.replace("/(tabs)/home");
+      // Identifiant : numéro WhatsApp (comptes créés par l'admin) ou e-mail.
+      const u = await login({ email: e.includes("@") ? e.toLowerCase() : e, password });
+      router.replace(u.must_change_password ? "/(auth)/change-password" : "/(tabs)/home");
     } catch (err) {
       const msg =
         err instanceof ApiError
@@ -78,17 +71,17 @@ export default function Login() {
           </Text>
 
           <Text className="text-sm font-medium text-slate-700 mb-1">
-            {t.auth.fieldEmail}
+            {locale === "ar" ? "رقم واتساب (أو البريد الإلكتروني)" : "Numéro WhatsApp (ou e-mail)"}
           </Text>
           <TextInput
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
             autoCorrect={false}
-            keyboardType="email-address"
-            textContentType="emailAddress"
+            keyboardType="phone-pad"
+            textContentType="username"
             className="border border-slate-300 rounded-xl px-4 py-3 text-base mb-4 text-slate-900"
-            placeholder="tu@exemple.com"
+            placeholder="41 23 45 67"
             placeholderTextColor="#94a3b8"
           />
 
@@ -142,7 +135,7 @@ export default function Login() {
             <Link href="/(auth)/register" asChild>
               <Pressable hitSlop={8} className="ml-1">
                 <Text className="text-brand text-sm font-medium">
-                  {t.auth.registerLink}
+                  {locale === "ar" ? "اطلب حسابا" : "Demander un compte"}
                 </Text>
               </Pressable>
             </Link>

@@ -1,8 +1,8 @@
-import { Link, useRouter } from "expo-router";
+import { Link } from "expo-router";
 import { useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -11,191 +11,99 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ApiError } from "@/lib/api";
-import { useSession } from "@/lib/useSession";
+
+import { whatsappContactUrl } from "@/lib/contact";
 import { useTranslation } from "@/lib/i18n";
 
-export default function Register() {
-  const router = useRouter();
-  const { register } = useSession();
-  const { t, locale } = useTranslation();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [nni, setNni] = useState("");
-  const [whatsapp, setWhatsapp] = useState("");
-  const [referralCode, setReferralCode] = useState("");
+/**
+ * Pas d'inscription libre : l'élève envoie sa demande sur WhatsApp (message
+ * déjà rédigé) et l'admin lui crée son compte.
+ */
+export default function RequestAccount() {
+  const { locale } = useTranslation();
+  const ar = locale === "ar";
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [filiere, setFiliere] = useState<"C" | "D" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
 
-  // Validations alignées sur registerAction côté web (Bac/app/src/app/(auth)/actions.ts).
-  async function onSubmit() {
+  function onSend() {
+    const digits = phone.replace(/\D/g, "");
+    if (digits.length < 8 || digits.length > 15) {
+      setError(ar ? "اكتب رقم واتساب صحيحا." : "Écris un numéro WhatsApp valide.");
+      return;
+    }
     setError(null);
-    const e = email.trim();
-    const n = nni.trim();
-    const w = whatsapp.trim();
-    if (!e || !password || !n || !w) {
-      setError(
-        locale === "ar"
-          ? "جميع الحقول مطلوبة."
-          : "Tous les champs sont requis.",
-      );
-      return;
-    }
-    if (!e.includes("@") || !e.includes(".")) {
-      setError(
-        locale === "ar"
-          ? "بريد إلكتروني غير صالح (مثال: tu@exemple.com)."
-          : "Email invalide (ex: tu@exemple.com).",
-      );
-      return;
-    }
-    if (password.length < 8) {
-      setError(t.auth.passwordMinLength);
-      return;
-    }
-    setPending(true);
-    try {
-      await register({
-        email: e.toLowerCase(),
-        password,
-        nni: n,
-        whatsapp: w,
-        referral_code: referralCode.trim() || undefined,
-      });
-      router.replace("/(tabs)/home");
-    } catch (err) {
-      const msg = err instanceof ApiError
-        ? err.message
-        : (locale === "ar"
-            ? "فشل التسجيل. حاول مرة أخرى."
-            : "Erreur d'inscription. Réessaye.");
-      setError(msg);
-    } finally {
-      setPending(false);
-    }
+    const lines = ar
+      ? ["السلام عليكم، أريد حسابا في Débloque-moi.", name.trim() && `الاسم : ${name.trim()}`, `واتساب : ${phone.trim()}`, filiere && `الشعبة : ${filiere}`]
+      : ["Bonjour, je voudrais un compte Débloque-moi.", name.trim() && `Nom : ${name.trim()}`, `WhatsApp : ${phone.trim()}`, filiere && `Série : ${filiere}`];
+    void Linking.openURL(whatsappContactUrl(lines.filter(Boolean).join("\n")));
   }
 
   return (
     <SafeAreaView className="flex-1 bg-white">
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView
-          contentContainerClassName="flex-grow px-6 py-8"
-          keyboardShouldPersistTaps="handled"
-        >
+      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView contentContainerClassName="flex-grow justify-center px-6 py-8" keyboardShouldPersistTaps="handled">
           <Text className="text-3xl font-bold text-slate-900 mb-2">
-            {t.auth.registerTitle}
+            {ar ? "طلب حساب" : "Demander un compte"}
           </Text>
           <Text className="text-base text-slate-500 mb-8">
-            {t.auth.registerPromo}
+            {ar ? "اكتب رقمك ونرسل لك حسابك على واتساب." : "Écris ton numéro, on te crée ton compte sur WhatsApp."}
           </Text>
 
-          <Field
-            label={t.auth.fieldEmail}
-            value={email}
-            onChangeText={setEmail}
-            placeholder="tu@exemple.com"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            textContentType="emailAddress"
-          />
-          <Field
-            label={`${t.auth.fieldPassword} (8+)`}
-            value={password}
-            onChangeText={setPassword}
-            placeholder="••••••••"
-            secureTextEntry
-            textContentType="newPassword"
-          />
-          <Field
-            label={t.auth.fieldNni}
-            value={nni}
-            onChangeText={setNni}
-            placeholder={t.auth.fieldNniPlaceholder}
-            keyboardType="number-pad"
-          />
-          <Field
-            label={t.auth.fieldWhatsapp}
-            value={whatsapp}
-            onChangeText={setWhatsapp}
-            placeholder={t.auth.fieldWhatsappPlaceholder}
-            keyboardType="phone-pad"
-          />
-          <Field
-            label={`${t.auth.fieldReferralCode} (${locale === "ar" ? "اختياري" : "optionnel"})`}
-            value={referralCode}
-            onChangeText={setReferralCode}
-            placeholder={t.auth.fieldReferralCodePlaceholder}
-            autoCapitalize="characters"
+          <Text className="text-sm font-medium text-slate-700 mb-1">{ar ? "الاسم" : "Ton nom"}</Text>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            className="border border-slate-300 rounded-xl px-4 py-3 text-base mb-4 text-slate-900"
+            placeholderTextColor="#94a3b8"
           />
 
+          <Text className="text-sm font-medium text-slate-700 mb-1">{ar ? "رقم واتساب" : "Ton numéro WhatsApp"}</Text>
+          <TextInput
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+            className="border border-slate-300 rounded-xl px-4 py-3 text-base mb-4 text-slate-900"
+            placeholder="41 23 45 67"
+            placeholderTextColor="#94a3b8"
+          />
+
+          <View className="flex-row gap-3 mb-5">
+            {(["C", "D"] as const).map((f) => (
+              <Pressable
+                key={f}
+                onPress={() => setFiliere(f)}
+                className={`flex-1 rounded-xl py-3 items-center ${filiere === f ? "bg-brand" : "bg-slate-100"}`}
+              >
+                <Text className={`font-semibold ${filiere === f ? "text-white" : "text-slate-800"}`}>
+                  {ar ? `شعبة ${f}` : `Série ${f}`}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
           {error ? (
-            <View className="rounded-xl border border-red-200 bg-red-50 p-3 mb-3">
+            <View className="rounded-xl border border-red-200 bg-red-50 p-3 mb-4">
               <Text className="text-sm text-red-700">⚠️ {error}</Text>
             </View>
           ) : null}
 
-          <Pressable
-            onPress={onSubmit}
-            disabled={pending}
-            className="bg-brand rounded-xl py-4 items-center active:bg-brand-dark disabled:opacity-60 mt-1 mb-4"
-          >
-            {pending ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text className="text-white font-semibold text-base">
-                {t.auth.btnRegister}
-              </Text>
-            )}
+          <Pressable onPress={onSend} className="rounded-xl py-4 items-center mb-3" style={{ backgroundColor: "#25D366" }}>
+            <Text className="text-white font-semibold text-base">
+              {ar ? "أرسل الطلب على واتساب" : "Envoyer sur WhatsApp"}
+            </Text>
           </Pressable>
 
-          <View className="flex-row justify-center items-center">
-            <Text className="text-slate-600 text-sm">{t.auth.hasAccount}</Text>
+          <View className="flex-row justify-center items-center mt-2">
             <Link href="/(auth)/login" asChild>
-              <Pressable hitSlop={8} className="ml-1">
-                <Text className="text-brand text-sm font-medium">
-                  {t.auth.loginLink}
-                </Text>
+              <Pressable hitSlop={8}>
+                <Text className="text-brand text-sm font-medium">{ar ? "لدي حساب" : "J'ai déjà un compte"}</Text>
               </Pressable>
             </Link>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
-  );
-}
-
-type FieldProps = {
-  label: string;
-  value: string;
-  onChangeText: (s: string) => void;
-  placeholder: string;
-  keyboardType?: "default" | "email-address" | "number-pad" | "phone-pad";
-  autoCapitalize?: "none" | "characters" | "words" | "sentences";
-  secureTextEntry?: boolean;
-  textContentType?: "emailAddress" | "newPassword" | "password";
-};
-
-function Field(props: FieldProps) {
-  return (
-    <View className="mb-4">
-      <Text className="text-sm font-medium text-slate-700 mb-1">
-        {props.label}
-      </Text>
-      <TextInput
-        value={props.value}
-        onChangeText={props.onChangeText}
-        autoCapitalize={props.autoCapitalize ?? "none"}
-        autoCorrect={false}
-        keyboardType={props.keyboardType ?? "default"}
-        secureTextEntry={props.secureTextEntry}
-        textContentType={props.textContentType}
-        placeholder={props.placeholder}
-        placeholderTextColor="#94a3b8"
-        className="border border-slate-300 rounded-xl px-4 py-3 text-base text-slate-900"
-      />
-    </View>
   );
 }

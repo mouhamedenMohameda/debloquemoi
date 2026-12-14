@@ -18,7 +18,7 @@ import { useTranslation } from "@/lib/i18n";
 
 // Canaux de paiement — alignés sur le web (app/src/app/topup/page.tsx).
 const PAYMENT_CHANNELS = [
-  { label: "Bankily", value: "42986738", icon: "📱" },
+  { label: "Bankily", value: "32353437", icon: "📱" },
   { label: "Sedad", value: "32164356", icon: "💳" },
 ];
 

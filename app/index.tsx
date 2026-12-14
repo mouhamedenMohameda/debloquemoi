@@ -13,5 +13,6 @@ export default function Index() {
     );
   }
 
+  if (user?.must_change_password) return <Redirect href="/(auth)/change-password" />;
   return <Redirect href={user ? "/(tabs)/home" : "/(auth)/login"} />;
 }
