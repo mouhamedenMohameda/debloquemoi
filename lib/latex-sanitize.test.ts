@@ -116,12 +116,25 @@ test("accolade non fermée est équilibrée", () => {
   expect(out).toContain(BS + "boxed{x^2}");
 });
 
-test("; nu dans math -> espace, mais \\; (espace fine) préservé", () => {
-  // runtime: $a \; b ; c$
-  const out = sanitizeLatex("$a " + BS + "; b ; c$");
-  expect(out).toContain(BS + ";"); // \; conservé
-  // le ; nu (entre b et c) doit avoir disparu : plus aucun ';' non précédé de '\'
-  expect(out.split(BS + ";").join("")).notToContain(";");
+test("; dans math conservé (intervalles, couples, ensembles), \\; aussi", () => {
+  // runtime: $[20 ; 60]$ et $a \; b$
+  const out = sanitizeLatex("$[20 ; 60]$ et $a " + BS + "; b$");
+  expect(out).toContain("[20 ; 60]");
+  expect(out).toContain(BS + ";");
+});
+
+test("formule inline avec environnement : rien n'est déplacé", () => {
+  // runtime: $f(x) = 0 \iff \begin{cases} x = 0 \\ y = 1 \end{cases}$, $t$.
+  const src =
+    "$f(x) = 0 " + BS + "iff " + BS + "begin{cases} x = 0 " + BS + BS + " y = 1 " + BS + "end{cases}$, $t$.";
+  expect(sanitizeLatex(src)).toBe(src);
+});
+
+test("environnement nu après une formule inline : enveloppé en bloc", () => {
+  const out = sanitizeLatex("On a $x=1$ et " + BS + "begin{aligned} a&=b " + BS + "end{aligned} puis $y$.");
+  expect(out).toContain("$x=1$");
+  expect(out).toContain("$$" + BS + "begin{aligned} a&=b " + BS + "end{aligned}$$");
+  expect(out).toContain("$y$");
 });
 
 test("; hors math n'est PAS touché", () => {

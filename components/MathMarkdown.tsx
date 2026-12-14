@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { WebView } from "react-native-webview";
 import { sanitizeLatex, KATEX_MACROS } from "@/lib/latex-sanitize";
+import { protectMath, MATH_TOKEN_PREFIX, MATH_TOKEN_SUFFIX } from "@/lib/mathSegments";
 import { API_URL } from "@/lib/config";
 
 /**
@@ -11,9 +12,12 @@ import { API_URL } from "@/lib/config";
  * Pipeline (aligné sur le web, cf. components/MathText.tsx) :
  *   1. `sanitizeLatex` (RN/Hermes) : normalise les délimiteurs, équilibre les
  *      accolades, corrige mhchem, enveloppe le LaTeX brut, etc.
- *   2. `marked` (WebView) : Markdown → HTML.
- *   3. KaTeX auto-render (WebView) avec `KATEX_MACROS` + extension `mhchem`
- *      (\ce, \pu) → formules rendues.
+ *   2. `protectMath` (RN) : chaque formule est remplacée par un repère neutre
+ *      et mise de côté. Sans ça, `marked` retirait les barres obliques des
+ *      formules (`\!`, `\;`, `\{`, `\\`…) : « arctan!( », « 0,; y ».
+ *   3. `marked` (WebView) : Markdown → HTML, sans aucune formule dedans.
+ *   4. KaTeX (WebView) avec `KATEX_MACROS` + extension `mhchem` (\ce, \pu) :
+ *      chaque repère est remplacé par sa formule rendue.
  *
  * Pourquoi WebView : KaTeX est la référence pour le rendu LaTeX et n'a pas
  * d'équivalent natif RN aussi propre.
@@ -55,8 +59,16 @@ function escapeForTemplate(s: string): string {
 // Macros KaTeX sérialisées une seule fois (objet constant).
 const MACROS_JSON = JSON.stringify(KATEX_MACROS);
 
+// JSON injecté dans <script type="application/json"> : `<` échappé pour
+// qu'aucune formule ne puisse fermer la balise.
+function jsonForScript(v: unknown): string {
+  return JSON.stringify(v).replace(/</g, "\\u003c");
+}
+
 function buildHtml(markdown: string): string {
-  const safe = escapeForTemplate(markdown);
+  const { text, maths } = protectMath(markdown);
+  const safe = escapeForTemplate(text);
+  const mathsJson = jsonForScript(maths);
   return `<!doctype html>
 <html lang="fr">
 <head>
@@ -122,34 +134,50 @@ function buildHtml(markdown: string): string {
 <body>
 <div id="root"></div>
 <script type="text/markdown" id="md">${safe}</script>
+<script type="application/json" id="maths">${mathsJson}</script>
 <script src="https://cdn.jsdelivr.net/npm/marked@13.0.3/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <script>
   (function () {
     var src = document.getElementById('md').textContent || '';
+    var maths = [];
+    try { maths = JSON.parse(document.getElementById('maths').textContent || '[]'); } catch (e) {}
     var root = document.getElementById('root');
-    try {
-      root.innerHTML = window.marked.parse(src);
-    } catch (e) {
-      root.textContent = src;
+    var macros = ${MACROS_JSON};
+
+    function escapeHtml(t) {
+      return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
+    function renderMath(m) {
+      try {
+        return window.katex.renderToString(m.tex, {
+          displayMode: !!m.display,
+          throwOnError: false,
+          errorColor: '#dc2626',
+          strict: false,
+          trust: true,
+          macros: Object.assign({}, macros)
+        });
+      } catch (e) {
+        var d = m.display ? '$$' : '$';
+        return '<code>' + escapeHtml(d + m.tex + d) + '</code>';
+      }
+    }
+
+    var html;
     try {
-      window.renderMathInElement(root, {
-        delimiters: [
-          { left: '$$', right: '$$', display: true },
-          { left: '\\\\[', right: '\\\\]', display: true },
-          { left: '$', right: '$', display: false },
-          { left: '\\\\(', right: '\\\\)', display: false }
-        ],
-        throwOnError: false,
-        errorColor: '#dc2626',
-        strict: false,
-        trust: true,
-        macros: ${MACROS_JSON}
-      });
-    } catch (e) {}
+      html = window.marked.parse(src);
+    } catch (e) {
+      html = '<p>' + escapeHtml(src) + '</p>';
+    }
+    // Les repères ne contiennent que des lettres et des chiffres : marked les
+    // laisse intacts. On y remet les formules, rendues par KaTeX.
+    html = html.replace(/${MATH_TOKEN_PREFIX}(\\d+)${MATH_TOKEN_SUFFIX}/g, function (all, i) {
+      var m = maths[Number(i)];
+      return m ? renderMath(m) : all;
+    });
+    root.innerHTML = html;
 
     function postHeight() {
       var h = Math.max(
