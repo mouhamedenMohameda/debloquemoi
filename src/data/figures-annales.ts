@@ -135,4 +135,35 @@ export const FIGURES_ANNALES: Record<string, AnnaleFigure[]> = {
   "bac-c-2024-sn-math-ex5": [
     { apres: "1", figure: {"axes":false,"repere":{"xmin":-0.6,"xmax":3.6,"ymin":-3,"ymax":3},"cercles":[{"c":[1.5,0.866],"r":1.732,"nom":"Γ"}],"segments":[{"de":[0,0],"a":[1.5,-2.598]},{"de":[1.5,-2.598],"a":[1.5,2.598]},{"de":[1.5,2.598],"a":[0,0]},{"de":[0,0],"a":[3,0],"pointille":true},{"de":[1.5,-2.598],"a":[3,0],"pointille":true},{"de":[3,0],"a":[1.5,2.598],"pointille":true}],"points":[{"x":0,"y":0,"nom":"A"},{"x":1.5,"y":-2.598,"nom":"B"},{"x":1.5,"y":2.598,"nom":"C"},{"x":1.5,"y":0,"nom":"I"},{"x":3,"y":0,"nom":"D"},{"x":2.25,"y":1.299,"nom":"J"},{"x":0.75,"y":1.299,"nom":"K"},{"x":2.625,"y":0.65,"nom":"L"}]} },
   ],
+  "bac-c-2025-sn-math-ex3": [
+    { apres: "1", figure: {"axes":false,"repere":{"xmin":-0.4,"xmax":2.4,"ymin":-0.4,"ymax":2.4},"segments":[{"de":[0,0],"a":[2,0]},{"de":[2,0],"a":[0,2]},{"de":[0,2],"a":[0,0]},{"de":[0,0],"a":[1,1],"pointille":true}],"points":[{"x":0,"y":0,"nom":"A"},{"x":2,"y":0,"nom":"B"},{"x":0,"y":2,"nom":"C"},{"x":1,"y":1,"nom":"I"},{"x":0.5,"y":0.5,"nom":"J"},{"x":1,"y":0,"nom":"K"},{"x":1.5,"y":0.5,"nom":"L"},{"x":0,"y":1,"nom":"M"}]} },
+  ],
+  "bac-d-2010-sc-math-ex3": [
+    { apres: "4.c", figure: {"repere":{"xmin":-0.5,"xmax":6,"ymin":-0.5,"ymax":6},"courbes":[{"f":"1/x+ln(x)","nom":"(C)","de":0.15,"a":6,"xnom":4.5},{"f":"1/x+ln(x)","nom":"(C')","de":1.0001,"a":6,"reciproque":true,"xnom":1.7}],"droites":[{"a":1,"b":0,"nom":"y=x","pointille":true},{"x":1,"pointille":true}],"points":[{"x":1,"y":1,"nom":""},{"x":2.718,"y":1.368,"nom":""},{"x":1.368,"y":2.718,"nom":""}]} },
+  ],
+  "bac-d-2010-sc-math-ex4": [
+    { apres: "4.b", figure: {"repere":{"xmin":-4,"xmax":5,"ymin":-3,"ymax":5},"courbes":[{"f":"exp(x)/(exp(x)-1)","nom":"(C)","de":-4,"a":-0.12,"xnom":-2.5},{"f":"exp(x)/(exp(x)-1)","de":0.18,"a":5},{"f":"exp(x)/(exp(x)-1)","nom":"(C')","de":0.18,"a":5,"reciproque":true,"xnom":3.5}],"droites":[{"x":0,"pointille":true},{"a":0,"b":1,"nom":"y=1","pointille":true},{"x":1,"nom":"x=1","pointille":true},{"a":1,"b":0,"nom":"y=x","pointille":true}],"points":[{"x":0,"y":0.5,"nom":"Ω"}]} },
+  ],
+  "bac-d-2010-sn-math-ex4": [
+    { apres: "5", figure: {"repere":{"xmin":-5,"xmax":4,"ymin":-5,"ymax":4},"courbes":[{"f":"x+2+exp(x)","nom":"(C)","de":-5,"a":1.2,"xnom":0.6},{"f":"x+2+exp(x)","nom":"(C')","de":-5,"a":1.2,"reciproque":true,"xnom":1.5}],"droites":[{"a":1,"b":2,"nom":"y=x+2","pointille":true},{"a":1,"b":-2,"nom":"y=x-2","pointille":true},{"a":1,"b":0,"nom":"y=x","pointille":true}],"points":[{"x":0,"y":3,"nom":""},{"x":-2.12,"y":0,"nom":"α"},{"x":3,"y":0,"nom":""},{"x":0,"y":-2.12,"nom":""}]} },
+    { apres: "8.c", figure: {"repere":{"xmin":-3,"xmax":4,"ymin":-3,"ymax":4},"courbes":[{"f":"ln(x+2+exp(x))","nom":"(Γ)","de":-2.12,"a":4,"xnom":2.5}],"droites":[{"x":-2.12,"nom":"x=α","pointille":true},{"a":1,"b":0,"nom":"y=x","pointille":true}],"points":[{"x":0,"y":1.099,"nom":""},{"x":-1.278,"y":0,"nom":""}]} },
+  ],
+  "bac-d-2012-sc-math-ex3": [
+    { apres: "6.a", figure: {"repere":{"xmin":-2.5,"xmax":7,"ymin":-2.5,"ymax":6},"courbes":[{"f":"x-2-2*ln(x)","nom":"(C)","de":0.02,"a":7,"xnom":6.2},{"f":"x-2-2*ln(x)","nom":"(C')","de":0.02,"a":2,"reciproque":true,"xnom":4}],"droites":[{"x":0,"pointille":true},{"a":1,"b":0,"nom":"y=x","pointille":true}],"points":[{"x":2,"y":-1.386,"nom":""},{"x":0.464,"y":0,"nom":"α"},{"x":5.357,"y":0,"nom":"β"},{"x":-1.386,"y":2,"nom":""},{"x":0,"y":0.464,"nom":""}]} },
+  ],
+  "bac-d-2012-sn-math-ex3": [
+    { apres: "3.b", figure: {"repere":{"xmin":-2,"xmax":2,"ymin":-2.5,"ymax":4},"courbes":[{"f":"exp(-2*x-1)+3*x-1","nom":"(C)","de":-1.62,"a":2,"xnom":-1.5}],"droites":[{"a":3,"b":-1,"nom":"y=3x-1","pointille":true}],"points":[{"x":-0.703,"y":-1.608,"nom":""},{"x":-1.292,"y":0,"nom":"α"},{"x":0.261,"y":0,"nom":"β"},{"x":0,"y":-0.632,"nom":""}]} },
+  ],
+  "bac-d-2012-sn-math-ex4": [
+    { apres: "5.b", figure: {"repere":{"xmin":-1.5,"xmax":6.5,"ymin":-3,"ymax":2.5},"courbes":[{"f":"(2*x+1)/(x+1)-ln(x+1)","nom":"(C)","de":-0.93,"a":6.5,"xnom":4.5}],"droites":[{"x":-1,"nom":"x=-1","pointille":true},{"a":0,"b":1,"nom":"y=1","pointille":true},{"a":-0.25,"b":1.057,"nom":"(T)","pointille":true}],"points":[{"x":0,"y":1,"nom":""},{"x":1,"y":0.807,"nom":"A"},{"x":-0.682,"y":0,"nom":"α"},{"x":5.305,"y":0,"nom":"β"}]} },
+  ],
+  "bac-d-2013-sc-math-ex3": [
+    { apres: "3.c", figure: {"repere":{"xmin":-1.5,"xmax":5,"ymin":-5,"ymax":4},"courbes":[{"f":"x-2+ln(x+1)","nom":"(C)","de":-0.995,"a":5,"xnom":3.5}],"droites":[{"x":-1,"nom":"x=-1","pointille":true}],"points":[{"x":0,"y":-2,"nom":""},{"x":1.208,"y":0,"nom":"α"}]} },
+  ],
+  "bac-d-2013-sc-math-ex4": [
+    { apres: "5.b", figure: {"repere":{"xmin":-7,"xmax":2,"ymin":-9,"ymax":3},"courbes":[{"f":"x-3+(2*x+1)*exp(x+1)","nom":"(C)","de":-7,"a":0.9,"xnom":0.5}],"droites":[{"a":1,"b":-3,"nom":"D","pointille":true},{"a":1,"b":-4.213,"nom":"T","pointille":true}],"points":[{"x":-1.5,"y":-5.713,"nom":"A"},{"x":-0.5,"y":-3.5,"nom":""},{"x":0.03,"y":0,"nom":"α"}]} },
+  ],
+  "bac-d-2013-sn-math-ex4": [
+    { apres: "B.3.c", figure: {"repere":{"xmin":-0.5,"xmax":5,"ymin":-2,"ymax":4},"courbes":[{"f":"x-2+(1-ln(x))/x^2","nom":"Γ","de":0.45,"a":5,"xnom":0.62}],"droites":[{"x":0,"pointille":true},{"a":1,"b":-2,"nom":"Δ","pointille":true},{"a":-2,"b":2,"nom":"T","pointille":true}],"points":[{"x":1,"y":0,"nom":"A"},{"x":1.901,"y":0,"nom":"β"},{"x":2.718,"y":0.718,"nom":""},{"x":1.341,"y":-0.266,"nom":""}]} },
+  ],
 };
