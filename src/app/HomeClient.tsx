@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { APP_SUBJECTS, SUBJECTS } from "@/lib/subjects";
 import dynamic from "next/dynamic";
 import { detectSubQuestions } from "@/lib/sub-questions";
+import { EXERCISE_PRICE_CREDITS } from "@/lib/exercise-price";
+import { loadExercisePass, saveExercisePass } from "@/lib/exercise-pass-client";
 import { createWebHistorySync } from "@/lib/history-client";
 import { archivePreview, questionsLabel } from "@/lib/archive-preview";
 import { useTranslation } from "@/components/LanguageProvider";
@@ -74,6 +76,8 @@ type Hint = {
   similarExam?: string | null;
   /** Réponse servie depuis le cache : aucun appel IA, rien n'a été débité. */
   cached?: boolean;
+  /** Crédits réellement débités pour cette réponse (exercice entier : tout sur la première). */
+  debitedCredits?: number;
 };
 
 // Un "groupe" = toutes les aides demandées pour UNE question (focus) donnée.
@@ -244,6 +248,11 @@ export default function HomeClient({
 
   // Détecte si l'énoncé contient plusieurs sous-questions.
   const subQuestions = useMemo(() => detectSubQuestions(exercise), [exercise]);
+  // Exercice entier déjà payé (passe gardé dans le navigateur) ?
+  const [exercisePaid, setExercisePaid] = useState(false);
+  useEffect(() => {
+    setExercisePaid(!!loadExercisePass(exercise));
+  }, [exercise]);
 
   // Identifie la "cible" courante : un focus explicite OU "Tout l'exercice".
   // (Plus de cas "default" séparé — on traite TOUJOURS l'exercice entier sauf
@@ -636,6 +645,8 @@ export default function HomeClient({
   async function askAllQuestions() {
     const FAN_LEVEL = 4 as const;
     if (subQuestions.length === 0) return;
+    // Prix fixe de l'exercice entier : payé à la première question, puis passe.
+    let pass = loadExercisePass(exercise);
     setLoading(true);
     setError(null);
     for (let i = 0; i < subQuestions.length; i++) {
@@ -659,9 +670,16 @@ export default function HomeClient({
             previousHints: [],
             focusQuestion: focusLabel,
             treatAll: false,
+            wholeExercise: true,
+            exercisePass: pass ?? undefined,
           }),
         });
         const data = await res.json();
+        if (typeof data.exercise_pass === "string" && data.exercise_pass) {
+          pass = data.exercise_pass;
+          saveExercisePass(exercise, data.exercise_pass);
+          setExercisePaid(true);
+        }
         if (!res.ok) {
           if (data.code === "no_credits") setNoCredits(true);
           setError(locale === "ar" ? `خطأ في ${focusLabel} : ${data.error ?? "غير معروف"}` : `Erreur sur ${focusLabel} : ${data.error ?? "inconnue"}`);
@@ -674,6 +692,7 @@ export default function HomeClient({
           usage: data.usage,
           similarExam: data.similar_exam ?? null,
           cached: data.cached === true,
+          debitedCredits: typeof data.debited_credits === "number" ? data.debited_credits : undefined,
         };
         setGroups((prev) => {
           const idx = prev.findIndex((g) => g.focusKey === focusLabel);
@@ -747,6 +766,7 @@ export default function HomeClient({
         mode: mode,
         similarExam: data.similar_exam ?? null,
         cached: data.cached === true,
+        debitedCredits: typeof data.debited_credits === "number" ? data.debited_credits : undefined,
       };
       setGroups((prev) => {
         const idx = prev.findIndex((g) => g.focusKey === currentKey);
@@ -1253,7 +1273,30 @@ export default function HomeClient({
               {/* Action Buttons & Progression */}
               <div className="mt-4 space-y-2.5">
 
-                {canSubmit && (
+                {canSubmit && mode === "correct" && treatAll && subQuestions.length >= 2 ? (
+                  exercisePaid ? (
+                    <div className="pill !font-semibold bg-brand/10 text-brand">
+                      <Coins size={14} weight="fill" />
+                      {locale === "ar"
+                        ? `التمرين مدفوع · يتبقى لك ${credits}`
+                        : `Exercice déjà payé · il t'en reste ${credits}`}
+                    </div>
+                  ) : credits >= EXERCISE_PRICE_CREDITS ? (
+                    <div className="pill !font-semibold bg-brand/10 text-brand">
+                      <Coins size={14} weight="fill" />
+                      {locale === "ar"
+                        ? `${EXERCISE_PRICE_CREDITS} أرصدة للتمرين كاملاً · يتبقى لك ${credits}`
+                        : `${EXERCISE_PRICE_CREDITS} crédits pour tout l'exercice · il t'en reste ${credits}`}
+                    </div>
+                  ) : (
+                    <Link href="/topup" className="press pill !font-semibold bg-rose/10 text-rose">
+                      <Coins size={14} weight="fill" />
+                      {locale === "ar"
+                        ? `التمرين كاملاً = ${EXERCISE_PRICE_CREDITS} أرصدة · لديك ${credits} · اشحن`
+                        : `Tout l'exercice = ${EXERCISE_PRICE_CREDITS} crédits · il t'en reste ${credits} · Recharger`}
+                    </Link>
+                  )
+                ) : canSubmit && (
                   credits > 0 ? (
                     <div className="pill !font-semibold bg-brand/10 text-brand">
                       <Coins size={14} weight="fill" />
@@ -1300,6 +1343,8 @@ export default function HomeClient({
                       ) : fanOutMode ? (
                         <button
                           onClick={() => askAllQuestions()}
+                          // Pas bloqué sans crédits : un corrigé vérifié d'annale reste gratuit,
+                          // le serveur refuse seulement ce qu'il faudrait payer.
                           disabled={loading || ocrLoading || !canSubmit}
                           className="btn-brand flex-1"
                         >
@@ -1519,7 +1564,7 @@ export default function HomeClient({
                                     <Recycle size={13} weight="bold" /> {locale === "ar" ? "مجاني" : "Gratuite"}
                                   </span>
                                 ) : (
-                                  h.usage && <UsageBadge usage={h.usage} variant="dark" />
+                                  h.usage && <UsageBadge usage={h.usage} variant="dark" credits={h.debitedCredits} />
                                 )}
                               </div>
                               <div className="prose max-w-none px-5 py-5 text-[15px] leading-relaxed text-ink sm:px-6 sm:pb-6">
