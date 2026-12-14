@@ -57,7 +57,7 @@ Ensuite, si la figure se place dans un repère, ajoute UN bloc de code \`\`\`fig
  "segments":[{"de":[0,0],"a":[1,2],"nom":"[OB]"}],
  "cercles":[{"c":[0,0],"r":2,"nom":"(Γ)"}]}
 \`\`\`
-Règles du bloc : nombres décimaux (pas de fraction ni de racine : 1.41, pas √2) ; « f » en fonction de x avec + - * / ^, ln, exp, sqrt, abs, sin, cos, tan, e, pi ; droite y = ax + b → {"a":…,"b":…}, droite verticale → {"x":…} ; asymptotes et tangentes en "pointille":true ; listes inutiles omises. Pas de bloc pour une figure hors repère que tu ne peux pas placer avec des coordonnées : les étapes écrites suffisent.`;
+Règles du bloc : nombres décimaux (pas de fraction ni de racine : 1.41, pas √2) ; « f » en fonction de x avec + - * / ^, ln, exp, sqrt, abs, sin, cos, tan, e, pi ; droite y = ax + b → {"a":…,"b":…}, droite verticale → {"x":…} ; courbe de la réciproque f⁻¹ → la courbe de f avec "reciproque":true ; asymptotes et tangentes en "pointille":true ; listes inutiles omises. Pas de bloc pour une figure hors repère que tu ne peux pas placer avec des coordonnées : les étapes écrites suffisent.`;
 
 export function buildSystemPrompt(
   subject: Subject,

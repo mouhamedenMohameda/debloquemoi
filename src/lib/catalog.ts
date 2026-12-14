@@ -8,6 +8,8 @@
 import "server-only";
 
 import { replaceFigureBlocks } from "./figure";
+import { withAnnaleFigures } from "./sub-questions";
+import { FIGURES_ANNALES } from "@/data/figures-annales";
 
 const BASE = process.env.RAG_SERVICE_URL ?? "http://127.0.0.1:8001";
 const S2S_KEY = process.env.RAG_S2S_KEY ?? "";
@@ -74,6 +76,12 @@ function drawn(text: string | null): string | null {
   return text && text.includes("```") ? replaceFigureBlocks(text).text : text;
 }
 
+/** Correction d'une annale : figures relues ajoutées (FIGURES_ANNALES=on), puis dessinées. */
+function drawnCorrection(id: string | undefined, text: string | null): string | null {
+  const on = (process.env.FIGURES_ANNALES ?? "off").trim().toLowerCase() === "on";
+  return drawn(on && id ? withAnnaleFigures(text, FIGURES_ANNALES[id]) : text);
+}
+
 export async function analyzeExercise(filiere: string, text: string, statement?: string): Promise<AnalyzeResult> {
   if (!S2S_KEY) throw new CatalogError(500, "RAG_S2S_KEY non configurée côté Next.js.");
   const res = await fetch(`${BASE}/catalog/analyze`, {
@@ -87,7 +95,7 @@ export async function analyzeExercise(filiere: string, text: string, statement?:
     throw new CatalogError(res.status, t || res.statusText);
   }
   const out = (await res.json()) as AnalyzeResult;
-  if (out.exercise) out.exercise = { ...out.exercise, enonce: drawn(out.exercise.enonce) ?? "", correction: drawn(out.exercise.correction) };
+  if (out.exercise) out.exercise = { ...out.exercise, enonce: drawn(out.exercise.enonce) ?? "", correction: drawnCorrection(out.exercise.id, out.exercise.correction) };
   return out;
 }
 
@@ -138,6 +146,6 @@ export async function searchExercises(
     throw new CatalogError(res.status, t || res.statusText);
   }
   const out = (await res.json()) as SearchResult;
-  out.results = (out.results ?? []).map((r) => ({ ...r, enonce: drawn(r.enonce) ?? "", correction: drawn(r.correction) }));
+  out.results = (out.results ?? []).map((r) => ({ ...r, enonce: drawn(r.enonce) ?? "", correction: drawnCorrection(r.id, r.correction) }));
   return out;
 }

@@ -478,3 +478,82 @@ export function replaceSections(answer: string, redo: string, keys: string[]): s
     .filter((t, i) => i > 0 || t)
     .join("\n\n");
 }
+
+/**
+ * Lignes de chaque question d'un corrigé rédigé (étiquettes en gras), avec la
+ * partie en préfixe quand le corrigé a des « **Partie A** » : « A.2.b ».
+ * `start`/`end` = première et dernière ligne de la section (index de ligne).
+ */
+export function correctionIndex(correction: string): { key: string; start: number; end: number }[] {
+  const lines = (correction ?? "").split("\n");
+  const out: { key: string; start: number; end: number }[] = [];
+  let parent: string | null = null;
+  let partie: string | null = null;
+  let inFence = false;
+  const close = (i: number) => {
+    const last = out[out.length - 1];
+    if (last && last.end < 0) {
+      let e = i - 1;
+      while (e > last.start && !lines[e].trim()) e--;
+      last.end = e;
+    }
+  };
+  lines.forEach((line, i) => {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    const m = inFence ? null : CORR_LABEL.exec(line.trim());
+    if (!m) return;
+    let label = m[1].replace(/\^\s*\\?circ/g, "°").replace(/º/g, "°").trim();
+    const p = /^Partie\s+([A-Z]|[IVX]+|\d)\b/i.exec(label);
+    if (p) {
+      close(i);
+      partie = p[1].toUpperCase();
+      parent = null;
+      return;
+    }
+    // « **II. 1. a)** » : partie en chiffres romains devant la question.
+    const r = /^([IVX]+)\s*[.)-]\s*(?=\d)/.exec(label);
+    if (r) {
+      partie = r[1];
+      label = label.slice(r[0].length);
+    }
+    let key: string | null = null;
+    let n: RegExpExecArray | null;
+    if ((n = CORR_NUM.exec(label))) {
+      parent = String(Number(n[1]));
+      key = n[2] ? `${parent}.${n[2]}` : parent;
+    } else if ((n = CORR_DOTTED.exec(label))) {
+      parent = String(Number(n[1]));
+      key = `${parent}.${Number(n[2])}`;
+    } else if ((n = CORR_SUB.exec(label)) && parent) {
+      key = `${parent}.${n[1]}`;
+    }
+    if (!key) return;
+    close(i);
+    out.push({ key: partie ? `${partie}.${key}` : key, start: i, end: -1 });
+  });
+  close(lines.length);
+  return out;
+}
+
+export type AnnaleFigure = { apres: string; figure: Record<string, unknown> };
+
+/**
+ * Correction avec les blocs ```figure de `figures` insérés à la fin de la
+ * section de leur question (`apres`). Le texte de la correction est gardé tel quel.
+ */
+export function withAnnaleFigures(correction: string | null, figures: AnnaleFigure[] | undefined): string | null {
+  if (!correction || !figures?.length) return correction;
+  const lines = correction.split("\n");
+  const index = correctionIndex(correction);
+  // De la fin vers le début : une insertion ne décale pas les suivantes.
+  const at = figures
+    // Une question qui apparaît deux fois est ambiguë : pas de figure plutôt qu'au mauvais endroit.
+    .map((f) => {
+      const found = index.filter((s) => s.key === f.apres);
+      return { f, sec: found.length === 1 ? found[0] : undefined };
+    })
+    .filter((x): x is { f: AnnaleFigure; sec: { key: string; start: number; end: number } } => !!x.sec)
+    .sort((a, b) => b.sec.end - a.sec.end);
+  for (const { f, sec } of at) lines.splice(sec.end + 1, 0, "", "```figure", JSON.stringify(f.figure), "```");
+  return lines.join("\n");
+}
