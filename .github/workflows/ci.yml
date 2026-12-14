@@ -20,3 +20,24 @@ jobs:
           # Clé factice : le build ne fait pas d'appel réel, mais certains
           # modules lisent l'env à l'import.
           GROQ_API_KEY: ci-dummy-key
+
+  latex:
+    # Test « rendu fidèle » : chaque formule des annales (rag-service) doit
+    # sortir du nettoyeur LaTeX exactement comme elle y est entrée.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: mouhamedenMohameda/rag-service
+          path: rag-service
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python3 scripts/export-annales.py rag-service/content > "$RUNNER_TEMP/annales.json"
+      - run: node --test src/lib/latex-sanitize.test.ts
+        env:
+          ANNALES_JSON: ${{ runner.temp }}/annales.json

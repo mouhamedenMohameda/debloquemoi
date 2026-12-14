@@ -67,7 +67,9 @@ export function hintCacheKey(k: HintCacheKeyInput): string {
   const payload = {
     // v2 : prompts « TA TÂCHE » + validation LaTeX/couverture — les réponses
     // générées avec les anciens prompts ne sont plus resservies.
-    v: 2,
+    // v3 : le texte mis en cache avant v3 a perdu ses `;` dans les formules
+    // (« [20 ; 60] » → « [2060] ») : on ne le ressert plus.
+    v: 3,
     ex: k.exerciseId ? `id:${k.exerciseId}` : `txt:${normalizeText(k.exercise)}`,
     subj: k.subjectId,
     chap: k.chapterId ?? "",
