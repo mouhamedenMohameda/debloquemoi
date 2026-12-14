@@ -51,7 +51,7 @@ export function HistoryDrawer({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View className="flex-1 flex-row" style={{ backgroundColor: "rgba(20,19,43,0.3)" }}>
+      <View className="flex-1 flex-row" style={{ backgroundColor: "rgba(27,27,31,0.3)" }}>
         <Pressable className="flex-1" onPress={onClose} accessibilityLabel={t.common.close} />
         <View
           className="w-[88%] max-w-[400px] bg-background"
@@ -59,11 +59,11 @@ export function HistoryDrawer({
         >
           <View className="flex-row items-center justify-between px-5 pb-3 pt-5">
             <View className="flex-1 flex-row items-center gap-2.5">
-              <View className="h-10 w-10 items-center justify-center rounded-2xl" style={{ backgroundColor: "rgba(91,77,255,0.1)" }}>
+              <View className="h-10 w-10 items-center justify-center rounded-2xl" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
                 <ClockCounterClockwise size={22} weight="duotone" color={colors.brand} />
               </View>
               <Text className="text-lg font-bold text-ink">{noEmoji(t.home.historyTitle)}</Text>
-              <View className="rounded-full px-2 py-1" style={{ backgroundColor: "rgba(20,19,43,0.05)" }}>
+              <View className="rounded-full px-2 py-1" style={{ backgroundColor: "rgba(27,27,31,0.05)" }}>
                 <Text className="text-xs font-semibold text-muted">{list.length}</Text>
               </View>
             </View>
@@ -84,7 +84,7 @@ export function HistoryDrawer({
           <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 24, gap: 8 }}>
             {list.length === 0 ? (
               <View className="items-center px-5 py-14">
-                <View className="mb-3 h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: "rgba(20,19,43,0.05)" }}>
+                <View className="mb-3 h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: "rgba(27,27,31,0.05)" }}>
                   <ClockCounterClockwise size={28} weight="duotone" color={colors.muted} />
                 </View>
                 <Text className="text-center text-sm text-muted">{noEmoji(t.home.historyEmpty)}</Text>
@@ -99,12 +99,12 @@ export function HistoryDrawer({
                   <View
                     key={s.id}
                     className="flex-row overflow-hidden rounded-[20px] bg-white/90"
-                    style={[shadowSoft, { borderWidth: 1, borderColor: active ? "rgba(91,77,255,0.4)" : colors.line }]}
+                    style={[shadowSoft, { borderWidth: 1, borderColor: active ? "rgba(194,65,12,0.4)" : colors.line }]}
                   >
                     <Pressable onPress={() => onOpen(s)} className="flex-1 flex-row items-start gap-3 px-3.5 py-3 active:opacity-80">
                       <View
                         className="mt-0.5 h-9 w-9 items-center justify-center rounded-xl"
-                        style={{ backgroundColor: explain ? "rgba(255,181,71,0.2)" : "rgba(91,77,255,0.1)" }}
+                        style={{ backgroundColor: explain ? "rgba(255,210,63,0.2)" : "rgba(194,65,12,0.1)" }}
                       >
                         {explain ? <Checks size={18} weight="bold" color="#d97706" /> : <Lightbulb size={18} weight="fill" color={colors.brand} />}
                       </View>

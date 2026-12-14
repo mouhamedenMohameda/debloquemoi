@@ -66,7 +66,7 @@ export default function Referrals() {
         <>
           {/* Code */}
           <View className="mt-6 overflow-hidden rounded-2xl border border-slate-200" style={cardShadow}>
-            <LinearGradient colors={["#eef2ff", "#ffffff", "#ecfdf5"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 20 }}>
+            <LinearGradient colors={["#fff1e6", "#ffffff", "#fff8d6"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 20 }}>
               <Text className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t.referrals.yourCode}</Text>
               {code ? (
                 <>

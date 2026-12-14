@@ -51,9 +51,9 @@ type TopupRequest = {
 };
 
 const STATUS = {
-  pending: { Icon: ClockCountdown, bg: "rgba(255,181,71,0.2)", fg: "#b45309" },
-  approved: { Icon: CheckCircle, bg: "rgba(0,194,168,0.15)", fg: "#0f766e" },
-  rejected: { Icon: XCircle, bg: "rgba(255,107,139,0.1)", fg: colors.rose },
+  pending: { Icon: ClockCountdown, bg: "rgba(255,210,63,0.2)", fg: "#b45309" },
+  approved: { Icon: CheckCircle, bg: "rgba(21,127,59,0.15)", fg: "#166534" },
+  rejected: { Icon: XCircle, bg: "rgba(180,35,24,0.1)", fg: colors.rose },
 } as const;
 
 function fmtDate(iso: string | null, locale: string): string {
@@ -223,13 +223,13 @@ export default function Topup() {
                       {p.credits}
                     </Text>
                     <Text className={`text-[11px] font-semibold ${on ? "text-white/80" : "text-muted"}`}>{ar ? "رصيد" : "crédits"}</Text>
-                    <View className="mt-3 rounded-full px-2.5 py-1" style={{ backgroundColor: on ? "rgba(255,255,255,0.2)" : "rgba(91,77,255,0.1)" }}>
+                    <View className="mt-3 rounded-full px-2.5 py-1" style={{ backgroundColor: on ? "rgba(255,255,255,0.2)" : "rgba(194,65,12,0.1)" }}>
                       <Text className={`text-sm font-bold ${on ? "text-white" : "text-brand"}`}>
                         {p.price_mru} {t.common.mru}
                       </Text>
                     </View>
                     {saving > 0 ? (
-                      <Text className={`mt-1.5 text-[11px] font-bold ${on ? "text-white" : "text-teal-600"}`}>−{saving}%</Text>
+                      <Text className={`mt-1.5 text-[11px] font-bold ${on ? "text-white" : "text-green-700"}`}>−{saving}%</Text>
                     ) : null}
                   </View>
                 );
@@ -268,7 +268,7 @@ export default function Topup() {
                   <Text className="ms-auto text-base font-bold tracking-wider text-ink" style={{ fontFamily: MONO, fontWeight: "700" }}>
                     {c.value}
                   </Text>
-                  {copied === c.value ? <Check size={18} weight="bold" color="#0d9488" /> : <CopySimple size={18} color={colors.muted} />}
+                  {copied === c.value ? <Check size={18} weight="bold" color="#15803d" /> : <CopySimple size={18} color={colors.muted} />}
                 </Surface>
               </Pressable>
             ))}
@@ -279,7 +279,7 @@ export default function Topup() {
             <Pressable
               onPress={pickProof}
               className="items-center justify-center rounded-[22px] p-6"
-              style={{ borderWidth: 2, borderStyle: "dashed", borderColor: "rgba(91,77,255,0.25)", backgroundColor: "rgba(91,77,255,0.05)" }}
+              style={{ borderWidth: 2, borderStyle: "dashed", borderColor: "rgba(194,65,12,0.25)", backgroundColor: "rgba(194,65,12,0.05)" }}
             >
               {asset ? (
                 <Image
@@ -299,15 +299,15 @@ export default function Topup() {
           </View>
 
           {error ? (
-            <View className="flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(255,107,139,0.1)" }}>
+            <View className="flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(180,35,24,0.1)" }}>
               <WarningCircle size={18} weight="fill" color={colors.rose} />
               <Text className="flex-1 text-sm font-medium" style={{ color: "#be123c" }}>{error}</Text>
             </View>
           ) : null}
           {success ? (
-            <View className="flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(0,194,168,0.12)" }}>
-              <CheckCircle size={18} weight="fill" color="#0f766e" />
-              <Text className="flex-1 text-sm font-medium text-teal-700">{success}</Text>
+            <View className="flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(21,127,59,0.12)" }}>
+              <CheckCircle size={18} weight="fill" color="#166534" />
+              <Text className="flex-1 text-sm font-medium text-green-800">{success}</Text>
             </View>
           ) : null}
 

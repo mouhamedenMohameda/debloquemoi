@@ -11,8 +11,8 @@ export default function ForgotPassword() {
   const { t, locale } = useTranslation();
   const ar = locale === "ar";
   const msg = ar
-    ? "السلام عليكم، نسيت كلمة مرور حسابي في Débloque-moi. رقمي : "
-    : "Bonjour, j'ai oublié mon mot de passe Débloque-moi. Mon numéro : ";
+    ? "السلام عليكم، نسيت كلمة مرور حسابي في BacUp. رقمي : "
+    : "Bonjour, j'ai oublié mon mot de passe BacUp. Mon numéro : ";
   return (
     <AuthShell
       icon={<Key size={32} weight="fill" color="#fff" />}

@@ -102,7 +102,7 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
       </View>
 
       {error ? (
-        <View className="mt-3 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(255,107,139,0.1)" }}>
+        <View className="mt-3 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(180,35,24,0.1)" }}>
           <Text className="text-sm font-medium" style={{ color: "#be123c" }}>{error}</Text>
         </View>
       ) : null}
@@ -120,7 +120,7 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
           {res.results.map((h) => (
             <Surface key={h.id} className="p-4">
               <View className="flex-row items-start gap-3">
-                <View className="h-10 w-10 items-center justify-center rounded-2xl" style={{ backgroundColor: "rgba(91,77,255,0.1)" }}>
+                <View className="h-10 w-10 items-center justify-center rounded-2xl" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
                   <FileText size={21} weight="duotone" color={colors.brand} />
                 </View>
                 <View className="min-w-0 flex-1">
@@ -140,9 +140,9 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
                 {h.correction ? (
                   <PillButton
                     active={open[h.id] === "correction"}
-                    activeBg="#0d9488"
-                    bg="rgba(0,194,168,0.15)"
-                    fg="#0f766e"
+                    activeBg="#15803d"
+                    bg="rgba(21,127,59,0.15)"
+                    fg="#166534"
                     onPress={() => toggle(h.id, "correction")}
                   >
                     {(c) => (

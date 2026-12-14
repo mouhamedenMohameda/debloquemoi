@@ -31,8 +31,8 @@ export default function RequestAccount() {
     const n = name.trim();
     const p = phone.trim();
     const lines = ar
-      ? ["السلام عليكم، أريد حسابا في Débloque-moi.", n && `الاسم : ${n}`, `واتساب : ${p}`, filiere && `الشعبة : ${filiere}`]
-      : ["Bonjour, je voudrais un compte Débloque-moi.", n && `Nom : ${n}`, `WhatsApp : ${p}`, filiere && `Série : ${filiere}`];
+      ? ["السلام عليكم، أريد حسابا في BacUp.", n && `الاسم : ${n}`, `واتساب : ${p}`, filiere && `الشعبة : ${filiere}`]
+      : ["Bonjour, je voudrais un compte BacUp.", n && `Nom : ${n}`, `WhatsApp : ${p}`, filiere && `Série : ${filiere}`];
     void Linking.openURL(whatsappContactUrl(lines.filter(Boolean).join("\n")));
   }
 

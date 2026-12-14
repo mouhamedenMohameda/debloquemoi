@@ -201,13 +201,13 @@ export default function Annales() {
                 >
                   <Surface
                     className="items-center gap-3 px-4 py-7"
-                    style={selected ? { borderColor: "rgba(91,77,255,0.5)", borderWidth: 2 } : undefined}
+                    style={selected ? { borderColor: "rgba(194,65,12,0.5)", borderWidth: 2 } : undefined}
                   >
                     <View
                       className="h-14 w-14 items-center justify-center rounded-[19px]"
-                      style={{ backgroundColor: f === "C" ? "rgba(91,77,255,0.1)" : "rgba(0,194,168,0.15)" }}
+                      style={{ backgroundColor: f === "C" ? "rgba(194,65,12,0.1)" : "rgba(21,127,59,0.15)" }}
                     >
-                      <Ico size={28} weight="duotone" color={f === "C" ? colors.brand : "#0d9488"} />
+                      <Ico size={28} weight="duotone" color={f === "C" ? colors.brand : "#15803d"} />
                     </View>
                     <Text className="text-2xl font-extrabold text-ink">{ar ? `شعبة ${f}` : `Série ${f}`}</Text>
                     <Text className="text-xs text-muted">
@@ -241,7 +241,7 @@ export default function Annales() {
       {/* En-tête */}
       <View className="flex-row items-center justify-between gap-3">
         <View className="flex-row items-center gap-3">
-          <View className="h-12 w-12 items-center justify-center rounded-[17px]" style={{ backgroundColor: "rgba(91,77,255,0.1)" }}>
+          <View className="h-12 w-12 items-center justify-center rounded-[17px]" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
             <BookOpenText size={26} weight="duotone" color={colors.brand} />
           </View>
           <Text className="text-2xl font-extrabold text-ink">{ar ? "حولياتي" : "Mes annales"}</Text>
@@ -266,7 +266,7 @@ export default function Annales() {
           disabled={busy !== null}
           onPress={() => void pick("camera")}
           className="items-center gap-3 rounded-[22px] px-4 py-8 active:scale-[0.98]"
-          style={{ borderWidth: 2, borderStyle: "dashed", borderColor: "rgba(91,77,255,0.25)", backgroundColor: "rgba(91,77,255,0.04)" }}
+          style={{ borderWidth: 2, borderStyle: "dashed", borderColor: "rgba(194,65,12,0.25)", backgroundColor: "rgba(194,65,12,0.04)" }}
         >
           <View style={{ shadowColor: colors.brand, shadowOpacity: 0.6, shadowRadius: 14, shadowOffset: { width: 0, height: 10 }, elevation: 6 }}>
             <BrandGradient style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center" }}>
@@ -310,7 +310,7 @@ export default function Annales() {
                 minHeight: text ? 190 : 110,
                 backgroundColor: focused ? "#fff" : colors.field,
                 borderWidth: 1.5,
-                borderColor: focused ? "rgba(91,77,255,0.5)" : "transparent",
+                borderColor: focused ? "rgba(194,65,12,0.5)" : "transparent",
               },
               { outlineStyle: "none" } as object,
             ]}
@@ -340,7 +340,7 @@ export default function Annales() {
           {result.status === "not_published" ? (
             <StatusCard
               icon={<Hourglass size={28} weight="duotone" color="#d97706" />}
-              tint="rgba(255,181,71,0.2)"
+              tint="rgba(255,210,63,0.2)"
               title={ar ? "الحوليات غير متوفرة بعد" : "Annales pas encore disponibles"}
             >
               {ar
@@ -352,7 +352,7 @@ export default function Annales() {
           {result.status === "unknown" ? (
             <StatusCard
               icon={<Question size={28} weight="duotone" color={colors.muted} />}
-              tint="rgba(20,19,43,0.05)"
+              tint="rgba(27,27,31,0.05)"
               title={ar ? "لم نتعرف على هذا التمرين" : "Exercice non reconnu"}
             >
               {ar ? "تأكد من النص المقروء، أو اطلب مساعدة الذكاء الاصطناعي." : "Vérifie le texte lu, ou demande l'aide de l'IA."}
@@ -363,7 +363,7 @@ export default function Annales() {
             <>
               <Surface className="p-5">
                 <View className="flex-row items-center gap-1.5">
-                  <View className="rounded-full px-2 py-1" style={{ backgroundColor: "rgba(91,77,255,0.1)" }}>
+                  <View className="rounded-full px-2 py-1" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
                     <Text className="text-xs font-semibold text-brand">{ar ? `شعبة ${filiere}` : `Série ${filiere}`}</Text>
                   </View>
                   <Text className="text-xs font-semibold text-muted">
@@ -384,10 +384,10 @@ export default function Annales() {
               </Surface>
 
               {result.exercise ? (
-                <Surface className="p-5" style={{ borderColor: "rgba(0,194,168,0.3)", borderWidth: 1 }}>
+                <Surface className="p-5" style={{ borderColor: "rgba(21,127,59,0.3)", borderWidth: 1 }}>
                   <View className="flex-row items-start gap-3">
-                    <View className="h-11 w-11 items-center justify-center rounded-2xl" style={{ backgroundColor: "rgba(0,194,168,0.15)" }}>
-                      <SealCheck size={24} weight="fill" color="#0d9488" />
+                    <View className="h-11 w-11 items-center justify-center rounded-2xl" style={{ backgroundColor: "rgba(21,127,59,0.15)" }}>
+                      <SealCheck size={24} weight="fill" color="#15803d" />
                     </View>
                     <View className="min-w-0 flex-1">
                       <Text className="font-bold text-ink">
@@ -485,7 +485,7 @@ function StatusCard({ icon, tint, title, children }: { icon: ReactNode; tint: st
 
 function ErrorNote({ message }: { message: string }) {
   return (
-    <View className="flex-row items-center gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(255,107,139,0.1)" }}>
+    <View className="flex-row items-center gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(180,35,24,0.1)" }}>
       <WarningCircle size={18} weight="fill" color={colors.rose} />
       <Text className="flex-1 text-sm font-medium" style={{ color: "#be123c" }}>{message}</Text>
     </View>
