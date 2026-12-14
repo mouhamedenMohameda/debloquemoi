@@ -144,9 +144,9 @@ export default function Annales() {
         return;
       }
     }
-    // Recadrage proposé (un seul exercice = meilleure reconnaissance) et
-    // qualité réduite : envoi plus rapide, lecture moins chère.
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], base64: true, quality: 0.6, allowsEditing: true };
+    // Qualité réduite : envoi plus rapide, lecture moins chère. Pas d'écran
+    // de retouche après la photo, comme sur le site.
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], base64: true, quality: 0.6 };
     const r = source === "camera" ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (r.canceled || !r.assets?.[0]?.base64) return;
     const asset = r.assets[0];
