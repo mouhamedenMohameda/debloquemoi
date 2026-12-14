@@ -189,3 +189,33 @@ test("« b) » mal lu « 6) » en tête de ligne n'invente pas une question 6", 
   const s = "1° a) Calculer.\nb) Montrer.\n2° a) Étudier.\n6) Conclure.\n3° Tracer.";
   assert.deepEqual(keysOf(s).includes("6"), false);
 });
+
+// --- Texte lu d'un seul bloc, et « b) » lu « 6) » (banc d'extraction, déc. 2026) ---
+
+test("un seul bloc : « 1. a) » reste ensemble et chaque question est trouvée", () => {
+  const s = "Exercice 3 (5 points) Soit f la fonction. 1. a) Justifier. b) Calculer f. 2. a) Montrer. b) Étudier. c) Dresser le tableau.";
+  assert.deepEqual(keysOf(layoutStatement(s)), ["1.a", "1.b", "2.a", "2.b", "2.c"]);
+  assert.match(layoutStatement(s), /\n\n1\. a\) Justifier/);
+});
+
+test("un seul bloc : la question 1 commence après « (4 points) »", () => {
+  const s = "Exercice 2 (4 points) 1. On considère g. a) Dresser le tableau. b) Montrer. 2. Calculer f.";
+  assert.deepEqual(keysOf(layoutStatement(s)), ["1.a", "1.b", "2"]);
+});
+
+test("un seul bloc : parties « I. » et « II. » séparées", () => {
+  const s = "Exercice 5 (5 points) I. Soit u la fonction. 1. Étudier u. 2. En déduire le signe. II. On considère g. 1. a) Calculer. b) Montrer. 2. a) Montrer. b) Dresser.";
+  assert.deepEqual(keysOf(layoutStatement(s)), ["1", "2", "1.a", "1.b", "2.a", "2.b"]);
+});
+
+test("« b) » lu « 6) » après « a) » redevient « b) »", () => {
+  const s = "1. a) Calculer.\n\n6) Montrer.\n\n2. a) Dresser.\n\n6) Construire.";
+  const l = layoutStatement(s);
+  assert.equal((l.match(/^b\)/gmu) ?? []).length, 2);
+  assert.deepEqual(keysOf(l), ["1.a", "1.b", "2.a", "2.b"]);
+});
+
+test("une vraie question 6 après la 5 n'est pas changée", () => {
+  const s = "5. a) Calculer.\n\n6) Conclure.";
+  assert.match(layoutStatement(s), /^6\) Conclure/mu);
+});
