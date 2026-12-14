@@ -562,3 +562,52 @@ export async function updateBacFiliere(
   });
   return jsonOrThrow(res);
 }
+
+// ─── Historique des exercices (partagé entre le site et l'appli) ─────────────
+
+/** Session d'historique telle que le site et l'appli la manipulent (JSON libre côté serveur). */
+export type HistorySessionPayload = Record<string, unknown> & { id: string };
+
+export async function historyList(jwt: string): Promise<{ sessions: HistorySessionPayload[] }> {
+  const res = await fetch(`${BASE}/api/history/sessions`, {
+    headers: authHeaders(jwt),
+    cache: "no-store",
+  });
+  return jsonOrThrow(res);
+}
+
+export async function historyPut(
+  jwt: string,
+  id: string,
+  session: unknown,
+): Promise<{ ok: true; applied: boolean }> {
+  const res = await fetch(`${BASE}/api/history/sessions/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { ...authHeaders(jwt), "Content-Type": "application/json" },
+    body: JSON.stringify(session),
+    cache: "no-store",
+  });
+  return jsonOrThrow(res);
+}
+
+export async function historyDelete(jwt: string, id: string): Promise<{ ok: true }> {
+  const res = await fetch(`${BASE}/api/history/sessions/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: authHeaders(jwt),
+    cache: "no-store",
+  });
+  return jsonOrThrow(res);
+}
+
+export async function historyImport(
+  jwt: string,
+  sessions: unknown[],
+): Promise<{ imported: number; skipped: number; sessions: HistorySessionPayload[] }> {
+  const res = await fetch(`${BASE}/api/history/sessions/import`, {
+    method: "POST",
+    headers: { ...authHeaders(jwt), "Content-Type": "application/json" },
+    body: JSON.stringify({ sessions }),
+    cache: "no-store",
+  });
+  return jsonOrThrow(res);
+}
