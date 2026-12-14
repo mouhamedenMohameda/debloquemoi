@@ -24,6 +24,7 @@ const PUBLIC_PATHS = new Set<string>([
   "/forgot-password",
   "/landing",
   "/bac",
+  "/confidentialite",
 ]);
 
 // Préfixes publics (assets, internals Next, API routes, etc.).

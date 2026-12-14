@@ -280,7 +280,12 @@ function Footer() {
     <footer className="px-5 pb-10">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 border-t border-[var(--line)] pt-8 text-sm text-muted sm:flex-row">
         <Logo small />
-        <span>© {new Date().getFullYear()} BacUp</span>
+        <span className="flex items-center gap-4">
+          <Link href="/confidentialite" className="hover:text-ink">
+            Confidentialité
+          </Link>
+          <span>© {new Date().getFullYear()} BacUp</span>
+        </span>
       </div>
     </footer>
   );
