@@ -149,7 +149,7 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
               </div>
               {open[h.id] && (
                 <div className="animate-in mt-3 rounded-2xl bg-[#fff8ef] p-4">
-                  <MathText text={open[h.id] === "correction" ? h.correction ?? "" : h.enonce} />
+                  <MathText copie text={open[h.id] === "correction" ? h.correction ?? "" : h.enonce} />
                 </div>
               )}
             </div>

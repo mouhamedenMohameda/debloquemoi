@@ -79,6 +79,8 @@ export function hintCacheKey(k: HintCacheKeyInput): string {
   const payload = {
     // v2 : prompts « TA TÂCHE » + validation LaTeX/couverture — les réponses
     // générées avec les anciens prompts ne sont plus resservies.
+    // v3 : le texte mis en cache avant v3 a perdu ses `;` dans les formules
+    // (« [20 ; 60] » → « [2060] ») : on ne le ressert plus.
     // v4 : clé « même exercice », copie liée à l'élève, corrigé dans la clé.
     v: 4,
     ex: k.exerciseId

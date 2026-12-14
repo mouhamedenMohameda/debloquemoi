@@ -68,7 +68,7 @@ function Occurrence({ o }: { o: ChapterViewData["notions"][number]["occurrences"
       </button>
       {open && (
         <div className="animate-in border-t border-[var(--line)] bg-white px-4 py-4">
-          <MathText text={o.enonce || (ar ? "_النص غير متوفر._" : "_Énoncé indisponible._")} />
+          <MathText copie text={o.enonce || (ar ? "_النص غير متوفر._" : "_Énoncé indisponible._")} />
           {o.correction ? (
             <div className="mt-3">
               <button
@@ -82,7 +82,7 @@ function Occurrence({ o }: { o: ChapterViewData["notions"][number]["occurrences"
               </button>
               {showCorrection && (
                 <div className="animate-in mt-3 rounded-2xl bg-[#fff8ef] p-4">
-                  <MathText text={o.correction} />
+                  <MathText copie text={o.correction} />
                 </div>
               )}
             </div>
