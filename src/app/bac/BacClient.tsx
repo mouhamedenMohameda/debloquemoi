@@ -5,6 +5,7 @@
  * bac sur les mêmes notions.
  *
  *   1. Série (C / D) — demandée une seule fois, enregistrée dans le profil.
+ *   1b. Recherche écrite, ou parcours des annales par année et session (BacBrowse).
  *   2. Photo → texte (via /api/ocr, image compressée avant l'envoi), modifiable.
  *   3. Résultat (/api/bac/analyze, gratuit) :
  *        - sujet de bac reconnu → sa correction validée ;
@@ -19,6 +20,7 @@ import { useRouter } from "next/navigation";
 
 import { ChapterView, type ChapterViewData } from "@/components/ChapterView";
 import { MathText } from "@/components/MathText";
+import { BacBrowse } from "./BacBrowse";
 import { BacSearch } from "./BacSearch";
 import {
   ArrowRight,
@@ -298,6 +300,9 @@ export function BacClient({
 
       {/* Recherche */}
       <BacSearch filiere={filiere} />
+
+      {/* Parcourir : année → session → exercice */}
+      <BacBrowse filiere={filiere} />
 
       {/* Photo / énoncé */}
       <section className="surface mt-4 p-4 sm:p-5">
