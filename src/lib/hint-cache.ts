@@ -4,7 +4,11 @@
  *
  * Clé = empreinte de tout ce qui détermine la réponse :
  *   - l'exercice : son id s'il est reconnu dans les annales (toutes les photos
- *     d'un même sujet partagent alors le cache), sinon le texte normalisé ;
+ *     d'un même sujet partagent alors le cache), sinon son id « même exercice »
+ *     (voir exercise-match.ts), sinon le texte normalisé ;
+ *   - en mode explication, l'élève : une explication bâtie sur la copie d'un
+ *     élève n'est jamais resservie à un autre ;
+ *   - le corrigé vérifié lui-même : s'il est modifié, le cache est renouvelé ;
  *   - le niveau, le mode (correction / explication), la question ciblée,
  *     « traiter tout », les indices précédents, la correction de l'élève ;
  *   - la matière, le chapitre, la source de vérité (vérifiée / IA) et le
@@ -24,7 +28,13 @@ const TIMEOUT_MS = 2500;
 
 export type HintCacheKeyInput = {
   exerciseId: string | null;
+  /** Id « même exercice » (rag-service /exercises/resolve), hors annales. */
+  canonId?: string | null;
   exercise: string;
+  /** Mode explication : l'élève à qui appartient la copie. */
+  userScope?: string;
+  /** Texte du corrigé vérifié/non officiel sur lequel la réponse s'appuie. */
+  verifiedCorrection?: string | null;
   subjectId: string;
   chapterId?: string;
   level: number;
@@ -43,6 +53,8 @@ export type CachedHint = {
   model: string;
   created_at: string;
   hits: number;
+  /** Tokens de la génération d'origine (0 si inconnu). */
+  usage_total?: number;
 };
 
 /** Normalise un texte pour que les variations sans importance (espaces, casse) partagent la clé. */
@@ -69,8 +81,17 @@ export function hintCacheKey(k: HintCacheKeyInput): string {
     // générées avec les anciens prompts ne sont plus resservies.
     // v3 : le texte mis en cache avant v3 a perdu ses `;` dans les formules
     // (« [20 ; 60] » → « [2060] ») : on ne le ressert plus.
-    v: 3,
-    ex: k.exerciseId ? `id:${k.exerciseId}` : `txt:${normalizeText(k.exercise)}`,
+    // v4 : clé « même exercice », copie liée à l'élève, corrigé dans la clé.
+    v: 4,
+    ex: k.exerciseId
+      ? `id:${k.exerciseId}`
+      : k.canonId
+        ? `same:${k.canonId}`
+        : `txt:${normalizeText(k.exercise)}`,
+    who: k.mode === "explain" ? (k.userScope ?? "") : "",
+    vc: k.verifiedCorrection
+      ? createHash("sha256").update(normalizeText(k.verifiedCorrection)).digest("hex").slice(0, 16)
+      : "",
     subj: k.subjectId,
     chap: k.chapterId ?? "",
     lvl: k.level,
@@ -86,10 +107,10 @@ export function hintCacheKey(k: HintCacheKeyInput): string {
   return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
 }
 
-async function call(method: "GET" | "PUT", key: string, body?: unknown): Promise<Response | null> {
+async function call(method: "GET" | "PUT", key: string, body?: unknown, query = ""): Promise<Response | null> {
   if (!S2S_KEY) return null;
   try {
-    return await fetch(`${BASE}/cache/hints/${key}`, {
+    return await fetch(`${BASE}/cache/hints/${key}${query}`, {
       method,
       headers: { "X-Api-Key": S2S_KEY, ...(body ? { "Content-Type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
@@ -102,8 +123,9 @@ async function call(method: "GET" | "PUT", key: string, body?: unknown): Promise
   }
 }
 
-export async function getCachedHint(key: string): Promise<CachedHint | null> {
-  const r = await call("GET", key);
+/** `peek` : lecture sans compter une réutilisation (période d'observation). */
+export async function getCachedHint(key: string, opts: { peek?: boolean } = {}): Promise<CachedHint | null> {
+  const r = await call("GET", key, undefined, opts.peek ? "?peek=1" : "");
   if (!r) return null;
   if (r.status === 404) return null;
   if (!r.ok) {
