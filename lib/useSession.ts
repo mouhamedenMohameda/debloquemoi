@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { authApi, ApiError, onUnauthenticated } from "./api";
 import { clearToken, loadToken, saveToken } from "./auth";
 
@@ -36,7 +36,7 @@ type MeResponse = {
   auth_disabled?: boolean;
 };
 
-export function useSession() {
+function useSessionState() {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -98,5 +98,25 @@ export function useSession() {
     setUser(null);
   }, []);
 
-  return { user, loading, login, changePassword, logout, refresh };
+  /** Met à jour le solde affiché sans attendre /me (réponses des API IA). */
+  const setCredits = useCallback((credits: number) => {
+    setUser((u) => (u ? { ...u, dm_credits: credits } : u));
+  }, []);
+
+  return { user, loading, login, changePassword, logout, refresh, setCredits };
+}
+
+type SessionValue = ReturnType<typeof useSessionState>;
+const SessionContext = createContext<SessionValue | null>(null);
+
+/** Une seule session pour toute l'app : l'en-tête et les écrans partagent le solde. */
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const value = useSessionState();
+  return createElement(SessionContext.Provider, { value }, children);
+}
+
+export function useSession(): SessionValue {
+  const ctx = useContext(SessionContext);
+  if (!ctx) throw new Error("useSession must be used within a SessionProvider");
+  return ctx;
 }

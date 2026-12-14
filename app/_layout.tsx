@@ -4,14 +4,20 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { LanguageProvider } from "@/lib/i18n";
+import { useAppFonts } from "@/lib/fonts";
+import { SessionProvider } from "@/lib/useSession";
 
 export default function RootLayout() {
+  const fontsReady = useAppFonts();
+  if (!fontsReady) return null;
   return (
     <LanguageProvider>
-      <SafeAreaProvider>
-        <StatusBar style="auto" />
-        <Stack screenOptions={{ headerShown: false }} />
-      </SafeAreaProvider>
+      <SessionProvider>
+        <SafeAreaProvider>
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#f6f5fb" } }} />
+        </SafeAreaProvider>
+      </SessionProvider>
     </LanguageProvider>
   );
 }
