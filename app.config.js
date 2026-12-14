@@ -1,0 +1,75 @@
+/**
+ * Réglages App Store ajoutés par-dessus app.json.
+ *
+ * app.json garde le nom, les icônes, les couleurs et les textes de permission
+ * de base ; ce fichier n'ajoute que ce dont Apple a besoin pour la revue :
+ * - pas de micro (l'app ne fait que des photos) : sinon iOS déclare
+ *   NSMicrophoneUsageDescription avec un texte anglais générique ;
+ * - pas de chiffrement propriétaire (question d'export répondue d'office) ;
+ * - manifeste de confidentialité (API « required reason » de React Native) ;
+ * - textes de permission en arabe et en français ;
+ * - iPhone seulement (évite les captures iPad et la revue sur iPad) ;
+ * - version d'exécution et URL des mises à jour OTA (expo-updates).
+ *
+ * Après `eas init`, l'identifiant du projet va dans app.json :
+ *   "extra": { "eas": { "projectId": "…" } }
+ */
+module.exports = ({ config }) => {
+  const plugins = (config.plugins ?? []).map((entry) => {
+    const [name, options] = Array.isArray(entry) ? entry : [entry, {}];
+    if (name === "expo-camera") {
+      return [name, { ...options, microphonePermission: false, recordAudioAndroid: false }];
+    }
+    if (name === "expo-image-picker") {
+      return [name, { ...options, microphonePermission: false }];
+    }
+    return entry;
+  });
+
+  const projectId = config.extra?.eas?.projectId;
+
+  return {
+    ...config,
+    plugins,
+    runtimeVersion: config.runtimeVersion ?? { policy: "appVersion" },
+    updates: {
+      ...config.updates,
+      ...(projectId && !config.updates?.url ? { url: `https://u.expo.dev/${projectId}` } : {}),
+    },
+    locales: {
+      fr: "./locales/fr.json",
+      ar: "./locales/ar.json",
+      ...config.locales,
+    },
+    ios: {
+      ...config.ios,
+      supportsTablet: false,
+      config: { ...config.ios?.config, usesNonExemptEncryption: false },
+      infoPlist: {
+        CFBundleDevelopmentRegion: "fr",
+        ...config.ios?.infoPlist,
+      },
+      privacyManifests: config.ios?.privacyManifests ?? {
+        NSPrivacyTracking: false,
+        NSPrivacyAccessedAPITypes: [
+          {
+            NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryUserDefaults",
+            NSPrivacyAccessedAPITypeReasons: ["CA92.1"],
+          },
+          {
+            NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryFileTimestamp",
+            NSPrivacyAccessedAPITypeReasons: ["C617.1", "0A2A.1", "3B52.1"],
+          },
+          {
+            NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategorySystemBootTime",
+            NSPrivacyAccessedAPITypeReasons: ["35F9.1"],
+          },
+          {
+            NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryDiskSpace",
+            NSPrivacyAccessedAPITypeReasons: ["E174.1", "85F4.1"],
+          },
+        ],
+      },
+    },
+  };
+};
