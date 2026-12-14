@@ -489,3 +489,41 @@ body {
     inset-inline-start: 1.8em;
   }
 }
+
+/* Tableaux « fiches » (QCM : N° | Question | Réponse A | B…), repérés par
+   rehype-tables : sur téléphone, une carte par ligne, chaque cellule
+   précédée de l'intitulé de sa colonne. Les autres tableaux défilent de côté. */
+@media (max-width: 640px) {
+  .prose-math table.stack,
+  .prose-math table.stack tbody,
+  .prose-math table.stack tr,
+  .prose-math table.stack td {
+    display: block;
+    width: 100%;
+  }
+  .prose-math table.stack {
+    min-width: 0;
+    border: 0 !important;
+    text-align: start;
+  }
+  .prose-math table.stack thead {
+    display: none;
+  }
+  .prose-math table.stack tr {
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+  }
+  .prose-math table.stack td {
+    padding: 3px 0 !important;
+    border: 0 !important;
+    text-align: start;
+  }
+  .prose-math table.stack td[data-label]::before {
+    content: attr(data-label) " : ";
+    font-weight: 600;
+    color: #64748b;
+  }
+}

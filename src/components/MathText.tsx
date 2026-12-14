@@ -12,6 +12,7 @@ import "katex/dist/katex.min.css";
 import "katex/dist/contrib/mhchem.js";
 import { sanitizeLatex, KATEX_MACROS } from "@/lib/latex-sanitize";
 import rehypeCopie from "@/lib/rehype-copie";
+import rehypeTables from "@/lib/rehype-tables";
 
 /**
  * Rendu Markdown + LaTeX avec stratégie de fallback à plusieurs couches :
@@ -50,6 +51,8 @@ export function MathText({ text, copie = false }: { text: string; copie?: boolea
           remarkPlugins={[remarkGfm, remarkMath]}
           rehypePlugins={[
             ...(copie ? [rehypeCopie] : []),
+            // QCM en tableau : cartes empilées sur téléphone (voir globals.css).
+            rehypeTables,
             [
               rehypeKatex,
               {
@@ -143,9 +146,9 @@ export function MathText({ text, copie = false }: { text: string; copie?: boolea
                 </span>
               );
             },
-            table: ({ children }) => (
+            table: ({ children, className }) => (
               <div className="my-3 overflow-x-auto">
-                <table className="min-w-full border-collapse text-sm">
+                <table className={`min-w-full border-collapse text-sm ${className ?? ""}`}>
                   {children}
                 </table>
               </div>
@@ -155,8 +158,9 @@ export function MathText({ text, copie = false }: { text: string; copie?: boolea
                 {children}
               </th>
             ),
-            td: ({ children }) => (
-              <td className="border-b border-slate-100 px-3 py-2">{children}</td>
+            td: ({ children, node: _node, className: _cls, ...rest }) => (
+              // garde data-label (intitulé de colonne des tableaux en cartes)
+              <td {...rest} className="border-b border-slate-100 px-3 py-2">{children}</td>
             ),
           }}
         >
