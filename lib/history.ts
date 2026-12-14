@@ -1,16 +1,22 @@
 /**
- * Historique local des exercices traités.
+ * Historique des exercices traités, lié au compte.
  *
- * Même modèle que le site (HomeClient.tsx, localStorage) : une session =
- * un exercice, avec ses corrections rangées par question (« groupes »).
- * Côté mobile, AsyncStorage, clé `debloquemoi_sessions_v1:{email}` (l'email
- * tient lieu d'id stable, l'id numérique n'étant pas exposé par /me).
+ * Même modèle que le site (HomeClient.tsx) : une session = un exercice, avec
+ * ses corrections rangées par question (« groupes »). La liste est gardée sur
+ * le téléphone (AsyncStorage, clé `debloquemoi_sessions_v1:{email}` : l'email
+ * tient lieu d'id stable, l'id numérique n'étant pas exposé par /me) et
+ * synchronisée avec le compte sur auth-api (lib/historySync.ts) : le même
+ * compte voit les mêmes exercices sur le téléphone et sur le site.
  *
  * Les sessions enregistrées par l'ancienne version de l'app (liste plate
  * `hints`) sont converties à la lecture.
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import { authApi } from "./api";
+import { archivePreview } from "./archivePreview";
+import { HistorySync } from "./historySync";
 
 const HISTORY_KEY_PREFIX = "debloquemoi_sessions_v1:";
 const MAX_SESSIONS = 50;
@@ -62,10 +68,9 @@ export function makeSessionId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/** Aperçu de l'énoncé dans l'archive : formules en texte lisible, coupé sur un mot. */
 export function sessionTitle(s: SavedSession, emptyText: string): string {
-  const raw = (s.exercise || s.correction || "").trim();
-  const cleaned = raw.replace(/\s+/g, " ").replace(/[#*`>]/g, "");
-  return cleaned.length > 60 ? cleaned.slice(0, 60) + "…" : cleaned || emptyText;
+  return archivePreview(s.exercise || s.correction || "") || emptyText;
 }
 
 type HomeTexts = {
@@ -84,44 +89,30 @@ export function relativeTime(t: number, tHome: HomeTexts, locale: string): strin
   return new Date(t).toLocaleDateString(locale === "ar" ? "ar-MR" : "fr-FR");
 }
 
-export async function loadSessions(userId: string): Promise<SavedSession[]> {
-  try {
-    const raw = await AsyncStorage.getItem(keyFor(userId));
-    if (!raw) return [];
-    const data = JSON.parse(raw) as unknown;
-    if (!Array.isArray(data)) return [];
-    return data
-      .map(normalize)
-      .filter((s): s is SavedSession => s !== null)
-      .slice(0, MAX_SESSIONS);
-  } catch {
-    return [];
-  }
-}
-
-export async function saveSessions(userId: string, sessions: SavedSession[]): Promise<void> {
-  try {
-    await AsyncStorage.setItem(keyFor(userId), JSON.stringify(sessions.slice(0, MAX_SESSIONS)));
-  } catch {
-    // stockage plein ou indisponible : on ignore
-  }
-}
-
-/** Ajoute ou met à jour une session, la plus récente en tête. */
-export async function upsertSession(userId: string, session: SavedSession): Promise<SavedSession[]> {
-  const prev = await loadSessions(userId);
-  const old = prev.find((s) => s.id === session.id);
-  const rest = prev.filter((s) => s.id !== session.id);
-  const next = [{ ...session, createdAt: old?.createdAt ?? session.createdAt, updatedAt: Date.now() }, ...rest];
-  await saveSessions(userId, next);
-  return next;
-}
-
-export async function deleteSession(userId: string, sessionId: string): Promise<SavedSession[]> {
-  const prev = await loadSessions(userId);
-  const next = prev.filter((s) => s.id !== sessionId);
-  await saveSessions(userId, next);
-  return next;
+/** Historique du compte, copie locale + synchronisation avec auth-api. */
+export function createHistorySync(userId: string): HistorySync<SavedSession> {
+  return new HistorySync<SavedSession>({
+    cacheKey: keyFor(userId),
+    max: MAX_SESSIONS,
+    validate: normalize,
+    store: {
+      get: (k) => AsyncStorage.getItem(k),
+      set: (k, v) => AsyncStorage.setItem(k, v),
+      remove: (k) => AsyncStorage.removeItem(k),
+    },
+    transport: {
+      list: async () => (await authApi.get<{ sessions: unknown[] }>("/api/history/sessions")).sessions as SavedSession[],
+      importMany: async (sessions) =>
+        (await authApi.post<{ sessions: unknown[] }>("/api/history/sessions/import", { sessions }))
+          .sessions as SavedSession[],
+      put: async (session) => {
+        await authApi.put(`/api/history/sessions/${encodeURIComponent(session.id)}`, session);
+      },
+      remove: async (id) => {
+        await authApi.delete(`/api/history/sessions/${encodeURIComponent(id)}`);
+      },
+    },
+  });
 }
 
 /** Valide une session lue sur le téléphone, et convertit l'ancien format. */
@@ -170,10 +161,12 @@ function normalize(s: unknown): SavedSession | null {
   return { ...base, treatAll: !base.focusQuestion.trim(), groups };
 }
 
-/** Efface tout l'historique local d'un compte (après suppression du compte). */
+/** Efface tout l'historique local d'un compte (après suppression du compte ;
+ *  le serveur efface le sien avec le compte). */
 export async function clearSessions(userId: string): Promise<void> {
   try {
-    await AsyncStorage.removeItem(keyFor(userId));
+    const key = keyFor(userId);
+    await AsyncStorage.multiRemove([key, `${key}:pending`, `${key}:synced`]);
   } catch {
     // stockage indisponible : rien à effacer
   }

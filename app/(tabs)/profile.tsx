@@ -120,6 +120,19 @@ export default function Profile() {
         </View>
       </Card>
 
+      {/* Espace admin : seulement pour un compte admin (jamais pour un élève ni le compte de démonstration). */}
+      {user?.is_admin ? (
+        <Pressable onPress={() => router.push("/admin")} className="active:opacity-80">
+          <Card className="flex-row items-center justify-between gap-3">
+            <View className="flex-1">
+              <SectionTitle className="text-slate-900">Espace admin</SectionTitle>
+              <Text className="mt-1 text-xs text-slate-600">Recharges, utilisateurs, chiffres</Text>
+            </View>
+            <Text className="text-sm font-semibold text-indigo-600">Ouvrir →</Text>
+          </Card>
+        </Pressable>
+      ) : null}
+
       {/* Crédits BacUp */}
       <View className="mt-5 overflow-hidden rounded-2xl border border-indigo-200" style={cardShadow}>
         <LinearGradient colors={["#fff1e6", "#fff8d6"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 20 }}>
