@@ -1,0 +1,36 @@
+/**
+ * GET /api/bac/annales?filiere=C            → années de la série (maths)
+ * GET /api/bac/annales?filiere=C&annee=2019 → exercices de l'année, par session
+ *
+ * Parcourir les annales : gratuit, aucune IA, ouvert aux visiteurs. Seuls les
+ * exercices validés des chapitres publiés ont leur énoncé et leur correction ;
+ * les autres sont listés comme « en cours de vérification ».
+ */
+import { NextRequest, NextResponse } from "next/server";
+
+import { browseAnnales, CatalogError } from "@/lib/catalog";
+
+export const runtime = "nodejs";
+
+export async function GET(req: NextRequest) {
+  const sp = req.nextUrl.searchParams;
+  const filiere = (sp.get("filiere") ?? "").trim().toUpperCase();
+  if (filiere !== "C" && filiere !== "D") {
+    return NextResponse.json({ error: "Choisis ta série (C ou D)." }, { status: 400 });
+  }
+  const raw = sp.get("annee");
+  let annee: number | undefined;
+  if (raw !== null) {
+    annee = Number(raw);
+    if (!Number.isInteger(annee) || annee < 1990 || annee > 2100) {
+      return NextResponse.json({ error: "Année invalide." }, { status: 400 });
+    }
+  }
+  try {
+    const out = annee === undefined ? await browseAnnales(filiere) : await browseAnnales(filiere, annee);
+    return NextResponse.json(out);
+  } catch (e) {
+    console.error("[bac/annales]", e instanceof CatalogError ? `${e.status} ${e.message}` : e);
+    return NextResponse.json({ error: "Service indisponible, réessaie dans un instant." }, { status: 502 });
+  }
+}

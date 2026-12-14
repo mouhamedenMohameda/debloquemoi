@@ -149,3 +149,59 @@ export async function searchExercises(
   out.results = (out.results ?? []).map((r) => ({ ...r, enonce: drawn(r.enonce) ?? "", correction: drawnCorrection(r.id, r.correction) }));
   return out;
 }
+
+// ── Parcourir les annales : série → année → session → exercices ────────────
+
+export type AnnalesSession = "normale" | "complementaire";
+
+export type AnnalesIndex = {
+  filiere_id: string;
+  years: { annee: number; sessions: { session: AnnalesSession; total: number; available: number }[] }[];
+};
+
+export type AnnaleRow = {
+  id: string;
+  exercice_numero: string | number;
+  chapitre: string | null;
+  /** faux = exercice pas encore vérifié : listé sans texte. */
+  available: boolean;
+  has_correction?: boolean;
+  enonce?: string;
+  correction?: string | null;
+  correction_officielle?: boolean;
+};
+
+export type AnnalesYear = {
+  filiere_id: string;
+  annee: number;
+  sessions: { session: AnnalesSession; exercises: AnnaleRow[] }[];
+};
+
+/** Maths seulement. Sans `annee` : les années ; avec : les exercices de l'année
+ *  (énoncé et correction pour les exercices validés d'un chapitre publié). */
+export async function browseAnnales(filiere: string): Promise<AnnalesIndex>;
+export async function browseAnnales(filiere: string, annee: number): Promise<AnnalesYear>;
+export async function browseAnnales(filiere: string, annee?: number): Promise<AnnalesIndex | AnnalesYear> {
+  if (!S2S_KEY) throw new CatalogError(500, "RAG_S2S_KEY non configurée côté Next.js.");
+  const qs = new URLSearchParams({ filiere });
+  if (annee !== undefined) qs.set("annee", String(annee));
+  const res = await fetch(`${BASE}/catalog/annales?${qs}`, {
+    headers: { "X-Api-Key": S2S_KEY },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const t = await res.text().catch(() => "");
+    throw new CatalogError(res.status, t || res.statusText);
+  }
+  const out = (await res.json()) as AnnalesIndex | AnnalesYear;
+  if ("sessions" in out) {
+    for (const s of out.sessions) {
+      s.exercises = s.exercises.map((r) =>
+        r.available
+          ? { ...r, enonce: drawn(r.enonce ?? "") ?? "", correction: drawnCorrection(r.id, r.correction ?? null) }
+          : r,
+      );
+    }
+  }
+  return out;
+}
