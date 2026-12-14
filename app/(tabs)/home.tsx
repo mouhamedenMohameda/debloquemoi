@@ -27,7 +27,7 @@ import {
   X,
 } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, AppState, Image, Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HistoryDrawer, noEmoji } from "@/components/HistoryDrawer";
@@ -37,11 +37,9 @@ import { BrandButton, BrandGradient, Surface, Text, TextInput, type PhosphorIcon
 import { api, ApiError } from "@/lib/api";
 import { takePending } from "@/lib/exerciseStore";
 import {
-  deleteSession,
+  createHistorySync,
   FOCUS_KEY_ALL,
-  loadSessions,
   makeSessionId,
-  saveSessions,
   type AppMode,
   type CorrectionGroup,
   type Hint,
@@ -107,6 +105,7 @@ export default function Home() {
   const { user, setCredits } = useSession();
   const credits = user?.dm_credits ?? 0;
   const historyUser = user?.email ?? null;
+  const historySync = useMemo(() => (historyUser ? createHistorySync(historyUser) : null), [historyUser]);
   const scrollRef = useRef<ScrollView>(null);
 
   const levelTitles: Record<HintLevel, string> = {
@@ -189,19 +188,45 @@ export default function Home() {
   }
 
   // === Historique : chargement, puis sauvegarde dès qu'une correction existe ===
+  // Copie du téléphone tout de suite, puis la liste du compte (partagée avec le
+  // site). La première fois, l'historique du téléphone est versé au compte.
   useEffect(() => {
     hydrated.current = false;
-    if (!historyUser) return;
+    if (!historySync) return;
     let alive = true;
-    void loadSessions(historyUser).then((list) => {
+    void (async () => {
+      const cached = await historySync.readCache();
       if (!alive) return;
-      setSavedSessions(list);
+      setSavedSessions(cached);
       hydrated.current = true;
-    });
+      const fromServer = await historySync.refresh();
+      if (alive && fromServer) setSavedSessions(fromServer);
+    })();
     return () => {
       alive = false;
+      void historySync.flush();
     };
-  }, [historyUser]);
+  }, [historySync]);
+
+  const refreshHistory = useCallback(async () => {
+    if (!historySync || !hydrated.current) return;
+    const fromServer = await historySync.refresh();
+    if (fromServer) setSavedSessions(fromServer);
+  }, [historySync]);
+
+  // Retour dans l'appli (après avoir travaillé sur le PC) : on relit le compte ;
+  // en quittant l'appli, ce qui attend encore part tout de suite.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refreshHistory();
+      else if (state === "background") void historySync?.flush();
+    });
+    return () => sub.remove();
+  }, [refreshHistory, historySync]);
+
+  useEffect(() => {
+    if (historyOpen) void refreshHistory();
+  }, [historyOpen, refreshHistory]);
 
   useEffect(() => {
     if (!hydrated.current || groups.length === 0) return;
@@ -229,9 +254,9 @@ export default function Home() {
   }, [groups, exercise, correction, focusQuestion, treatAll, mode, chapterId, currentSessionId]);
 
   useEffect(() => {
-    if (!hydrated.current || !historyUser) return;
-    void saveSessions(historyUser, savedSessions);
-  }, [savedSessions, historyUser]);
+    if (!hydrated.current || !historySync) return;
+    void historySync.persist(savedSessions);
+  }, [savedSessions, historySync]);
 
   function loadSession(s: SavedSession) {
     setCurrentSessionId(s.id);
@@ -254,9 +279,9 @@ export default function Home() {
     setCorrectionOcrUsage(null);
   }
 
-  async function removeSession(id: string) {
+  function removeSession(id: string) {
+    // La suppression part au compte (donc sur le site aussi) via persist().
     setSavedSessions((prev) => prev.filter((s) => s.id !== id));
-    if (historyUser) await deleteSession(historyUser, id);
     if (currentSessionId === id) fullReset();
   }
 
