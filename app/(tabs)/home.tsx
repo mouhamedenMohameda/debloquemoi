@@ -49,6 +49,7 @@ import {
 } from "@/lib/history";
 import { useTranslation } from "@/lib/i18n";
 import { detectSubQuestions } from "@/lib/subQuestions";
+import { EXERCISE_PRICE_CREDITS, loadExercisePass, saveExercisePass } from "@/lib/exercisePass";
 import { getSubject } from "@/lib/subjects";
 import { colors, shadowSoft } from "@/lib/theme";
 import { noCreditsMessage, useCanBuyCredits } from "@/lib/storePolicy";
@@ -72,6 +73,8 @@ type HintResponse = {
   similar_exam?: string | null;
   cached?: boolean;
   credits?: number;
+  debited_credits?: number;
+  exercise_pass?: string | null;
 };
 
 type OcrResponse = { text: string; usage?: Usage; credits?: number };
@@ -147,6 +150,17 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
 
   const subQuestions = useMemo(() => detectSubQuestions(exercise), [exercise]);
+  // Exercice entier déjà payé (passe gardé sur le téléphone) ?
+  const [exercisePaid, setExercisePaid] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void loadExercisePass(exercise).then((p) => {
+      if (live) setExercisePaid(!!p);
+    });
+    return () => {
+      live = false;
+    };
+  }, [exercise]);
 
   const { key: currentKey, label: currentLabel } = useMemo(() => {
     const fq = focusQuestion.trim();
@@ -400,6 +414,8 @@ export default function Home() {
   async function askAllQuestions() {
     const FAN_LEVEL = 4 as const;
     if (subQuestions.length === 0) return;
+    // Prix fixe de l'exercice entier : payé à la première question, puis passe.
+    let pass = await loadExercisePass(exercise);
     setLoading(true);
     setError(null);
     for (let i = 0; i < subQuestions.length; i++) {
@@ -417,14 +433,22 @@ export default function Home() {
           previousHints: [],
           focusQuestion: focusLabel,
           treatAll: false,
+          wholeExercise: true,
+          exercisePass: pass ?? undefined,
         });
         if (typeof data.credits === "number") setCredits(data.credits);
+        if (typeof data.exercise_pass === "string" && data.exercise_pass) {
+          pass = data.exercise_pass;
+          void saveExercisePass(exercise, data.exercise_pass);
+          setExercisePaid(true);
+        }
         const newHint: Hint = {
           level: FAN_LEVEL,
           text: data.hint,
           usage: data.usage,
           similarExam: data.similar_exam ?? null,
           cached: data.cached === true,
+          debitedCredits: typeof data.debited_credits === "number" ? data.debited_credits : undefined,
         };
         setGroups((prev) => {
           const idx = prev.findIndex((g) => g.focusKey === focusLabel);
@@ -470,6 +494,7 @@ export default function Home() {
         mode,
         similarExam: data.similar_exam ?? null,
         cached: data.cached === true,
+        debitedCredits: typeof data.debited_credits === "number" ? data.debited_credits : undefined,
       };
       setGroups((prev) => {
         const idx = prev.findIndex((g) => g.focusKey === currentKey);
@@ -742,7 +767,42 @@ export default function Home() {
 
         {/* Actions */}
         <View className="mt-4 gap-2.5">
-          {canSubmit ? (
+          {canSubmit && fanOutMode ? (
+            exercisePaid || credits >= EXERCISE_PRICE_CREDITS ? (
+              <View className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
+                <Coins size={14} weight="fill" color={colors.brand} />
+                <Text className="text-xs font-semibold text-brand">
+                  {exercisePaid
+                    ? ar ? `التمرين مدفوع · يتبقى لك ${credits}` : `Exercice déjà payé · il t'en reste ${credits}`
+                    : ar
+                      ? `${EXERCISE_PRICE_CREDITS} أرصدة للتمرين كاملاً · يتبقى لك ${credits}`
+                      : `${EXERCISE_PRICE_CREDITS} crédits pour tout l'exercice · il t'en reste ${credits}`}
+                </Text>
+              </View>
+            ) : CAN_BUY_CREDITS ? (
+              <Pressable
+                onPress={() => router.navigate("/(tabs)/topup")}
+                className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5 active:scale-[0.96]"
+                style={{ backgroundColor: "rgba(180,35,24,0.1)" }}
+              >
+                <Coins size={14} weight="fill" color={colors.rose} />
+                <Text className="text-xs font-semibold text-rose">
+                  {ar
+                    ? `التمرين كاملاً = ${EXERCISE_PRICE_CREDITS} أرصدة · لديك ${credits} · اشحن`
+                    : `Tout l'exercice = ${EXERCISE_PRICE_CREDITS} crédits · il t'en reste ${credits} · Recharger`}
+                </Text>
+              </Pressable>
+            ) : (
+              <View className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5" style={{ backgroundColor: "rgba(180,35,24,0.1)" }}>
+                <Coins size={14} weight="fill" color={colors.rose} />
+                <Text className="text-xs font-semibold text-rose">
+                  {ar
+                    ? `التمرين كاملاً = ${EXERCISE_PRICE_CREDITS} أرصدة · لديك ${credits}`
+                    : `Tout l'exercice = ${EXERCISE_PRICE_CREDITS} crédits · il t'en reste ${credits}`}
+                </Text>
+              </View>
+            )
+          ) : canSubmit ? (
             credits > 0 ? (
               <View className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
                 <Coins size={14} weight="fill" color={colors.brand} />
@@ -927,7 +987,7 @@ export default function Home() {
                             <Text className="text-[11px] font-semibold text-green-800">{ar ? "مجاني" : "Gratuite"}</Text>
                           </View>
                         ) : h.usage ? (
-                          <UsageBadge credits={creditsFor(h.usage)} />
+                          <UsageBadge credits={h.debitedCredits ?? creditsFor(h.usage)} />
                         ) : null}
                       </View>
                       <View className="px-4 py-4">

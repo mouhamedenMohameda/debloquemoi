@@ -35,6 +35,8 @@ export type Hint = {
   similarExam?: string | null;
   /** Réponse servie depuis le cache : aucun appel IA, rien n'a été débité. */
   cached?: boolean;
+  /** Crédits réellement débités pour cette réponse (exercice entier : tout sur la première). */
+  debitedCredits?: number;
 };
 
 /** Toutes les aides demandées pour UNE question (focus) donnée. */
