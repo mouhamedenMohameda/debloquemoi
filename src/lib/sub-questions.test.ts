@@ -96,3 +96,69 @@ test("un titre en gras « **Question 1° c)** » compte comme section", () => {
   const ans = KEYS.map((k) => `**Question ${k.replace(".", "° ")})**\n…`).join("\n");
   assert.deepEqual(coverage(EX, ans).missing, []);
 });
+
+// ── Photo d'une seule question d'un exercice de bac reconnu ──────────────────
+// Exemple réel : Bac C 2018 session normale, exercice 3. L'élève envoie la
+// question 2° b) seule ; il ne doit recevoir que la correction de 2° b).
+const { photoPart, extractCorrection, correctionSections }: Mod =
+  await import(new URL("./sub-questions.ts", import.meta.url).href);
+
+const ANNALE = String.raw`$1^\circ$ Construire la figure. $2^\circ$ Soit $f = T \circ R_A$. a) Montrer que f est une rotation. b) Déterminer $f(D)$. c) En déduire que $DF = GC$. $3^\circ$ a) Montrer que $\overrightarrow{CE} = \overrightarrow{DF}$. b) Montrer qu'il existe un unique antidéplacement g. c) Montrer que g est une symétrie glissante.`;
+
+const CORR = [
+  "**1°** On construit d'abord le parallélogramme.",
+  "",
+  "**2° a)** La composée de deux déplacements est un déplacement.",
+  "",
+  "**b)** On calcule l'image de $D$ : $f(D) = G$.",
+  "",
+  "**Interprétation :** remarque rattachée à 2° b).",
+  "",
+  "**c)** Une rotation conserve les longueurs.",
+  "",
+  "**3° a)** Relation de Chasles.",
+  "",
+  "**b)** Unique antidéplacement.",
+  "",
+  "**c)** Par l'absurde.",
+].join("\n");
+
+test("le corrigé se découpe par question", () => {
+  const keys = correctionSections(CORR)!.map((s) => s.key).filter(Boolean);
+  assert.deepEqual(keys, ["1", "2.a", "2.b", "2.c", "3.a", "3.b", "3.c"]);
+});
+
+test("photo d'une seule question : seule cette question est retenue", () => {
+  const part = photoPart(String.raw`$2^\circ$ b) Déterminer $f(D)$.`, ANNALE, CORR);
+  assert.equal(part.kind, "questions");
+  assert.deepEqual(part.kind === "questions" && part.keys, ["2.b"]);
+  const out = extractCorrection(CORR, ["2.b"])!;
+  assert.ok(out.startsWith("**2) b)**"), out);
+  assert.ok(out.includes("Interprétation"));
+  assert.ok(!out.includes("2° a)") && !out.includes("Chasles") && !out.includes("parallélogramme"));
+});
+
+test("photo d'une question entière : toutes ses sous-questions", () => {
+  const out = extractCorrection(CORR, ["3"])!;
+  assert.ok(out.includes("Chasles") && out.includes("antidéplacement") && out.includes("absurde"));
+  assert.ok(!out.includes("rotation conserve"));
+});
+
+test("exercice entier sur la photo : correction entière", () => {
+  assert.equal(photoPart(ANNALE, ANNALE, CORR).kind, "whole");
+});
+
+test("question absente du corrigé : pas d'extraction (l'IA rédige)", () => {
+  assert.equal(extractCorrection(CORR, ["4.a"]), null);
+  assert.equal(photoPart("4° a) Calculer l'aire.", ANNALE, CORR).kind, "whole");
+});
+
+test("partie sans numéro lisible : on ne sert pas tout l'exercice", () => {
+  assert.equal(photoPart("Montrer que g est une symétrie glissante.", ANNALE, CORR).kind, "unknown");
+});
+
+test("corrigé en Partie A / Partie B numérotées pareil : pas de découpage", () => {
+  const ab = "**Partie A**\n\n**1.** x\n\n**2.** y\n\n**Partie B**\n\n**1.** z";
+  assert.equal(correctionSections(ab), null);
+  assert.equal(extractCorrection(ab, ["1"]), null);
+});
