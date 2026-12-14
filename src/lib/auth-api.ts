@@ -32,9 +32,9 @@ export type AuthUser = {
   credits_blocked_reason: string | null;
   can_use_paid_features: boolean;
   referral_code: string | null;
-  /** Série du bac (Débloque-moi) : "C", "D", ou null si pas encore choisie. */
+  /** Série du bac (BacUp) : "C", "D", ou null si pas encore choisie. */
   bac_filiere?: string | null;
-  /** Crédits Débloque-moi (1 crédit = 1 correction ou 1 photo). */
+  /** Crédits BacUp (1 crédit = 1 correction ou 1 photo). */
   dm_credits?: number;
   /** Mot de passe temporaire à remplacer. */
   must_change_password?: boolean;
@@ -78,7 +78,7 @@ export type CreditsMe = {
   is_admin: boolean;
   free_hints_remaining: number;
   free_hints_expires_at: string | null;
-  /** Crédits Débloque-moi. */
+  /** Crédits BacUp. */
   dm_credits: number;
   dm_packs: CreditPack[];
 };
@@ -118,7 +118,7 @@ export type ReferralInfo = {
   bonus_signup_units: number;
   bonus_paid_units_referrer: number;
   bonus_paid_units_referred: number;
-  /** Bonus en crédits Débloque-moi. */
+  /** Bonus en crédits BacUp. */
   bonus_signup_credits: number;
   bonus_paid_credits_referrer: number;
   bonus_paid_credits_referred: number;
@@ -226,7 +226,7 @@ export async function freeHintConsume(userId: number): Promise<FreeHintConsumeRe
   return jsonOrThrow<FreeHintConsumeResult>(res);
 }
 
-// ─── Crédits Débloque-moi (S2S) ─────────────────────────────────────────────
+// ─── Crédits BacUp (S2S) ─────────────────────────────────────────────
 
 export type DmConsumeResult = {
   consumed: boolean;
@@ -234,7 +234,7 @@ export type DmConsumeResult = {
   transaction_id: number | null;
 };
 
-/** Solde de crédits Débloque-moi d'un utilisateur. */
+/** Solde de crédits BacUp d'un utilisateur. */
 export async function dmCreditsMe(userId: number): Promise<{ user_id: number; credits: number }> {
   const res = await fetch(`${BASE}/s2s/dm-credits/me?user_id=${userId}`, {
     headers: { "X-Api-Key": S2S_KEY },
@@ -470,7 +470,7 @@ export async function adminResetPassword(jwt: string, userId: number): Promise<T
   return jsonOrThrow(res);
 }
 
-/** Ajoute (ou retire, si négatif) des crédits Débloque-moi à un utilisateur. */
+/** Ajoute (ou retire, si négatif) des crédits BacUp à un utilisateur. */
 export async function adminGrantDmCredits(
   jwt: string,
   userId: number,

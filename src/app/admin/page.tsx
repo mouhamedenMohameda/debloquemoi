@@ -13,7 +13,7 @@ import { getJwt } from "@/lib/session";
 import { TopupRow } from "./TopupRow";
 
 export const metadata = {
-  title: "Admin — Débloque-moi",
+  title: "Admin — BacUp",
 };
 
 type Tab = "pending" | "approved" | "rejected" | "all";

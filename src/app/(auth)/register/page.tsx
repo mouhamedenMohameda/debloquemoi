@@ -10,7 +10,7 @@ import { getTranslationsServer } from "@/lib/i18n";
  */
 export async function generateMetadata() {
   const { locale } = await getTranslationsServer();
-  return { title: `${locale === "ar" ? "طلب حساب" : "Demander un compte"} — Débloque-moi` };
+  return { title: `${locale === "ar" ? "طلب حساب" : "Demander un compte"} — BacUp` };
 }
 
 export default async function RequestAccountPage() {

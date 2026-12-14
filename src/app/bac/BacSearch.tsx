@@ -132,7 +132,7 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   onClick={() => toggle(h.id, "enonce")}
-                  className={`pill press cursor-pointer ${open[h.id] === "enonce" ? "bg-ink text-white" : "bg-[#f1f0f8] text-ink"}`}
+                  className={`pill press cursor-pointer ${open[h.id] === "enonce" ? "bg-ink text-white" : "bg-[#f6eee3] text-ink"}`}
                 >
                   <TextAa size={15} weight="bold" />
                   {ar ? "النص" : "Énoncé"}
@@ -140,7 +140,7 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
                 {h.correction && (
                   <button
                     onClick={() => toggle(h.id, "correction")}
-                    className={`pill press cursor-pointer ${open[h.id] === "correction" ? "bg-teal-600 text-white" : "bg-brand-2/15 text-teal-700"}`}
+                    className={`pill press cursor-pointer ${open[h.id] === "correction" ? "bg-teal-600 text-white" : "bg-brand-2/15 text-green-800"}`}
                   >
                     <SealCheck size={15} weight="fill" />
                     {ar ? "التصحيح" : "Correction"}
@@ -148,7 +148,7 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
                 )}
               </div>
               {open[h.id] && (
-                <div className="animate-in mt-3 rounded-2xl bg-[#f6f5fb] p-4">
+                <div className="animate-in mt-3 rounded-2xl bg-[#fff8ef] p-4">
                   <MathText text={open[h.id] === "correction" ? h.correction ?? "" : h.enonce} />
                 </div>
               )}

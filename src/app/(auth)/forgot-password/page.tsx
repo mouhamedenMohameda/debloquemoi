@@ -7,15 +7,15 @@ import { getTranslationsServer } from "@/lib/i18n";
 /** Mot de passe oublié : l'admin envoie un mot de passe temporaire sur WhatsApp. */
 export async function generateMetadata() {
   const { t } = await getTranslationsServer();
-  return { title: `${t.auth.forgotTitle} — Débloque-moi` };
+  return { title: `${t.auth.forgotTitle} — BacUp` };
 }
 
 export default async function ForgotPasswordPage() {
   const { t, locale } = await getTranslationsServer();
   const ar = locale === "ar";
   const msg = ar
-    ? "السلام عليكم، نسيت كلمة مرور حسابي في Débloque-moi. رقمي : "
-    : "Bonjour, j'ai oublié mon mot de passe Débloque-moi. Mon numéro : ";
+    ? "السلام عليكم، نسيت كلمة مرور حسابي في BacUp. رقمي : "
+    : "Bonjour, j'ai oublié mon mot de passe BacUp. Mon numéro : ";
   return (
     <AuthShell
       icon={<Key size={32} weight="fill" />}

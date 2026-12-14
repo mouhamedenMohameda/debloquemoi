@@ -31,13 +31,13 @@ export function RequestAccountForm() {
     setError(null);
     const lines = ar
       ? [
-          "السلام عليكم، أريد حسابا في Débloque-moi.",
+          "السلام عليكم، أريد حسابا في BacUp.",
           name && `الاسم : ${name}`,
           `واتساب : ${phone}`,
           filiere && `الشعبة : ${filiere}`,
         ]
       : [
-          "Bonjour, je voudrais un compte Débloque-moi.",
+          "Bonjour, je voudrais un compte BacUp.",
           name && `Nom : ${name}`,
           `WhatsApp : ${phone}`,
           filiere && `Série : ${filiere}`,
@@ -67,7 +67,7 @@ export function RequestAccountForm() {
             onClick={() => setFiliere(f)}
             aria-pressed={filiere === f}
             className={`press flex cursor-pointer items-center justify-center gap-2 rounded-[1.1rem] py-3 text-sm font-bold transition ${
-              filiere === f ? "bg-brand text-white shadow-[0_10px_22px_-12px_rgba(91,77,255,0.9)]" : "bg-[#f1f0f8] text-ink"
+              filiere === f ? "bg-brand text-white shadow-[0_10px_22px_-12px_rgba(194, 65, 12,0.9)]" : "bg-[#f6eee3] text-ink"
             }`}
           >
             <GraduationCap size={18} weight={filiere === f ? "fill" : "duotone"} />

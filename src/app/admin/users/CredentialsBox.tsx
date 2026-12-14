@@ -18,13 +18,13 @@ export function CredentialsBox({
   const [copied, setCopied] = useState(false);
   const site = typeof window !== "undefined" ? window.location.origin : "";
   const message = [
-    isNew ? "Bonjour ! Ton compte Débloque-moi est prêt ✅" : "Bonjour ! Voici ton nouveau mot de passe Débloque-moi.",
+    isNew ? "Bonjour ! Ton compte BacUp est prêt ✅" : "Bonjour ! Voici ton nouveau mot de passe BacUp.",
     ...(site ? [`Site : ${site}/login`] : []),
     `Numéro : ${login}`,
     `Mot de passe temporaire : ${tempPassword}`,
     "À la première connexion, tu choisiras ton propre mot de passe.",
     "",
-    isNew ? "حسابك في Débloque-moi جاهز ✅" : "هذه كلمة مرورك الجديدة في Débloque-moi.",
+    isNew ? "حسابك في BacUp جاهز ✅" : "هذه كلمة مرورك الجديدة في BacUp.",
     `الرقم : ${login}`,
     `كلمة المرور المؤقتة : ${tempPassword}`,
     "عند أول دخول، ستختار كلمة مرورك الخاصة.",

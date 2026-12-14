@@ -1,20 +1,20 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f6f5fb;
-  --foreground: #14132b;
+  --background: #fff8ef;
+  --foreground: #1b1b1f;
 
-  /* Débloque-moi — palette « humaine & brillante » */
-  --brand: #5b4dff;
-  --brand-2: #00c2a8;
-  --sun: #ffb547;
-  --rose: #ff6b8b;
-  --ink: #14132b;
-  --muted: #6b6a85;
-  --line: rgba(20, 19, 43, 0.07);
-  --grad-brand: linear-gradient(135deg, #5b4dff 0%, #7c5cff 45%, #00c2a8 100%);
-  --shadow-soft: 0 1px 2px rgba(20, 19, 43, 0.04), 0 8px 24px -8px rgba(20, 19, 43, 0.1);
-  --shadow-lift: 0 2px 4px rgba(20, 19, 43, 0.04), 0 18px 40px -12px rgba(91, 77, 255, 0.28);
+  /* BacUp — palette « Énergie » (voir branding/bacup) */
+  --brand: #c2410c;
+  --brand-2: #157f3b;
+  --sun: #ffd23f;
+  --rose: #b42318;
+  --ink: #1b1b1f;
+  --muted: #5d6168;
+  --line: rgba(27, 27, 31, 0.07);
+  --grad-brand: linear-gradient(135deg, #c2410c 0%, #b53a0b 50%, #9a3412 100%);
+  --shadow-soft: 0 1px 2px rgba(27, 27, 31, 0.04), 0 8px 24px -8px rgba(27, 27, 31, 0.1);
+  --shadow-lift: 0 2px 4px rgba(27, 27, 31, 0.04), 0 18px 40px -12px rgba(194, 65, 12, 0.28);
 
   /* Custom easing curves — stronger than CSS defaults */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -40,9 +40,9 @@
   /* Fond d'app : halo coloré très doux, fixe */
   .app-bg {
     background:
-      radial-gradient(60rem 40rem at 110% -10%, rgba(0, 194, 168, 0.12), transparent 60%),
-      radial-gradient(50rem 36rem at -10% -5%, rgba(91, 77, 255, 0.13), transparent 60%),
-      radial-gradient(40rem 30rem at 50% 120%, rgba(255, 181, 71, 0.1), transparent 60%),
+      radial-gradient(60rem 40rem at 110% -10%, rgba(255, 210, 63, 0.16), transparent 60%),
+      radial-gradient(50rem 36rem at -10% -5%, rgba(194, 65, 12, 0.13), transparent 60%),
+      radial-gradient(40rem 30rem at 50% 120%, rgba(194, 65, 12, 0.06), transparent 60%),
       var(--background);
     background-attachment: fixed;
   }
@@ -100,7 +100,7 @@
     background: var(--grad-brand);
     background-size: 160% 160%;
     background-position: 0% 50%;
-    box-shadow: 0 10px 24px -10px rgba(91, 77, 255, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    box-shadow: 0 10px 24px -10px rgba(194, 65, 12, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.25);
     transition: background-position 500ms var(--ease-out), transform 160ms var(--ease-out),
       box-shadow 200ms var(--ease-out), opacity 160ms;
     cursor: pointer;
@@ -142,7 +142,7 @@
     width: 100%;
     border-radius: 1.1rem;
     border: 1.5px solid transparent;
-    background: #f1f0f8;
+    background: #f6eee3;
     padding: 0.9rem 1rem;
     padding-inline-start: 2.9rem;
     font-size: 0.95rem;
@@ -151,19 +151,19 @@
     transition: border-color 180ms var(--ease-out), background-color 180ms, box-shadow 180ms;
   }
   .field::placeholder {
-    color: #a3a2b8;
+    color: #8a857c;
   }
   .field:focus {
     background: #fff;
-    border-color: rgba(91, 77, 255, 0.55);
-    box-shadow: 0 0 0 5px rgba(91, 77, 255, 0.1);
+    border-color: rgba(194, 65, 12, 0.55);
+    box-shadow: 0 0 0 5px rgba(194, 65, 12, 0.1);
   }
   .field-icon {
     position: absolute;
     inset-inline-start: 1rem;
     top: 50%;
     transform: translateY(-50%);
-    color: #9b9ab3;
+    color: #8a857c;
     pointer-events: none;
     transition: color 180ms;
   }

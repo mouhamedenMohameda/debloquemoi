@@ -4,14 +4,13 @@
  * Toute requête qui n'est PAS dans la whitelist (login, register, assets...)
  * doit avoir un cookie de session non expiré. Sinon : redirect vers /login.
  *
- * NB : on ne vérifie ici que l'existence + l'expiration LOCALE du JWT.
- * La vérification cryptographique est faite côté auth-api (Python) à chaque
- * appel /api/auth/me ou S2S — c'est lui la source de vérité.
+ * Le JWT est vérifié (signature + expiration) par lib/session-token.ts,
+ * comme dans les pages et les API routes : un cookie forgé ne passe pas.
  */
 
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { decodeJwt } from "jose";
+import { verifySessionToken } from "@/lib/session-token";
 
 const COOKIE_NAME = process.env.SESSION_COOKIE_NAME ?? "debloquemoi_session";
 
@@ -25,6 +24,7 @@ const PUBLIC_PATHS = new Set<string>([
   "/forgot-password",
   "/landing",
   "/bac",
+  "/confidentialite",
 ]);
 
 // Préfixes publics (assets, internals Next, API routes, etc.).
@@ -43,9 +43,7 @@ function isPublic(pathname: string): boolean {
 }
 
 function extractToken(req: NextRequest): string | null {
-  // Mobile : Authorization: Bearer <jwt>. Vérification stricte de la signature
-  // déléguée à auth-api dans le route handler ; ici on ne fait qu'un check
-  // d'expiration léger pour autoriser le passage du middleware.
+  // Mobile : Authorization: Bearer <jwt>.
   const auth = req.headers.get("authorization");
   if (auth && /^Bearer\s+/i.test(auth)) {
     const t = auth.replace(/^Bearer\s+/i, "").trim();
@@ -55,21 +53,13 @@ function extractToken(req: NextRequest): string | null {
   return req.cookies.get(COOKIE_NAME)?.value ?? null;
 }
 
-function hasValidSession(req: NextRequest): boolean {
-  const tok = extractToken(req);
-  if (!tok) return false;
-  try {
-    const p = decodeJwt(tok);
-    if (!p.exp) return false;
-    return p.exp * 1000 > Date.now();
-  } catch {
-    return false;
-  }
+async function hasValidSession(req: NextRequest): Promise<boolean> {
+  return (await verifySessionToken(extractToken(req))) !== null;
 }
 
-export function proxy(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
-  const loggedIn = hasValidSession(req);
+  const loggedIn = await hasValidSession(req);
 
   // Mot de passe temporaire : rien d'autre tant qu'il n'est pas remplacé.
   if (

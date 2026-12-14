@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Débloque-moi — Bac Mauritanie",
+  title: "BacUp — Bac Mauritanie",
   description:
     "Indices progressifs et corrections pour les bacheliers mauritaniens.",
 };
@@ -25,7 +25,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#5b4dff",
+  themeColor: "#c2410c",
 };
 
 export default async function RootLayout({

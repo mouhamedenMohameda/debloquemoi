@@ -6,7 +6,6 @@ import {
   Brain,
   Camera,
   CheckCircle,
-  GraduationCap,
   Leaf,
   Lightbulb,
   MathOperations,
@@ -16,9 +15,10 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 
 import { RevealOnScroll } from "./RevealOnScroll";
+import { BrandMark, BrandName } from "@/components/BrandMark";
 
 export const metadata: Metadata = {
-  title: "Débloque-moi · Révise le bac, indice par indice",
+  title: "BacUp · Révise le bac, indice par indice",
   description:
     "Photographie un exercice. Reçois des indices ciblés, pas la solution. Progresse en maths, physique, SVT et philo.",
 };
@@ -45,15 +45,13 @@ function Logo({ small = false }: { small?: boolean }) {
     <span className="flex items-center gap-2.5">
       <span
         aria-hidden
-        className={`bg-brand-grad grid place-items-center text-white shadow-[0_6px_16px_-6px_rgba(91,77,255,0.8)] ${
+        className={`bg-brand grid place-items-center shadow-[0_6px_16px_-6px_rgba(194,65,12,0.8)] ${
           small ? "h-7 w-7 rounded-lg" : "h-9 w-9 rounded-[0.9rem]"
         }`}
       >
-        <GraduationCap size={small ? 15 : 20} weight="fill" />
+        <BrandMark size={small ? 15 : 20} />
       </span>
-      <span className={`font-display font-extrabold ${small ? "text-sm" : "text-[17px]"}`}>
-        Débloque-moi
-      </span>
+      <BrandName className={`font-display font-extrabold ${small ? "text-sm" : "text-[17px]"}`} />
     </span>
   );
 }
@@ -133,7 +131,7 @@ function PhoneMock() {
   return (
     <div className="fade-up relative mx-auto w-full max-w-[340px]" style={{ animationDelay: "200ms" }}>
       <div aria-hidden className="absolute -inset-10 -z-10 rounded-full bg-brand/15 blur-3xl" />
-      <div className="float-y rounded-[2.6rem] border border-white/70 bg-white/70 p-3 shadow-[0_40px_80px_-30px_rgba(20,19,43,0.45)] backdrop-blur-xl">
+      <div className="float-y rounded-[2.6rem] border border-white/70 bg-white/70 p-3 shadow-[0_40px_80px_-30px_rgba(27, 27, 31,0.45)] backdrop-blur-xl">
         <div className="space-y-3 rounded-[2rem] bg-[var(--background)] p-4">
           {/* Exercice photographié */}
           <div className="surface flex items-center gap-3 !rounded-2xl p-3">
@@ -163,7 +161,7 @@ function PhoneMock() {
           ))}
 
           {/* Trouvé */}
-          <div className="bg-brand-grad flex items-center gap-3 rounded-2xl p-3 text-white shadow-[0_14px_30px_-12px_rgba(91,77,255,0.8)]">
+          <div className="bg-brand-grad flex items-center gap-3 rounded-2xl p-3 text-white shadow-[0_14px_30px_-12px_rgba(194, 65, 12,0.8)]">
             <CheckCircle size={26} weight="fill" />
             <span className="font-display text-[15px] font-bold">= 1 · Trouvé !</span>
           </div>
@@ -178,7 +176,7 @@ function PhoneMock() {
 const STEPS = [
   { Icon: Camera, title: "Photographie", sub: "ton exercice", tint: "bg-brand/10 text-brand" },
   { Icon: Lightbulb, title: "Reçois un indice", sub: "pas la solution", tint: "bg-sun/20 text-amber-600" },
-  { Icon: Trophy, title: "Trouve", sub: "par toi-même", tint: "bg-brand-2/15 text-teal-600" },
+  { Icon: Trophy, title: "Trouve", sub: "par toi-même", tint: "bg-brand-2/15 text-green-700" },
 ];
 
 function Steps() {
@@ -217,7 +215,7 @@ function Steps() {
 const SUBJECTS = [
   { Icon: MathOperations, label: "Maths", tint: "text-brand bg-brand/10" },
   { Icon: Atom, label: "Physique", tint: "text-sky-600 bg-sky-500/10" },
-  { Icon: Leaf, label: "SVT", tint: "text-teal-600 bg-brand-2/15" },
+  { Icon: Leaf, label: "SVT", tint: "text-green-700 bg-brand-2/15" },
   { Icon: Brain, label: "Philo", tint: "text-rose bg-rose/10" },
 ];
 
@@ -246,7 +244,7 @@ function CTA() {
   return (
     <section id="cta" className="px-5 pb-20 md:pb-28">
       <RevealOnScroll>
-        <div className="bg-brand-grad relative mx-auto max-w-5xl overflow-hidden rounded-[2.2rem] px-8 py-14 text-center shadow-[0_40px_80px_-30px_rgba(91,77,255,0.7)] md:py-20">
+        <div className="bg-brand-grad relative mx-auto max-w-5xl overflow-hidden rounded-[2.2rem] px-8 py-14 text-center shadow-[0_40px_80px_-30px_rgba(194, 65, 12,0.7)] md:py-20">
           <div aria-hidden className="absolute -top-20 -end-20 h-64 w-64 rounded-full bg-white/15 blur-2xl" />
           <div aria-hidden className="absolute -bottom-24 -start-10 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
           <Sparkle size={40} weight="fill" className="float-y relative mx-auto text-white/90" />
@@ -282,7 +280,12 @@ function Footer() {
     <footer className="px-5 pb-10">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 border-t border-[var(--line)] pt-8 text-sm text-muted sm:flex-row">
         <Logo small />
-        <span>© {new Date().getFullYear()} Débloque-moi</span>
+        <span className="flex items-center gap-4">
+          <Link href="/confidentialite" className="hover:text-ink">
+            Confidentialité
+          </Link>
+          <span>© {new Date().getFullYear()} BacUp</span>
+        </span>
       </div>
     </footer>
   );
