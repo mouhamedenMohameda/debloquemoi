@@ -6,7 +6,7 @@
  *
  * Bloc attendu (toutes les listes sont facultatives) :
  *   {"repere":{"xmin":-3,"xmax":5,"ymin":-2,"ymax":4},
- *    "courbes":[{"f":"x^2-2x","nom":"(C)","de":-1,"a":3}],
+ *    "courbes":[{"f":"x^2-2x","nom":"(C)","de":-1,"a":3,"xnom":2.5}],
  *    "droites":[{"a":1,"b":0,"nom":"y=x","pointille":true},{"x":2}],
  *    "points":[{"x":1,"y":-1,"nom":"A"}],
  *    "segments":[{"de":[0,0],"a":[1,2]}],
@@ -171,7 +171,7 @@ export function compileExpr(src: string): Fn | null {
 
 export type FigureSpec = {
   repere: { xmin: number; xmax: number; ymin: number; ymax: number };
-  courbes: { f: string; nom?: string; de?: number; a?: number }[];
+  courbes: { f: string; nom?: string; de?: number; a?: number; xnom?: number }[];
   droites: { a?: number; b?: number; x?: number; nom?: string; pointille?: boolean }[];
   points: { x: number; y: number; nom?: string }[];
   segments: { de: [number, number]; a: [number, number]; nom?: string; pointille?: boolean }[];
@@ -203,7 +203,8 @@ export function parseFigureSpec(raw: unknown): FigureSpec | null {
     if (!r || typeof r.f !== "string" || !compileExpr(r.f)) continue;
     const de = num(r.de);
     const a = num(r.a);
-    courbes.push({ f: r.f, nom: name(r.nom), ...(de !== null ? { de } : {}), ...(a !== null ? { a } : {}) });
+    const xnom = num(r.xnom);
+    courbes.push({ f: r.f, nom: name(r.nom), ...(de !== null ? { de } : {}), ...(a !== null ? { a } : {}), ...(xnom !== null ? { xnom } : {}) });
   }
   const droites: FigureSpec["droites"] = [];
   for (const d of list(o.droites, LIM.droites)) {
@@ -381,7 +382,10 @@ export function renderFigureSvg(spec: FigureSpec): string {
     const color = COLORS[i % COLORS.length];
     draw.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" clip-path="url(#z)"/>`);
     // Étiquette aux trois quarts de la partie visible, décalée selon les courbes.
-    const at = seen[Math.floor(seen.length * (0.75 - 0.12 * i))] ?? seen[seen.length - 1];
+    // (ou à l'abscisse « xnom » choisie dans la description).
+    const at = c.xnom !== undefined && seen.length
+      ? seen.reduce((b, q) => (Math.abs(q[0] - c.xnom!) < Math.abs(b[0] - c.xnom!) ? q : b))
+      : seen[Math.floor(seen.length * (0.75 - 0.12 * i))] ?? seen[seen.length - 1];
     if (c.nom && at) labels.push(`<text x="${f2(X(at[0]) + 6)}" y="${f2(Y(at[1]) - 10)}" fill="${color}" font-weight="600">${esc(c.nom)}</text>`);
   });
 
@@ -403,7 +407,10 @@ export function renderFigureSvg(spec: FigureSpec): string {
   });
 
   parts.push(...draw);
-  parts.push(`<g font-size="13" fill="#0f172a" font-family="serif" stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">${labels.join("")}</g>`);
+  // Contour blanc sous les étiquettes (copie dessous), lisible sur les traits.
+  const lab = labels.join("");
+  parts.push(`<g font-size="13" font-family="serif" fill="#fff" stroke="#fff" stroke-width="3.5" stroke-linejoin="round">${lab.replace(/ fill="#[0-9a-f]{6}"/g, "")}</g>`);
+  parts.push(`<g font-size="13" fill="#0f172a" font-family="serif">${lab}</g>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${parts.join("")}</svg>`;
 }
 

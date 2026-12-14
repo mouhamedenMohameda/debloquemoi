@@ -7,6 +7,8 @@
  */
 import "server-only";
 
+import { replaceFigureBlocks } from "./figure";
+
 const BASE = process.env.RAG_SERVICE_URL ?? "http://127.0.0.1:8001";
 const S2S_KEY = process.env.RAG_S2S_KEY ?? "";
 
@@ -63,6 +65,15 @@ export class CatalogError extends Error {
  * pour vérifier strictement qu'un sujet reconnu est bien le même exercice
  * (mêmes formules, mêmes questions) avant de servir son corrigé.
  */
+/**
+ * Corrections enregistrées : les blocs ```figure (description écrite dans
+ * l'espace admin) deviennent l'image dessinée par le site, sur le web comme
+ * dans l'app, et dans la correction servie par /api/hint.
+ */
+function drawn(text: string | null): string | null {
+  return text && text.includes("```") ? replaceFigureBlocks(text).text : text;
+}
+
 export async function analyzeExercise(filiere: string, text: string, statement?: string): Promise<AnalyzeResult> {
   if (!S2S_KEY) throw new CatalogError(500, "RAG_S2S_KEY non configurée côté Next.js.");
   const res = await fetch(`${BASE}/catalog/analyze`, {
@@ -75,7 +86,9 @@ export async function analyzeExercise(filiere: string, text: string, statement?:
     const t = await res.text().catch(() => "");
     throw new CatalogError(res.status, t || res.statusText);
   }
-  return (await res.json()) as AnalyzeResult;
+  const out = (await res.json()) as AnalyzeResult;
+  if (out.exercise) out.exercise = { ...out.exercise, enonce: drawn(out.exercise.enonce) ?? "", correction: drawn(out.exercise.correction) };
+  return out;
 }
 
 // ── Recherche par question écrite (V1) ─────────────────────────────────────
@@ -124,5 +137,7 @@ export async function searchExercises(
     const t = await res.text().catch(() => "");
     throw new CatalogError(res.status, t || res.statusText);
   }
-  return (await res.json()) as SearchResult;
+  const out = (await res.json()) as SearchResult;
+  out.results = (out.results ?? []).map((r) => ({ ...r, enonce: drawn(r.enonce) ?? "", correction: drawn(r.correction) }));
+  return out;
 }
