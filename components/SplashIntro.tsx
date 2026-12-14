@@ -1,46 +1,70 @@
-import { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text, useWindowDimensions } from "react-native";
+import Svg, { Defs, Path, Pattern, Rect } from "react-native-svg";
 import { BrandMark } from "@/components/BrandMark";
 import { BrandWordmark } from "@/components/BrandWordmark";
 
 /**
- * Intro de lancement BacUp, « Constellation » : le logo blanc sur orange
- * (même image et même place que l'écran natif), des symboles maths qui
- * montent doucement, puis le mot BacUp, et tout s'efface vers l'app.
- * Environ 1,2 s. Sans animation de mouvement si « Réduire les animations » est actif.
+ * Intro de lancement BacUp, « Cahier » : fond crème quadrillé comme une copie,
+ * logo orange (même image et même place que l'écran natif), symboles maths
+ * orange pâle qui montent, une courbe qui se trace vers le haut, le mot BacUp,
+ * puis fondu vers l'app. Environ 1,2 s.
+ * Sans mouvement si « Réduire les animations » est actif.
  */
 
-const BG = "#C2410C";
+const BG = "#FFF8EF";
+const BRAND = "#C2410C";
+const INK = "#1B1B1F";
 // Le logo natif occupe 62 % d'une boîte de 200 pt : le b fait 0,76 × 124 pt de haut.
 const MARK = 94;
 const LIFT = 44;
 const WORD_H = 40;
+const GRID = 22;
 const USE_NATIVE = Platform.OS !== "web";
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const SYMBOLS = [
-  { g: "∫", x: 0.15, y: 0.12, size: 50, o: 0.24 },
-  { g: "π", x: 0.8, y: 0.1, size: 34, o: 0.18 },
-  { g: "Σ", x: 0.5, y: 0.19, size: 26, o: 0.12 },
-  { g: "√x", x: 0.84, y: 0.27, size: 26, o: 0.2 },
-  { g: "Δ", x: 0.12, y: 0.33, size: 30, o: 0.14 },
-  { g: "∞", x: 0.88, y: 0.47, size: 36, o: 0.16 },
-  { g: "θ", x: 0.1, y: 0.56, size: 30, o: 0.2 },
-  { g: "∂", x: 0.86, y: 0.66, size: 32, o: 0.22 },
-  { g: "x²", x: 0.2, y: 0.74, size: 30, o: 0.16 },
-  { g: "f(x)", x: 0.56, y: 0.81, size: 24, o: 0.14 },
-  { g: "λ", x: 0.87, y: 0.87, size: 28, o: 0.12 },
-  { g: "ℝ", x: 0.15, y: 0.9, size: 30, o: 0.18 },
+  { g: "∫", x: 0.15, y: 0.12, size: 50, o: 0.38 },
+  { g: "π", x: 0.8, y: 0.1, size: 34, o: 0.29 },
+  { g: "Σ", x: 0.5, y: 0.19, size: 26, o: 0.19 },
+  { g: "√x", x: 0.84, y: 0.27, size: 26, o: 0.32 },
+  { g: "Δ", x: 0.12, y: 0.33, size: 30, o: 0.22 },
+  { g: "∞", x: 0.88, y: 0.47, size: 36, o: 0.26 },
+  { g: "θ", x: 0.1, y: 0.56, size: 30, o: 0.32 },
+  { g: "∂", x: 0.86, y: 0.66, size: 32, o: 0.35 },
+  { g: "x²", x: 0.2, y: 0.74, size: 30, o: 0.26 },
+  { g: "f(x)", x: 0.56, y: 0.81, size: 24, o: 0.22 },
+  { g: "λ", x: 0.87, y: 0.87, size: 28, o: 0.19 },
+  { g: "ℝ", x: 0.15, y: 0.9, size: 30, o: 0.29 },
 ];
 
 const SERIF = Platform.select({ ios: "Georgia", android: "serif", default: "Georgia, serif" });
+
+/** Courbe exponentielle qui monte vers la droite, dans le bas de l'écran. */
+function risingCurve(W: number, H: number) {
+  const k = 2.6;
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= 40; i++) {
+    const u = i / 40;
+    const x = ((-10 + u * 410) / 390) * W;
+    const y = ((760 - (170 * (Math.exp(k * u) - 1)) / (Math.exp(k) - 1)) / 844) * H;
+    pts.push([x, y]);
+  }
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+  return { d, len: Math.ceil(len) };
+}
 
 export function SplashIntro({ ready, onDone }: { ready: boolean; onDone: () => void }) {
   const { width: W, height: H } = useWindowDimensions();
   const [reduce, setReduce] = useState<boolean | null>(null);
   const [shown, setShown] = useState(false);
   const progress = useRef(new Animated.Value(0)).current;
+  const draw = useRef(new Animated.Value(0)).current; // tracé de la courbe (propriété SVG, pilotée en JS)
   const fade = useRef(new Animated.Value(1)).current;
   const start = useRef(Date.now()).current;
+  const curve = useMemo(() => risingCurve(W, H), [W, H]);
 
   useEffect(() => {
     let alive = true;
@@ -52,21 +76,30 @@ export function SplashIntro({ ready, onDone }: { ready: boolean; onDone: () => v
     };
   }, []);
 
-  // 1. Apparition (symboles, mot) une fois la préférence connue.
+  // 1. Apparition (symboles, courbe, mot) une fois la préférence connue.
   useEffect(() => {
     if (reduce === null) return;
     if (reduce) {
       progress.setValue(1);
+      draw.setValue(1);
       setShown(true);
       return;
     }
-    Animated.timing(progress, {
-      toValue: 1,
-      duration: 650,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: USE_NATIVE,
-    }).start(() => setShown(true));
-  }, [reduce, progress]);
+    Animated.parallel([
+      Animated.timing(progress, {
+        toValue: 1,
+        duration: 650,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: USE_NATIVE,
+      }),
+      Animated.timing(draw, {
+        toValue: 1,
+        duration: 650,
+        easing: Easing.inOut(Easing.quad),
+        useNativeDriver: false,
+      }),
+    ]).start(() => setShown(true));
+  }, [reduce, progress, draw]);
 
   // 2. Disparition vers l'app quand tout est prêt.
   useEffect(() => {
@@ -87,6 +120,8 @@ export function SplashIntro({ ready, onDone }: { ready: boolean; onDone: () => v
   const markY = progress.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0, -lift] });
   const wordOpacity = progress.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 0, 1] });
   const wordY = progress.interpolate({ inputRange: [0, 0.35, 1], outputRange: [reduce ? 0 : 8, reduce ? 0 : 8, 0] });
+  const dashOffset = draw.interpolate({ inputRange: [0, 1], outputRange: [curve.len, 0] });
+  const gridOpacity = progress.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: "clamp" });
   const cy = H / 2;
 
   return (
@@ -96,6 +131,28 @@ export function SplashIntro({ ready, onDone }: { ready: boolean; onDone: () => v
       importantForAccessibility="no-hide-descendants"
       style={[StyleSheet.absoluteFill, { backgroundColor: BG, opacity: fade }]}
     >
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: gridOpacity }]}>
+        <Svg width={W} height={H}>
+          <Defs>
+            <Pattern id="cahier" width={GRID} height={GRID} patternUnits="userSpaceOnUse">
+              <Path d={`M${GRID} 0V${GRID}M0 ${GRID}H${GRID}`} stroke={BRAND} strokeOpacity={0.06} strokeWidth={1} />
+            </Pattern>
+          </Defs>
+          <Rect width={W} height={H} fill="url(#cahier)" />
+        </Svg>
+      </Animated.View>
+      <Svg width={W} height={H} style={StyleSheet.absoluteFill}>
+        <AnimatedPath
+          d={curve.d}
+          stroke={BRAND}
+          strokeOpacity={0.18}
+          strokeWidth={2.2}
+          strokeLinecap="round"
+          fill="none"
+          strokeDasharray={[curve.len, curve.len]}
+          strokeDashoffset={dashOffset}
+        />
+      </Svg>
       {SYMBOLS.map((s, i) => {
         const d = (i % 6) * 0.06;
         const opacity = progress.interpolate({ inputRange: [0, d, Math.min(d + 0.6, 1), 1], outputRange: [0, 0, s.o, s.o] });
@@ -110,7 +167,7 @@ export function SplashIntro({ ready, onDone }: { ready: boolean; onDone: () => v
         );
       })}
       <Animated.View style={{ position: "absolute", left: W / 2 - MARK / 2, top: cy - MARK / 2, transform: [{ translateY: markY }] }}>
-        <BrandMark size={MARK} />
+        <BrandMark size={MARK} body={BRAND} arrow={BRAND} />
       </Animated.View>
       <Animated.View
         style={{
@@ -123,12 +180,12 @@ export function SplashIntro({ ready, onDone }: { ready: boolean; onDone: () => v
           transform: [{ translateY: wordY }],
         }}
       >
-        <BrandWordmark height={WORD_H} bac="#FFFFFF" up="#FFD23F" />
+        <BrandWordmark height={WORD_H} bac={INK} up={BRAND} />
       </Animated.View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  sym: { color: "#FFFFFF", textAlign: "center", includeFontPadding: false },
+  sym: { color: BRAND, textAlign: "center", includeFontPadding: false },
 });
