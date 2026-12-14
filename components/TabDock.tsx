@@ -5,15 +5,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "@/components/ui";
 import { useTranslation } from "@/lib/i18n";
-import { CAN_BUY_CREDITS } from "@/lib/storePolicy";
+import { useCanBuyCredits } from "@/lib/storePolicy";
 import { colors } from "@/lib/theme";
 
 const ICONS = { home: House, annales: BookOpenText, topup: Wallet, referrals: Gift, profile: UserCircle } as const;
 type TabName = keyof typeof ICONS;
-/** Sans achat dans l'app (iOS), pas d'onglet Recharger. */
-export const DOCK_TABS: TabName[] = CAN_BUY_CREDITS
-  ? ["home", "annales", "topup", "referrals", "profile"]
-  : ["home", "annales", "referrals", "profile"];
+/** L'onglet Recharger n'apparaît que pour un admin (et jamais sur iPhone). */
+const ALL_TABS: TabName[] = ["home", "annales", "topup", "referrals", "profile"];
 
 /** Hauteur réservée en bas des écrans pour ne pas passer sous le dock. */
 export const DOCK_SPACE = 104;
@@ -22,6 +20,8 @@ export const DOCK_SPACE = 104;
 export function TabDock({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
+  const canBuy = useCanBuyCredits();
+  const dockTabs = canBuy ? ALL_TABS : ALL_TABS.filter((n) => n !== "topup");
   const labels: Record<TabName, string> = {
     home: t.nav.home,
     annales: t.nav.annales,
@@ -47,7 +47,7 @@ export function TabDock({ state, navigation }: BottomTabBarProps) {
           elevation: 10,
         }}
       >
-        {DOCK_TABS.map((name) => {
+        {dockTabs.map((name) => {
           const route = state.routes.find((r) => r.name === name);
           if (!route) return null;
           const active = current === name;

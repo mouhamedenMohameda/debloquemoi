@@ -7,7 +7,7 @@ import { TabScreen } from "@/components/TabScreen";
 import { Text } from "@/components/ui";
 import { ApiError, authApi } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
-import { CAN_BUY_CREDITS } from "@/lib/storePolicy";
+import { useCanBuyCredits } from "@/lib/storePolicy";
 import { colors, MONO } from "@/lib/theme";
 
 type ReferralInfo = {
@@ -25,6 +25,7 @@ const cardShadow = { shadowColor: "#000", shadowOpacity: 0.05, shadowRadius: 2, 
 
 /** Écran Parrainage : même contenu que /referrals du site. */
 export default function Referrals() {
+  const CAN_BUY_CREDITS = useCanBuyCredits();
   const { t, locale } = useTranslation();
   const [info, setInfo] = useState<ReferralInfo | null>(null);
   const [error, setError] = useState<string | null>(null);

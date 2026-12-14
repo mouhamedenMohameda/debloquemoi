@@ -25,7 +25,7 @@ import { ApiError, authApi } from "@/lib/api";
 import { whatsappContactUrl } from "@/lib/contact";
 import { useTranslation } from "@/lib/i18n";
 import { colors, MONO, shadowBrand } from "@/lib/theme";
-import { CAN_BUY_CREDITS } from "@/lib/storePolicy";
+import { useCanBuyCredits } from "@/lib/storePolicy";
 import { useSession } from "@/lib/useSession";
 
 /** Numéros de paiement : identiques au site (app/src/app/topup/page.tsx). */
@@ -84,9 +84,12 @@ function StepTitle({ n, children }: { n: number; children: string }) {
   );
 }
 
-/** Sur iOS, aucun achat dans l'app : l'écran renvoie à l'accueil. */
+/** Réservé à l'admin (et jamais sur iPhone) : sinon l'écran renvoie à l'accueil. */
 export default function TopupRoute() {
-  if (!CAN_BUY_CREDITS) return <Redirect href="/(tabs)/home" />;
+  const canBuy = useCanBuyCredits();
+  const { loading } = useSession();
+  if (loading) return null;
+  if (!canBuy) return <Redirect href="/(tabs)/home" />;
   return <Topup />;
 }
 

@@ -10,7 +10,7 @@ import { BrandTile, ConfirmModal, Text } from "@/components/ui";
 import { whatsappContactUrl } from "@/lib/contact";
 import { useTranslation } from "@/lib/i18n";
 import { colors, shadowSoft } from "@/lib/theme";
-import { CAN_BUY_CREDITS } from "@/lib/storePolicy";
+import { useCanBuyCredits } from "@/lib/storePolicy";
 import { useSession } from "@/lib/useSession";
 
 /** En-tête du site (Header.tsx) : logo, crédits, WhatsApp, langue, déconnexion. */
@@ -19,6 +19,7 @@ export function AppHeader() {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const { user, logout } = useSession();
+  const CAN_BUY_CREDITS = useCanBuyCredits();
   const [confirm, setConfirm] = useState(false);
   const credits = user?.dm_credits ?? null;
   const low = credits !== null && credits < 3;
