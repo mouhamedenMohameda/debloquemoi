@@ -7,10 +7,13 @@
  * Bloc attendu (toutes les listes sont facultatives) :
  *   {"repere":{"xmin":-3,"xmax":5,"ymin":-2,"ymax":4},
  *    "courbes":[{"f":"x^2-2x","nom":"(C)","de":-1,"a":3,"xnom":2.5}],
+ *    (« "reciproque":true » : courbe de la réciproque, points (f(x) ; x)),
  *    "droites":[{"a":1,"b":0,"nom":"y=x","pointille":true},{"x":2}],
  *    "points":[{"x":1,"y":-1,"nom":"A"}],
  *    "segments":[{"de":[0,0],"a":[1,2]}],
  *    "cercles":[{"c":[0,0],"r":2,"nom":"(Γ)"}]}
+ * « "axes":false » : figure de géométrie sans axes ni quadrillage.
+ * Deux morceaux d'une même courbe (même « f ») ont la même couleur.
  */
 
 // ─── Expressions ────────────────────────────────────────────────────────────
@@ -171,7 +174,8 @@ export function compileExpr(src: string): Fn | null {
 
 export type FigureSpec = {
   repere: { xmin: number; xmax: number; ymin: number; ymax: number };
-  courbes: { f: string; nom?: string; de?: number; a?: number; xnom?: number }[];
+  axes?: false;
+  courbes: { f: string; nom?: string; de?: number; a?: number; xnom?: number; reciproque?: boolean }[];
   droites: { a?: number; b?: number; x?: number; nom?: string; pointille?: boolean }[];
   points: { x: number; y: number; nom?: string }[];
   segments: { de: [number, number]; a: [number, number]; nom?: string; pointille?: boolean }[];
@@ -204,7 +208,7 @@ export function parseFigureSpec(raw: unknown): FigureSpec | null {
     const de = num(r.de);
     const a = num(r.a);
     const xnom = num(r.xnom);
-    courbes.push({ f: r.f, nom: name(r.nom), ...(de !== null ? { de } : {}), ...(a !== null ? { a } : {}), ...(xnom !== null ? { xnom } : {}) });
+    courbes.push({ f: r.f, nom: name(r.nom), ...(de !== null ? { de } : {}), ...(a !== null ? { a } : {}), ...(xnom !== null ? { xnom } : {}), ...(r.reciproque === true ? { reciproque: true } : {}) });
   }
   const droites: FigureSpec["droites"] = [];
   for (const d of list(o.droites, LIM.droites)) {
@@ -248,7 +252,7 @@ export function parseFigureSpec(raw: unknown): FigureSpec | null {
       ...points.map((q) => q.x),
       ...segments.flatMap((s) => [s.de[0], s.a[0]]),
       ...cercles.flatMap((c) => [c.c[0] - c.r, c.c[0] + c.r]),
-      ...courbes.flatMap((c) => [c.de, c.a].filter((v): v is number => v !== undefined)),
+      ...courbes.filter((c) => !c.reciproque).flatMap((c) => [c.de, c.a].filter((v): v is number => v !== undefined)),
       0,
     ];
     xmin = Math.floor(Math.min(...xs)) - 1;
@@ -263,6 +267,7 @@ export function parseFigureSpec(raw: unknown): FigureSpec | null {
       0,
     ];
     for (const c of courbes) {
+      if (c.reciproque) continue;
       const f = compileExpr(c.f)!;
       for (let i = 0; i <= 50; i++) {
         const x = xmin + ((xmax - xmin) * i) / 50;
@@ -274,7 +279,7 @@ export function parseFigureSpec(raw: unknown): FigureSpec | null {
     ymax = Math.ceil(Math.max(...ys)) + 1;
   }
   if ((xmax - xmin) / (ymax - ymin) > 50 || (ymax - ymin) / (xmax - xmin) > 50) return null;
-  return { repere: { xmin, xmax, ymin, ymax }, courbes, droites, points, segments, cercles };
+  return { repere: { xmin, xmax, ymin, ymax }, ...(o.axes === false ? { axes: false as const } : {}), courbes, droites, points, segments, cercles };
 }
 
 // ─── Dessin SVG ─────────────────────────────────────────────────────────────
@@ -325,11 +330,13 @@ export function renderFigureSvg(spec: FigureSpec): string {
     grid.push(`M${pad},${f2(Y(v))}H${W - pad}`);
     if (Math.abs(v) > 1e-9) ticks.push(`<text x="${f2(X(x0) - 5)}" y="${f2(Y(v) + 4)}" text-anchor="end">${f2(v)}</text>`);
   }
-  parts.push(`<path d="${grid.join("")}" stroke="#e2e8f0" stroke-width="1"/>`);
-  parts.push(`<path d="M${pad},${f2(Y(y0))}H${W - pad + 6}" stroke="#334155" stroke-width="1.3" marker-end="url(#ar)"/>`);
-  parts.push(`<path d="M${f2(X(x0))},${H - pad}V${pad - 6}" stroke="#334155" stroke-width="1.3" marker-end="url(#ar)"/>`);
-  parts.push(`<g font-size="11" fill="#475569" font-family="sans-serif">${ticks.join("")}` +
-    `<text x="${f2(X(x0) - 5)}" y="${f2(Y(y0) + 14)}" text-anchor="end">O</text></g>`);
+  if (spec.axes !== false) {
+    parts.push(`<path d="${grid.join("")}" stroke="#e2e8f0" stroke-width="1"/>`);
+    parts.push(`<path d="M${pad},${f2(Y(y0))}H${W - pad + 6}" stroke="#334155" stroke-width="1.3" marker-end="url(#ar)"/>`);
+    parts.push(`<path d="M${f2(X(x0))},${H - pad}V${pad - 6}" stroke="#334155" stroke-width="1.3" marker-end="url(#ar)"/>`);
+    parts.push(`<g font-size="11" fill="#475569" font-family="sans-serif">${ticks.join("")}` +
+      `<text x="${f2(X(x0) - 5)}" y="${f2(Y(y0) + 14)}" text-anchor="end">O</text></g>`);
+  }
 
   const labels: string[] = [];
   const draw: string[] = [];
@@ -359,27 +366,35 @@ export function renderFigureSvg(spec: FigureSpec): string {
 
   spec.courbes.forEach((c, i) => {
     const f = compileExpr(c.f)!;
-    const a = Math.max(xmin, c.de ?? xmin);
-    const b = Math.min(xmax, c.a ?? xmax);
+    // Réciproque : on parcourt t (ordonnée) et on trace (f(t) ; t).
+    const inv = !!c.reciproque;
+    const [lo, hi] = inv ? [ymin, ymax] : [xmin, xmax];
+    const a = Math.max(lo, c.de ?? lo);
+    const b = Math.min(hi, c.a ?? hi);
     if (b <= a) return;
     const N = 600;
-    const span = ymax - ymin;
+    const span = inv ? xmax - xmin : ymax - ymin;
+    const mid = inv ? (xmin + xmax) / 2 : (ymin + ymax) / 2;
     let d = "";
     let pen = false;
     let prev: number | null = null;
     const seen: [number, number][] = [];
     for (let k = 0; k <= N; k++) {
-      const x = a + ((b - a) * k) / N;
-      const y = f(x);
-      const ok = Number.isFinite(y) && Math.abs(y - (ymin + ymax) / 2) < span * 4;
-      // Saut vertical énorme entre deux points : asymptote, on lève le crayon.
-      if (!ok || (prev !== null && Math.abs(y - prev) > span)) { pen = false; prev = ok ? y : null; if (!ok) continue; }
+      const t = a + ((b - a) * k) / N;
+      const v = f(t);
+      const ok = Number.isFinite(v) && Math.abs(v - mid) < span * 4;
+      // Saut énorme entre deux points : asymptote, on lève le crayon.
+      if (!ok || (prev !== null && Math.abs(v - prev) > span)) { pen = false; prev = ok ? v : null; if (!ok) continue; }
+      const [x, y] = inv ? [v, t] : [t, v];
       d += `${pen ? "L" : "M"}${f2(X(x))},${f2(Y(y))}`;
       pen = true;
-      prev = y;
-      if (y >= ymin && y <= ymax) seen.push([x, y]);
+      prev = v;
+      if (x >= xmin && x <= xmax && y >= ymin && y <= ymax) seen.push([x, y]);
     }
-    const color = COLORS[i % COLORS.length];
+    // Couleur par fonction : les morceaux d'une même courbe restent de la même couleur.
+    const firstSame = spec.courbes.findIndex((o) => o.f === c.f && !!o.reciproque === !!c.reciproque);
+    const rank = new Set(spec.courbes.slice(0, firstSame).map((o) => `${o.f}|${!!o.reciproque}`)).size;
+    const color = COLORS[rank % COLORS.length];
     draw.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" clip-path="url(#z)"/>`);
     // Étiquette aux trois quarts de la partie visible, décalée selon les courbes.
     // (ou à l'abscisse « xnom » choisie dans la description).

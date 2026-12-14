@@ -125,3 +125,20 @@ test("correction enregistrée : le bloc figure devient l'image et suit sa questi
   const svg = renderFigureSvg(parseFigureSpec({ courbes: [{ f: "x^2", nom: "(P)", xnom: 1 }] })!);
   assert.ok(svg.includes("(P)"));
 });
+
+test("courbe réciproque : points (f(t) ; t)", () => {
+  const spec = parseFigureSpec({ repere: { xmin: -1, xmax: 9, ymin: -1, ymax: 3 }, courbes: [{ f: "x^2", de: 0, a: 3, reciproque: true }] })!;
+  assert.equal(spec.courbes[0].reciproque, true);
+  const svg = renderFigureSvg(spec);
+  assert.match(svg, /<path d="M[\d.]+,[\d.]+L/);
+  assert.equal(parseFigureSpec({ courbes: [{ f: "x", reciproque: "oui" }] })!.courbes[0].reciproque, undefined);
+});
+
+test("figure sans axes et morceaux d'une même courbe", () => {
+  const spec = parseFigureSpec({ axes: false, repere: { xmin: -1, xmax: 5, ymin: -5, ymax: 5 }, courbes: [{ f: "1/(x-1)", de: -1, a: 0.99 }, { f: "1/(x-1)", de: 1.01, a: 5 }, { f: "x" }] })!;
+  assert.equal(spec.axes, false);
+  const svg = renderFigureSvg(spec);
+  assert.ok(!svg.includes("marker-end"));
+  assert.equal((svg.match(/stroke="#4f46e5"/g) ?? []).length, 2);
+  assert.equal((svg.match(/stroke="#dc2626"/g) ?? []).length, 1);
+});
