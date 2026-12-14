@@ -124,6 +124,29 @@ function buildHtml(markdown: string): string {
   table { border-collapse: collapse; margin: 0 0 12px; width: 100%; }
   th, td { border: 1px solid #e2e8f0; padding: 6px 10px; text-align: left; }
   th { background: #f8fafc; font-weight: 600; }
+  /* Tableau trop large (variations, grille de réponses) : il défile de côté
+     au lieu d'être coupé ; « ⇠ ⇢ » le signale. */
+  .tbl { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; margin: 0 0 12px; }
+  .tbl table { width: auto; min-width: 100%; margin: 0; }
+  .tbl-hint { display: none; margin: -6px 0 12px; text-align: center; font-size: 13px; color: #94a3b8; }
+  .tbl.more + .tbl-hint { display: block; }
+  /* Tableau « fiches » (QCM : N° | Question | Réponse A | B…) : une carte par
+     ligne, chaque cellule précédée de l'intitulé de sa colonne. Même règle
+     que le site (src/lib/rehype-tables.ts). */
+  @media (max-width: 640px) {
+    table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+    table.stack thead { display: none; }
+    table.stack tr {
+      box-sizing: border-box;
+      margin: 0 0 10px;
+      padding: 8px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      background: #fff;
+    }
+    table.stack td { border: 0; padding: 3px 0; }
+    table.stack td[data-label]::before { content: attr(data-label) " : "; font-weight: 600; color: #64748b; }
+  }
   .katex { font-size: 1.05em; }
   .katex-display { margin: 8px 0 12px; overflow-x: auto; overflow-y: hidden; }
   /* Expression LaTeX cassée : affichée en rouge plutôt que de planter. */
@@ -178,8 +201,60 @@ function buildHtml(markdown: string): string {
       return m ? renderMath(m) : all;
     });
     root.innerHTML = html;
+    layoutTables();
+
+    // Même règle que isRecordTable (site, src/lib/rehype-tables.ts).
+    function isRecordTable(headers, bodyRows) {
+      if (headers.length < 3 || bodyRows < 2) return false;
+      var first = headers[0];
+      if (first.math || !first.text) return false;
+      var worded = 0;
+      for (var i = 1; i < headers.length; i++) {
+        if (!headers[i].math && /[A-Za-z\u00C0-\u00FF\u0600-\u06FF]{4,}/.test(headers[i].text)) worded++;
+      }
+      return worded >= 2;
+    }
+    function layoutTables() {
+      var tables = root.querySelectorAll('table');
+      for (var k = 0; k < tables.length; k++) {
+        var table = tables[k];
+        var ths = table.querySelectorAll('thead th');
+        var rows = table.querySelectorAll('tbody tr');
+        var headers = [];
+        for (var j = 0; j < ths.length; j++) {
+          headers.push({ text: (ths[j].textContent || '').trim(), math: !!ths[j].querySelector('.katex') });
+        }
+        if (isRecordTable(headers, rows.length)) {
+          table.classList.add('stack');
+          for (var r = 0; r < rows.length; r++) {
+            var tds = rows[r].querySelectorAll('td');
+            for (var c = 0; c < tds.length; c++) {
+              var h = headers[c];
+              if (h && !h.math && h.text) tds[c].setAttribute('data-label', h.text);
+            }
+          }
+        } else {
+          var wrap = document.createElement('div');
+          wrap.className = 'tbl';
+          table.parentNode.insertBefore(wrap, table);
+          wrap.appendChild(table);
+          var hint = document.createElement('div');
+          hint.className = 'tbl-hint';
+          hint.textContent = '\u21E0 \u21E2';
+          wrap.parentNode.insertBefore(hint, wrap.nextSibling);
+        }
+      }
+    }
+    function markScrollable() {
+      var wraps = root.querySelectorAll('.tbl');
+      for (var i = 0; i < wraps.length; i++) {
+        wraps[i].classList.toggle('more', wraps[i].scrollWidth > wraps[i].clientWidth + 2);
+      }
+    }
+    markScrollable();
 
     function postHeight() {
+      markScrollable();
       var h = Math.max(
         document.body.scrollHeight,
         document.documentElement.scrollHeight,
