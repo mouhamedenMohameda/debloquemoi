@@ -104,3 +104,24 @@ test("seules les questions refaites sont remplacées", () => {
   assert.ok(out.includes("Calcul.") && out.includes("Tableau de valeurs") && out.includes("Fin."));
   assert.ok(!out.includes("Je ne peux pas"));
 });
+
+test("correction enregistrée : le bloc figure devient l'image et suit sa question", async () => {
+  const { extractCorrection }: Sub = await import(new URL("./sub-questions.ts", import.meta.url).href);
+  const corr = [
+    "**1° a)** Calcul.",
+    "",
+    "**b)** On trace la courbe.",
+    "",
+    "```figure",
+    JSON.stringify({ courbes: [{ f: "x^2", nom: "(P)", xnom: 1 }] }),
+    "```",
+    "",
+    "**2°** Fin.",
+  ].join("\n");
+  const drawn = replaceFigureBlocks(corr).text;
+  const part = extractCorrection(drawn, ["1.b"])!;
+  assert.ok(/!\[Figure\]\(\/api\/plot\?s=/.test(part), part);
+  assert.ok(!part.includes("Fin."));
+  const svg = renderFigureSvg(parseFigureSpec({ courbes: [{ f: "x^2", nom: "(P)", xnom: 1 }] })!);
+  assert.ok(svg.includes("(P)"));
+});

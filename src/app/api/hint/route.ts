@@ -376,7 +376,9 @@ export async function POST(req: NextRequest) {
     t.replace(/!\[([^\]]*)\]\(\/api\/figures\/[^\s)]+(?:\s+"([^"]*)")?\)/g, (_m, leg: string, title?: string) => {
       const alt = (title ?? "").split("|")[1]?.trim();
       return `[FIGURE — tu ne la vois pas, tu n'as que sa description : ${[leg, alt].filter(Boolean).join(" ; ") || "sans description"}. Ne dis jamais que tu vois la figure.]`;
-    });
+    })
+    // Figure dessinée par le site : l'IA n'a pas besoin de l'adresse encodée.
+    .replace(/!\[[^\]]*\]\(\/api\/plot\?s=[A-Za-z0-9_-]+\)/g, "[Figure tracée par le site à partir des valeurs ci-dessus.]");
   const ragContext = verifiedCorrection
     ? [
         unofficialCorrection
