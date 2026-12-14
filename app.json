@@ -38,13 +38,13 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Autoriser Débloque-moi à utiliser la caméra pour photographier tes exercices."
+          "cameraPermission": "La caméra sert à photographier l'exercice que tu veux corriger."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Autoriser Débloque-moi à accéder à tes photos pour choisir un exercice."
+          "photosPermission": "Tes photos servent à choisir un exercice ou la capture de ton paiement."
         }
       ],
       "expo-font"
