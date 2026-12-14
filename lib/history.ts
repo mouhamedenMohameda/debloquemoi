@@ -15,6 +15,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { authApi } from "./api";
+import { archivePreview } from "./archivePreview";
 import { HistorySync } from "./historySync";
 
 const HISTORY_KEY_PREFIX = "debloquemoi_sessions_v1:";
@@ -67,10 +68,9 @@ export function makeSessionId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/** Aperçu de l'énoncé dans l'archive : formules en texte lisible, coupé sur un mot. */
 export function sessionTitle(s: SavedSession, emptyText: string): string {
-  const raw = (s.exercise || s.correction || "").trim();
-  const cleaned = raw.replace(/\s+/g, " ").replace(/[#*`>]/g, "");
-  return cleaned.length > 60 ? cleaned.slice(0, 60) + "…" : cleaned || emptyText;
+  return archivePreview(s.exercise || s.correction || "") || emptyText;
 }
 
 type HomeTexts = {

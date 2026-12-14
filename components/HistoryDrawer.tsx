@@ -3,6 +3,7 @@ import { Alert, Modal, Platform, Pressable, ScrollView, View } from "react-nativ
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BrandButton, Text } from "@/components/ui";
+import { previewDirection, questionsLabel } from "@/lib/archivePreview";
 import { relativeTime, sessionTitle, type SavedSession } from "@/lib/history";
 import { useTranslation } from "@/lib/i18n";
 import { SUBJECTS } from "@/lib/subjects";
@@ -93,6 +94,11 @@ export function HistoryDrawer({
               list.map((s) => {
                 const subj = SUBJECTS.find((x) => x.id === s.subjectId);
                 const subjName = subj ? noEmoji(t.subjects[subj.id as keyof typeof t.subjects] || subj.name) : "•";
+                // Le chapitre dit plus que la matière (toujours la même ici).
+                const chap = s.chapterId !== "autre" ? subj?.chapters.find((c) => c.id === s.chapterId) : undefined;
+                const chapName = chap ? noEmoji(t.chapters[chap.id as keyof typeof t.chapters] || chap.name) : subjName;
+                const title = sessionTitle(s, ar ? "(فارغ)" : "(vide)");
+                const dir = previewDirection(title);
                 const active = s.id === currentId;
                 const explain = s.mode === "explain";
                 return (
@@ -110,15 +116,21 @@ export function HistoryDrawer({
                       </View>
                       <View className="min-w-0 flex-1">
                         <View className="flex-row items-center gap-2">
-                          <Text numberOfLines={1} className="flex-1 text-[11px] font-semibold text-muted">{subjName}</Text>
+                          <View className="shrink rounded-full px-2 py-0.5" style={{ backgroundColor: "rgba(194,65,12,0.08)" }}>
+                            <Text numberOfLines={1} className="text-[11px] font-semibold" style={{ color: colors.brand }}>{chapName}</Text>
+                          </View>
+                          <View className="flex-1" />
                           <Text className="text-[11px] font-semibold text-muted/70">{relativeTime(s.updatedAt, t.home, locale)}</Text>
                         </View>
-                        <Text numberOfLines={2} className="mt-0.5 text-[13px] font-medium text-ink">
-                          {sessionTitle(s, ar ? "(فارغ)" : "(vide)")}
-                        </Text>
+                        {/* Un énoncé en français se lit de gauche à droite, même dans l'interface en arabe. */}
+                        <View style={{ direction: dir }}>
+                          <Text numberOfLines={2} className="mt-1 text-[13px] font-medium leading-[18px] text-ink" style={{ writingDirection: dir, textAlign: "auto" }}>
+                            {title}
+                          </Text>
+                        </View>
                         <View className="mt-1 flex-row items-center gap-1">
                           <Sparkle size={12} weight="fill" color={colors.brand} />
-                          <Text className="text-[11px] text-muted">{s.groups.length}</Text>
+                          <Text className="text-[11px] text-muted">{questionsLabel(s.groups.length, locale)}</Text>
                         </View>
                       </View>
                     </Pressable>
