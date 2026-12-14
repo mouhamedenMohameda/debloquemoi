@@ -44,7 +44,7 @@ function source(h: Hit, ar: boolean): string {
     : `Bac ${h.filiere_id} ${h.annee} · session ${compl ? "complémentaire" : "normale"} · Exercice ${h.exercice_numero}`;
 }
 
-export function BacSearch() {
+export function BacSearch({ filiere = null }: { filiere?: string | null }) {
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const [q, setQ] = useState("");
@@ -61,7 +61,7 @@ export function BacSearch() {
       const r = await fetch("/api/bac/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: q }),
+        body: JSON.stringify({ query: q, filiere }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || (ar ? "حدث خطأ، أعد المحاولة." : "Erreur, réessaie."));

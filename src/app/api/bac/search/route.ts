@@ -13,31 +13,43 @@ import { getJwt, getSession } from "@/lib/session";
 
 export const runtime = "nodejs";
 
+function guestFiliere(v: unknown): string | null {
+  const f = String(v ?? "").trim().toUpperCase();
+  return f === "C" || f === "D" ? f : null;
+}
+
 export async function POST(req: NextRequest) {
+  // Sans compte : aperçu gratuit (aucune IA), la série vient du corps.
   const jwt = await getJwt();
   const session = await getSession();
-  if (!jwt || !session) return NextResponse.json({ error: "Connecte-toi pour continuer." }, { status: 401 });
 
   let query = "";
+  let bodyFiliere: string | null = null;
   try {
-    query = String((await req.json())?.query ?? "").trim();
+    const body = await req.json();
+    query = String(body?.query ?? "").trim();
+    bodyFiliere = guestFiliere(body?.filiere);
   } catch {
     return NextResponse.json({ error: "JSON invalide" }, { status: 400 });
   }
   if (query.length < 2) return NextResponse.json({ error: "Écris ce que tu cherches." }, { status: 400 });
 
-  let filiere: string | null = null;
-  try {
-    filiere = (await me(jwt)).user.bac_filiere ?? null;
-  } catch (e) {
-    if (e instanceof AuthApiError && e.status === 401) {
-      return NextResponse.json({ error: "Session expirée." }, { status: 401 });
+  let filiere: string | null = bodyFiliere;
+  if (jwt && session) {
+    try {
+      filiere = (await me(jwt)).user.bac_filiere ?? bodyFiliere;
+    } catch (e) {
+      if (e instanceof AuthApiError && e.status === 401) {
+        return NextResponse.json({ error: "Session expirée." }, { status: 401 });
+      }
+      return NextResponse.json({ error: "Profil indisponible, réessaie." }, { status: 502 });
     }
-    return NextResponse.json({ error: "Profil indisponible, réessaie." }, { status: 502 });
   }
 
   try {
-    return NextResponse.json(await searchExercises(filiere, query.slice(0, 500), String(session.user_id)));
+    return NextResponse.json(
+      await searchExercises(filiere, query.slice(0, 500), session ? String(session.user_id) : "guest"),
+    );
   } catch (e) {
     console.error("[bac/search]", e instanceof CatalogError ? `${e.status} ${e.message}` : e);
     return NextResponse.json({ error: "Service indisponible, réessaie dans un instant." }, { status: 502 });

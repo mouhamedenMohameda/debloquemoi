@@ -13,7 +13,8 @@
  *   4. « Indices pas à pas » → page d'accueil avec l'énoncé déjà rempli.
  */
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ChapterView, type ChapterViewData } from "@/components/ChapterView";
@@ -36,6 +37,7 @@ import {
   Question,
   SealCheck,
   Tag,
+  UserPlus,
   WarningCircle,
 } from "@phosphor-icons/react";
 import { useTranslation } from "@/components/LanguageProvider";
@@ -92,7 +94,16 @@ async function compressImage(file: File): Promise<string> {
   }
 }
 
-export function BacClient({ initialFiliere }: { initialFiliere: Filiere | null }) {
+const GUEST_FILIERE_KEY = "debloquemoi:filiere";
+
+export function BacClient({
+  initialFiliere,
+  guest = false,
+}: {
+  initialFiliere: Filiere | null;
+  /** Visiteur sans compte : annales et corrigés vérifiés seulement (pas d'IA). */
+  guest?: boolean;
+}) {
   const router = useRouter();
   const { locale } = useTranslation();
   const ar = locale === "ar";
@@ -104,8 +115,31 @@ export function BacClient({ initialFiliere }: { initialFiliere: Filiere | null }
   const [result, setResult] = useState<AnalyzeResult | null>(null);
   const [showCorrection, setShowCorrection] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [guestCta, setGuestCta] = useState<null | "photo" | "hints">(null);
+
+  // Visiteur : la série est gardée dans le navigateur.
+  useEffect(() => {
+    if (!guest) return;
+    try {
+      const f = window.localStorage.getItem(GUEST_FILIERE_KEY);
+      if (f === "C" || f === "D") setFiliere(f);
+    } catch {
+      /* stockage indisponible */
+    }
+  }, [guest]);
 
   async function saveFiliere(f: Filiere) {
+    if (guest) {
+      try {
+        window.localStorage.setItem(GUEST_FILIERE_KEY, f);
+      } catch {
+        /* stockage indisponible */
+      }
+      setFiliere(f);
+      setChangingFiliere(false);
+      setResult(null);
+      return;
+    }
     setBusy("filiere");
     setError(null);
     try {
@@ -161,7 +195,7 @@ export function BacClient({ initialFiliere }: { initialFiliere: Filiere | null }
       const r = await fetch("/api/bac/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: t }),
+        body: JSON.stringify({ text: t, filiere }),
       });
       const d = await r.json().catch(() => ({}));
       if (r.status === 409 && d.need_filiere) {
@@ -178,6 +212,10 @@ export function BacClient({ initialFiliere }: { initialFiliere: Filiere | null }
   }
 
   function goToHints() {
+    if (guest) {
+      setGuestCta("hints");
+      return;
+    }
     try {
       window.sessionStorage.setItem(
         "debloquemoi:prefill",
@@ -259,7 +297,7 @@ export function BacClient({ initialFiliere }: { initialFiliere: Filiere | null }
       </div>
 
       {/* Recherche */}
-      <BacSearch />
+      <BacSearch filiere={filiere} />
 
       {/* Photo / énoncé */}
       <section className="surface mt-4 p-4 sm:p-5">
@@ -273,7 +311,7 @@ export function BacClient({ initialFiliere }: { initialFiliere: Filiere | null }
         />
         <button
           disabled={busy !== null}
-          onClick={() => fileRef.current?.click()}
+          onClick={() => (guest ? setGuestCta("photo") : fileRef.current?.click())}
           className="press group relative flex w-full cursor-pointer flex-col items-center gap-3 overflow-hidden rounded-[1.4rem] border-2 border-dashed border-brand/25 bg-brand/[0.04] px-4 py-8 hover:border-brand/45 hover:bg-brand/[0.07] disabled:cursor-wait"
         >
           <span className="bg-brand-grad flex h-16 w-16 items-center justify-center rounded-full text-white shadow-[0_14px_30px_-12px_rgba(91,77,255,0.85)] transition-transform duration-300 group-hover:scale-105">
@@ -319,6 +357,7 @@ export function BacClient({ initialFiliere }: { initialFiliere: Filiere | null }
           </button>
         </div>
         {error && <div className="mt-3"><ErrorNote message={error} /></div>}
+        {guest && guestCta === "photo" && <GuestCta ar={ar} />}
       </section>
 
       {/* Résultat */}
@@ -452,6 +491,7 @@ export function BacClient({ initialFiliere }: { initialFiliere: Filiere | null }
             </span>
             <ArrowRight size={20} weight="bold" className="transition-transform duration-300 group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1" />
           </button>
+          {guest && guestCta === "hints" && <GuestCta ar={ar} />}
         </section>
       )}
     </main>
@@ -474,6 +514,29 @@ function StatusCard({
       <span className={`icon-tile h-14 w-14 ${tint}`}>{icon}</span>
       <p className="font-display mt-3 text-lg font-bold text-ink">{title}</p>
       <p className="mt-1 max-w-sm text-sm text-muted">{children}</p>
+    </div>
+  );
+}
+
+/** Fonctions IA (photo, indices) réservées aux comptes : invitation à en demander un. */
+function GuestCta({ ar }: { ar: boolean }) {
+  return (
+    <div className="animate-in mt-4 rounded-[1.4rem] bg-ink p-5 text-white shadow-[0_20px_40px_-20px_rgba(20,19,43,0.7)]">
+      <p className="font-display text-lg font-bold">
+        {ar ? "قراءة الصور والتصحيح بالذكاء الاصطناعي" : "Photo et correction par l'IA"}
+      </p>
+      <p className="mt-1 text-sm text-white/70">
+        {ar ? "متاحة مع حساب. الحوليات والتصحيحات المُراجَعة تبقى مجانية." : "Avec un compte. Les annales et corrigés vérifiés restent gratuits."}
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link href="/register" className="btn-brand !rounded-full !px-5 !py-2.5 !text-sm">
+          <UserPlus size={17} weight="bold" />
+          {ar ? "اطلب حسابا" : "Demander un compte"}
+        </Link>
+        <Link href="/login" className="press rounded-full px-5 py-2.5 text-sm font-semibold text-white/85 hover:bg-white/10">
+          {ar ? "لدي حساب" : "J'ai un compte"}
+        </Link>
+      </div>
     </div>
   );
 }

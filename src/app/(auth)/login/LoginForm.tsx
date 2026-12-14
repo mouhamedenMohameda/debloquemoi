@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, EnvelopeSimple, LockSimple } from "@phosphor-icons/react";
+import { ArrowRight, Phone, LockSimple } from "@phosphor-icons/react";
 import { loginAction } from "../actions";
 import { useTranslation } from "@/components/LanguageProvider";
 import { FormError, IconField } from "@/components/ui/IconField";
 
 export function LoginForm() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -26,12 +26,15 @@ export function LoginForm() {
   return (
     <form action={onSubmit} className="space-y-3">
       <IconField
-        icon={EnvelopeSimple}
-        label={t.auth.fieldEmail}
+        icon={Phone}
+        label={locale === "ar" ? "رقم واتساب" : "Numéro WhatsApp"}
+        hint={locale === "ar" ? "أو بريدك الإلكتروني" : "ou ton e-mail"}
         id="email"
         name="email"
-        type="email"
-        autoComplete="email"
+        type="text"
+        inputMode="tel"
+        autoComplete="username"
+        dir="ltr"
         required
       />
       <IconField

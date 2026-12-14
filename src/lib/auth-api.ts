@@ -36,6 +36,8 @@ export type AuthUser = {
   bac_filiere?: string | null;
   /** Crédits Débloque-moi (1 crédit = 1 correction ou 1 photo). */
   dm_credits?: number;
+  /** Mot de passe temporaire à remplacer. */
+  must_change_password?: boolean;
 };
 
 /** Pack de crédits vendu (prix en MRU). */
@@ -61,6 +63,7 @@ export type LoginResult = {
     nni_masked: string;
     whatsapp_masked: string;
     is_admin: boolean;
+    must_change_password?: boolean;
   };
 };
 
@@ -158,22 +161,6 @@ async function jsonOrThrow<T>(res: Response): Promise<T> {
 
 // ─── Appels côté JWT utilisateur (login/register/me) ─────────────────────────
 
-export async function register(input: {
-  email: string;
-  password: string;
-  nni: string;
-  whatsapp: string;
-  referral_code?: string;
-}): Promise<LoginResult> {
-  const res = await fetch(`${BASE}/api/auth/register`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-    cache: "no-store",
-  });
-  return jsonOrThrow<LoginResult>(res);
-}
-
 export async function login(input: {
   email: string;
   password: string;
@@ -187,27 +174,20 @@ export async function login(input: {
   return jsonOrThrow<LoginResult>(res);
 }
 
-/**
- * Réinitialise le mot de passe « par connaissance » : si email + NNI + WhatsApp
- * correspondent au compte enregistré, on définit le nouveau mot de passe.
- * Endpoint public (pas de clé S2S), comme login/register.
- */
-export async function resetPassword(input: {
-  email: string;
-  nni: string;
-  whatsapp: string;
-  new_password: string;
-}): Promise<{ message: string }> {
-  const res = await fetch(`${BASE}/api/auth/reset-password`, {
+/** Remplace le mot de passe de l'utilisateur connecté (lève le « mot de passe temporaire »). */
+export async function changePassword(
+  jwt: string,
+  body: { current_password: string; new_password: string },
+): Promise<{ ok: true }> {
+  const res = await fetch(`${BASE}/api/auth/change-password`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+    headers: { Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
     cache: "no-store",
   });
-  return jsonOrThrow<{ message: string }>(res);
+  return jsonOrThrow(res);
 }
 
-/** Récupère le profil + portefeuille du user à partir de son JWT. */
 export async function me(jwt: string): Promise<{ authenticated: true; user: AuthUser }> {
   const res = await fetch(`${BASE}/api/auth/me`, {
     headers: { Authorization: `Bearer ${jwt}` },
@@ -453,7 +433,42 @@ export type AdminUserSummary = {
   credits_expire_at?: string | null;
   created_at?: string | null;
   dm_credits?: number;
+  whatsapp_phone?: string;
+  must_change_password?: boolean;
 };
+
+export type TempPasswordResult = {
+  ok: true;
+  user_id: number;
+  /** Identifiant de connexion : numéro WhatsApp (+222…). */
+  login: string;
+  temp_password: string;
+  dm_credits?: number;
+};
+
+/** Crée un compte élève (identifiant : numéro WhatsApp, mot de passe temporaire). */
+export async function adminCreateUser(
+  jwt: string,
+  body: { whatsapp: string; email?: string; bac_filiere?: "C" | "D"; credits?: number },
+): Promise<TempPasswordResult> {
+  const res = await fetch(`${BASE}/api/admin/users`, {
+    method: "POST",
+    headers: { ...authHeaders(jwt), "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  return jsonOrThrow(res);
+}
+
+/** Génère un nouveau mot de passe temporaire (à changer à la connexion). */
+export async function adminResetPassword(jwt: string, userId: number): Promise<TempPasswordResult> {
+  const res = await fetch(`${BASE}/api/admin/users/${userId}/reset-password`, {
+    method: "POST",
+    headers: authHeaders(jwt),
+    cache: "no-store",
+  });
+  return jsonOrThrow(res);
+}
 
 /** Ajoute (ou retire, si négatif) des crédits Débloque-moi à un utilisateur. */
 export async function adminGrantDmCredits(

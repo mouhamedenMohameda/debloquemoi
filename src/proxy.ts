@@ -15,11 +15,16 @@ import { decodeJwt } from "jose";
 
 const COOKIE_NAME = process.env.SESSION_COOKIE_NAME ?? "debloquemoi_session";
 
-// Chemins publics (pas besoin d'être connecté).
+const MUST_CHANGE_COOKIE = "dm_must_change";
+
+// Chemins publics (pas besoin d'être connecté). /bac et /landing : aperçu
+// gratuit des contenus vérifiés (annales, corrigés) — sans IA.
 const PUBLIC_PATHS = new Set<string>([
   "/login",
   "/register",
   "/forgot-password",
+  "/landing",
+  "/bac",
 ]);
 
 // Préfixes publics (assets, internals Next, API routes, etc.).
@@ -64,16 +69,29 @@ function hasValidSession(req: NextRequest): boolean {
 
 export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
+  const loggedIn = hasValidSession(req);
+
+  // Mot de passe temporaire : rien d'autre tant qu'il n'est pas remplacé.
+  if (
+    loggedIn &&
+    req.cookies.get(MUST_CHANGE_COOKIE)?.value === "1" &&
+    pathname !== "/change-password" &&
+    !PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))
+  ) {
+    return NextResponse.redirect(new URL("/change-password", req.url));
+  }
 
   if (isPublic(pathname)) {
     // Si déjà connecté et qu'on tente /login ou /register → renvoyer à l'accueil
-    if ((pathname === "/login" || pathname === "/register") && hasValidSession(req)) {
+    if ((pathname === "/login" || pathname === "/register") && loggedIn) {
       return NextResponse.redirect(new URL("/", req.url));
     }
     return NextResponse.next();
   }
 
-  if (!hasValidSession(req)) {
+  if (!loggedIn) {
+    // Visiteur sur l'accueil : présentation + aperçu gratuit plutôt que le login.
+    if (pathname === "/") return NextResponse.redirect(new URL("/landing", req.url));
     const url = new URL("/login", req.url);
     // Garde l'URL d'origine pour rediriger après login (à brancher plus tard)
     url.searchParams.set("next", pathname + search);

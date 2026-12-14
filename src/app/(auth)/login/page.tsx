@@ -11,13 +11,13 @@ export async function generateMetadata() {
 }
 
 export default async function LoginPage() {
-  const { t } = await getTranslationsServer();
+  const { t, locale } = await getTranslationsServer();
 
   return (
     <AuthShell
       icon={<HandWaving size={32} weight="fill" />}
       title={t.auth.loginTitle}
-      footer={{ text: t.auth.noAccount, href: "/register", label: t.auth.registerLink }}
+      footer={{ text: t.auth.noAccount, href: "/register", label: locale === "ar" ? "اطلب حسابا" : "Demander un compte" }}
     >
       <LoginForm />
     </AuthShell>

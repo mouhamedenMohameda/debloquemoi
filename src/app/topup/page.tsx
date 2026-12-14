@@ -21,7 +21,7 @@ export async function generateMetadata() {
 
 // Numéros de paiement
 const PAYMENT_CHANNELS = [
-  { label: "Bankily", value: "42986738" },
+  { label: "Bankily", value: "32353437" },
   { label: "Sedad", value: "32164356" },
 ];
 

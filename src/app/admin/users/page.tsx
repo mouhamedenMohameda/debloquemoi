@@ -10,6 +10,7 @@ import {
   type AdminStats,
 } from "@/lib/auth-api";
 import { getJwt } from "@/lib/session";
+import { CreateUserCard } from "./CreateUserCard";
 import { UserRow } from "./UserRow";
 
 export const metadata = {
@@ -98,7 +99,7 @@ export default async function AdminUsersPage({
         </Link>
       </div>
       <p className="mt-1 text-sm text-slate-600">
-        Recherche par e-mail (min. 2 caractères) puis créditer/débiter manuellement.
+        Crée les comptes élèves, cherche par numéro ou e-mail, ajuste les crédits.
       </p>
 
       {/* ── Cartes métriques financières ─────────────────────────────── */}
@@ -136,12 +137,14 @@ export default async function AdminUsersPage({
         </div>
       )}
 
+      <CreateUserCard />
+
       <form method="get" action="/admin/users" className="mt-5 flex gap-2">
         <input
           type="text"
           name="q"
           defaultValue={q}
-          placeholder="email@exemple.com"
+          placeholder="Numéro ou e-mail"
           className="flex-1 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
         />
         <button

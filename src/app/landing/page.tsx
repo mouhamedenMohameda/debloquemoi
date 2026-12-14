@@ -70,7 +70,7 @@ function Nav() {
             Se connecter
           </Link>
           <Link href="/register" className="btn-brand !rounded-full !px-4 !py-2 !text-sm">
-            Commencer
+            Demander un compte
             <ArrowRight size={15} weight="bold" />
           </Link>
         </div>
@@ -111,14 +111,14 @@ function Hero() {
             className="fade-up mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start"
             style={{ animationDelay: "240ms" }}
           >
-            <Link href="/register" className="btn-brand group w-full !rounded-full !px-7 !py-4 sm:w-auto">
-              Commencer gratuitement
+            <Link href="/bac" className="btn-brand group w-full !rounded-full !px-7 !py-4 sm:w-auto">
+              Voir les annales gratuitement
               <ArrowRight size={18} weight="bold" className="transition-transform duration-300 group-hover:translate-x-1" />
             </Link>
-            <span className="flex items-center gap-1.5 text-sm font-medium text-muted">
+            <Link href="/register" className="press flex items-center gap-1.5 rounded-full px-4 py-3 text-sm font-semibold text-ink hover:bg-white/70">
               <ShieldCheck size={18} weight="fill" className="text-brand-2" />
-              10 corrections offertes
-            </span>
+              Demander un compte · 10 corrections offertes
+            </Link>
           </div>
         </div>
 
@@ -253,20 +253,20 @@ function CTA() {
           <h2 className="font-display relative mt-4 text-3xl font-extrabold text-white md:text-5xl">
             Prêt ?
           </h2>
-          <p className="relative mt-2 text-white/80">10 corrections offertes, sans carte.</p>
+          <p className="relative mt-2 text-white/80">Annales et corrigés gratuits. 10 corrections IA offertes avec ton compte.</p>
           <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               href="/register"
               className="press inline-flex items-center gap-2 rounded-full bg-white px-7 py-4 font-bold text-brand shadow-lg"
             >
-              Créer mon compte
+              Demander un compte
               <ArrowRight size={18} weight="bold" />
             </Link>
             <Link
-              href="/login"
+              href="/bac"
               className="press rounded-full px-6 py-4 font-semibold text-white/90 hover:bg-white/10"
             >
-              J&apos;ai déjà un compte
+              Voir les annales
             </Link>
           </div>
         </div>

@@ -138,10 +138,32 @@ export async function setSessionCookie(jwt: string): Promise<void> {
   });
 }
 
+/**
+ * Cookie « mot de passe temporaire » : tant qu'il est posé, le proxy renvoie
+ * vers /change-password. Simple garde d'UX (l'auth-api garde la vraie valeur).
+ */
+export const MUST_CHANGE_COOKIE = "dm_must_change";
+
+export async function setMustChangeCookie(on: boolean): Promise<void> {
+  const store = await cookies();
+  if (!on) {
+    store.delete(MUST_CHANGE_COOKIE);
+    return;
+  }
+  store.set(MUST_CHANGE_COOKIE, "1", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: COOKIE_MAX_AGE,
+  });
+}
+
 /** Supprime le cookie (logout). */
 export async function clearSessionCookie(): Promise<void> {
   const store = await cookies();
   store.delete(COOKIE_NAME);
+  store.delete(MUST_CHANGE_COOKIE);
 }
 
 export { COOKIE_NAME };

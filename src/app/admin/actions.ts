@@ -5,7 +5,9 @@ import { revalidatePath } from "next/cache";
 import {
   AuthApiError,
   adminApproveTopup,
+  adminCreateUser,
   adminGrantDmCredits,
+  adminResetPassword,
   adminGrantWallet,
   adminRejectTopup,
   me,
@@ -174,5 +176,54 @@ export async function grantDmCreditsAction(
   } catch (e) {
     if (e instanceof AuthApiError) return { ok: false, error: e.message };
     return { ok: false, error: "Erreur lors de l'ajustement." };
+  }
+}
+
+export type CredentialsResult =
+  | { ok: true; userId: number; login: string; tempPassword: string; credits?: number }
+  | { ok: false; error: string };
+
+/** Crée un compte élève : identifiant = numéro WhatsApp, mot de passe temporaire. */
+export async function createUserAction(formData: FormData): Promise<CredentialsResult> {
+  const whatsapp = String(formData.get("whatsapp") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim() || undefined;
+  const f = String(formData.get("bac_filiere") ?? "").trim().toUpperCase();
+  const creditsRaw = String(formData.get("credits") ?? "").trim();
+  if (whatsapp.replace(/\D/g, "").length < 8) {
+    return { ok: false, error: "Numéro WhatsApp invalide." };
+  }
+  const credits = creditsRaw === "" ? undefined : Number(creditsRaw);
+  if (credits !== undefined && (!Number.isInteger(credits) || credits < 0)) {
+    return { ok: false, error: "Crédits : nombre entier ≥ 0." };
+  }
+  const j = await adminJwt();
+  if (typeof j !== "string") return { ok: false, error: j.error };
+  try {
+    const r = await adminCreateUser(j, {
+      whatsapp,
+      email,
+      bac_filiere: f === "C" || f === "D" ? f : undefined,
+      credits,
+    });
+    revalidatePath("/admin/users");
+    return { ok: true, userId: r.user_id, login: r.login, tempPassword: r.temp_password, credits: r.dm_credits };
+  } catch (e) {
+    if (e instanceof AuthApiError) return { ok: false, error: e.message };
+    return { ok: false, error: "Création impossible." };
+  }
+}
+
+/** Nouveau mot de passe temporaire pour un élève (à changer à la connexion). */
+export async function resetUserPasswordAction(userId: number): Promise<CredentialsResult> {
+  if (!Number.isInteger(userId) || userId <= 0) return { ok: false, error: "ID utilisateur invalide." };
+  const j = await adminJwt();
+  if (typeof j !== "string") return { ok: false, error: j.error };
+  try {
+    const r = await adminResetPassword(j, userId);
+    revalidatePath("/admin/users");
+    return { ok: true, userId: r.user_id, login: r.login, tempPassword: r.temp_password };
+  } catch (e) {
+    if (e instanceof AuthApiError) return { ok: false, error: e.message };
+    return { ok: false, error: "Réinitialisation impossible." };
   }
 }

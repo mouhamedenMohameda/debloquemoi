@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { AuthApiError, me } from "@/lib/auth-api";
 import { getJwt, getSession } from "@/lib/session";
 
+import { GuestBar } from "@/components/GuestBar";
 import { BacClient } from "./BacClient";
 
 export const metadata = {
@@ -16,7 +17,15 @@ export const metadata = {
 
 export default async function BacPage() {
   const session = await getSession();
-  if (!session) redirect("/login?next=/bac");
+  // Sans compte : aperçu gratuit des annales et corrigés vérifiés (aucune IA).
+  if (!session) {
+    return (
+      <>
+        <GuestBar />
+        <BacClient initialFiliere={null} guest />
+      </>
+    );
+  }
   const jwt = await getJwt();
   let filiere: string | null = null;
   if (jwt) {

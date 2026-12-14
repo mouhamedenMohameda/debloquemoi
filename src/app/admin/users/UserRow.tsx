@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 
 import type { AdminUserSummary } from "@/lib/auth-api";
-import { grantDmCreditsAction, grantWalletAction } from "../actions";
+import { grantDmCreditsAction, grantWalletAction, resetUserPasswordAction } from "../actions";
+import { CredentialsBox } from "./CredentialsBox";
 
 function fmtMRU(value: number): string {
   return value.toLocaleString("fr-FR", {
@@ -24,11 +25,25 @@ function fmtDate(iso: string | null | undefined): string {
 export function UserRow({ user }: { user: AdminUserSummary }) {
   const [open, setOpen] = useState(false);
   const [credits, setCredits] = useState("");
+  const [creds, setCreds] = useState<{ login: string; tempPassword: string } | null>(null);
   const [mru, setMru] = useState("");
   const [note, setNote] = useState("");
   const [days, setDays] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
+
+  function handleReset() {
+    if (!window.confirm(`Nouveau mot de passe temporaire pour ${user.whatsapp_phone ?? user.email} ?`)) return;
+    startTransition(async () => {
+      const r = await resetUserPasswordAction(user.id);
+      if (r.ok) {
+        setCreds({ login: r.login, tempPassword: r.tempPassword });
+        setMessage(null);
+      } else {
+        setMessage({ ok: false, text: r.error });
+      }
+    });
+  }
 
   function handleCredits() {
     const n = Number(credits);
@@ -89,6 +104,8 @@ export function UserRow({ user }: { user: AdminUserSummary }) {
           </div>
           <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
             <span>ID #{user.id}</span>
+            {user.whatsapp_phone && <span className="font-mono">{user.whatsapp_phone}</span>}
+            {user.must_change_password && <span className="text-amber-600">mdp temporaire</span>}
             <span>Inscrit : {fmtDate(user.created_at)}</span>
             {user.credits_expire_at && (
               <span>Expire : {fmtDate(user.credits_expire_at)}</span>
@@ -137,6 +154,17 @@ export function UserRow({ user }: { user: AdminUserSummary }) {
               {pending ? "…" : "Appliquer crédits"}
             </button>
           </div>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleReset}
+              disabled={pending}
+              className="rounded-full border border-amber-300 bg-amber-50 px-4 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+            >
+              🔑 Nouveau mot de passe
+            </button>
+          </div>
+          {creds && <CredentialsBox login={creds.login} tempPassword={creds.tempPassword} isNew={false} />}
           <p className="pt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Portefeuille MRU (autres apps)</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <label className="block">
