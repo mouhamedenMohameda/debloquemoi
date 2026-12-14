@@ -8,7 +8,7 @@ import { getTranslationsServer } from "@/lib/i18n";
 export async function generateMetadata() {
   const { t } = await getTranslationsServer();
   return {
-    title: `${t.referrals.title.replace(/^[^\s]+\s+/, "")} — Débloque-moi`,
+    title: `${t.referrals.title.replace(/^[^\s]+\s+/, "")} — BacUp`,
   };
 }
 

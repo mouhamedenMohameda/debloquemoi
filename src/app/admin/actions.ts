@@ -45,7 +45,7 @@ export async function approveTopupAction(
     return { ok: false, error: "ID demande invalide." };
   }
 
-  // Mode crédits Débloque-moi (par défaut) : nombre entier de crédits.
+  // Mode crédits BacUp (par défaut) : nombre entier de crédits.
   if (creditsRaw !== null && String(creditsRaw).trim() !== "") {
     const credits = Number(creditsRaw);
     if (!Number.isInteger(credits) || credits <= 0) {

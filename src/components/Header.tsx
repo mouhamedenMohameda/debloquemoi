@@ -19,9 +19,9 @@ import { whatsappContactUrl } from "@/lib/contact";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { LogoutButton } from "@/components/LogoutButton";
 import { NavBar } from "@/components/NavBar";
+import { BrandMark, BrandName } from "@/components/BrandMark";
 import {
   Coins,
-  GraduationCap,
   WarningCircle,
   WhatsappLogo,
 } from "@phosphor-icons/react/dist/ssr";
@@ -30,7 +30,7 @@ export async function Header() {
   const session = await getSession();
   if (!session) return null;
 
-  // Crédits Débloque-moi + is_admin
+  // Crédits BacUp + is_admin
   const jwt = await getJwt();
   const [creditsRes, { t, locale }] = await Promise.all([
     jwt
@@ -62,13 +62,11 @@ export async function Header() {
     <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--background)]/75 backdrop-blur-xl">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-4 lg:gap-6">
-          <Link href="/" className="press flex min-w-0 items-center gap-2.5" aria-label="Débloque-moi">
-            <span className="bg-brand-grad flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.9rem] text-white shadow-[0_6px_16px_-6px_rgba(91,77,255,0.8)]">
-              <GraduationCap size={20} weight="fill" />
+          <Link href="/" className="press flex min-w-0 items-center gap-2.5" aria-label="BacUp">
+            <span className="bg-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.9rem] shadow-[0_6px_16px_-6px_rgba(194,65,12,0.8)]">
+              <BrandMark size={20} />
             </span>
-            <span className="font-display hidden truncate text-[17px] font-extrabold text-ink md:block">
-              Débloque-moi
-            </span>
+            <BrandName className="font-display hidden truncate text-[17px] font-extrabold text-ink md:block" />
           </Link>
           <NavBar labels={navLabels} isAdmin={isAdmin} adminLabel={t.nav.admin} />
         </div>
@@ -84,7 +82,7 @@ export async function Header() {
                   ? "bg-red-500/10 text-red-600"
                   : lowCredits
                     ? "bg-sun/20 text-amber-700"
-                    : "bg-brand-2/12 text-teal-700",
+                    : "bg-brand-2/12 text-green-800",
               ].join(" ")}
             >
               {lowCredits ? <WarningCircle size={16} weight="fill" /> : <Coins size={16} weight="fill" />}

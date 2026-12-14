@@ -53,7 +53,7 @@ function Occurrence({ o }: { o: ChapterViewData["notions"][number]["occurrences"
   const [open, setOpen] = useState(false);
   const [showCorrection, setShowCorrection] = useState(false);
   return (
-    <div className="overflow-hidden rounded-2xl bg-[#f6f5fb]">
+    <div className="overflow-hidden rounded-2xl bg-[#fff8ef]">
       <button
         onClick={() => setOpen((v) => !v)}
         className="press flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-start text-sm"
@@ -73,7 +73,7 @@ function Occurrence({ o }: { o: ChapterViewData["notions"][number]["occurrences"
             <div className="mt-3">
               <button
                 onClick={() => setShowCorrection((v) => !v)}
-                className="pill press cursor-pointer bg-brand-2/15 text-teal-700"
+                className="pill press cursor-pointer bg-brand-2/15 text-green-800"
               >
                 {showCorrection ? <EyeSlash size={14} weight="bold" /> : <Eye size={14} weight="bold" />}
                 {showCorrection
@@ -81,7 +81,7 @@ function Occurrence({ o }: { o: ChapterViewData["notions"][number]["occurrences"
                   : ar ? "عرض التصحيح" : "Voir la correction"}
               </button>
               {showCorrection && (
-                <div className="animate-in mt-3 rounded-2xl bg-[#f6f5fb] p-4">
+                <div className="animate-in mt-3 rounded-2xl bg-[#fff8ef] p-4">
                   <MathText text={o.correction} />
                 </div>
               )}
@@ -176,7 +176,7 @@ export function ChapterView({
           )}
           </div>
           {n.lesson && openLesson === n.notion_id && (
-            <div className="animate-in mt-3 rounded-2xl bg-[#f6f5fb] p-4">
+            <div className="animate-in mt-3 rounded-2xl bg-[#fff8ef] p-4">
               <MathText text={n.lesson} />
             </div>
           )}

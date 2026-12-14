@@ -5,14 +5,14 @@ import { getJwt, getSession } from "@/lib/session";
 import HomeClient from "./HomeClient";
 
 export const metadata = {
-  title: "Débloque-moi",
+  title: "BacUp",
 };
 
 export default async function Page() {
   const session = await getSession();
   if (!session) redirect("/login");
 
-  // Crédits Débloque-moi : limitent le nombre de photos en attente
+  // Crédits BacUp : limitent le nombre de photos en attente
   // (1 crédit par photo). En cas d'erreur, on démarre prudemment à 0.
   const jwt = await getJwt();
   const creditsRes = jwt

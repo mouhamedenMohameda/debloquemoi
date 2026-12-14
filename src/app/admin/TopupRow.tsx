@@ -128,7 +128,7 @@ export function TopupRow({ row }: { row: AdminTopupRequest }) {
         <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-2">
           <label className="block sm:col-span-2">
             <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Crédits Débloque-moi à accorder *
+              Crédits BacUp à accorder *
             </span>
             <input
               type="number"

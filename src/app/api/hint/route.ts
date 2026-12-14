@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json(
-      { error: "Connecte-toi pour utiliser Débloque-moi." },
+      { error: "Connecte-toi pour utiliser BacUp." },
       { status: 401 },
     );
   }

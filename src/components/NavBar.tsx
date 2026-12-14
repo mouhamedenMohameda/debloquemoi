@@ -68,7 +68,7 @@ export function NavBar({
                   className={[
                     "press flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold",
                     active
-                      ? "bg-white text-brand shadow-[0_2px_10px_-4px_rgba(20,19,43,0.25)]"
+                      ? "bg-white text-brand shadow-[0_2px_10px_-4px_rgba(27, 27, 31,0.25)]"
                       : "text-muted hover:text-ink",
                   ].join(" ")}
                 >
@@ -88,7 +88,7 @@ export function NavBar({
         className="fixed inset-x-3 bottom-3 z-40 sm:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <ul className="flex items-center justify-around rounded-[1.6rem] border border-white/60 bg-white/85 px-1.5 py-1.5 shadow-[0_12px_40px_-12px_rgba(20,19,43,0.35)] backdrop-blur-xl">
+        <ul className="flex items-center justify-around rounded-[1.6rem] border border-white/60 bg-white/85 px-1.5 py-1.5 shadow-[0_12px_40px_-12px_rgba(27, 27, 31,0.35)] backdrop-blur-xl">
           {items.map(({ href, label, icon: Ico }) => {
             const active = isActive(pathname, href);
             return (
