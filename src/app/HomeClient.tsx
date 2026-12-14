@@ -7,6 +7,7 @@ import { APP_SUBJECTS, SUBJECTS } from "@/lib/subjects";
 import dynamic from "next/dynamic";
 import { detectSubQuestions } from "@/lib/sub-questions";
 import { createWebHistorySync } from "@/lib/history-client";
+import { archivePreview, questionsLabel } from "@/lib/archive-preview";
 import { useTranslation } from "@/components/LanguageProvider";
 import {
   ArrowCounterClockwise,
@@ -138,10 +139,9 @@ function makeSessionId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+// Aperçu de l'énoncé dans l'archive : formules en texte lisible, coupé sur un mot.
 function sessionTitle(s: SavedSession, emptyText: string): string {
-  const raw = (s.exercise || s.correction || "").trim();
-  const cleaned = raw.replace(/\s+/g, " ").replace(/[#*`>]/g, "");
-  return cleaned.length > 60 ? cleaned.slice(0, 60) + "…" : cleaned || emptyText;
+  return archivePreview(s.exercise || s.correction || "") || emptyText;
 }
 
 function relativeTime(t: number, tHome: any, locale: string): string {
@@ -857,6 +857,9 @@ export default function HomeClient({
                     .map((s) => {
                       const subj = SUBJECTS.find((x) => x.id === s.subjectId);
                       const subjName = subj ? (t.subjects[subj.id as keyof typeof t.subjects] || subj.name) : "•";
+                      // Le chapitre dit plus que la matière (toujours la même ici).
+                      const chap = s.chapterId !== "autre" ? subj?.chapters.find((c) => c.id === s.chapterId) : undefined;
+                      const chapName = chap ? noEmoji(t.chapters[chap.id as keyof typeof t.chapters] || chap.name) : noEmoji(subjName);
                       const isActive = s.id === currentSessionId;
                       return (
                         <li
@@ -875,17 +878,17 @@ export default function HomeClient({
                             </span>
                             <span className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 text-[11px] font-semibold text-muted">
-                              <span className="truncate">{subjName}</span>
+                              <span className="truncate rounded-full bg-brand/10 px-2 py-0.5 text-brand">{chapName}</span>
                               <span className="ms-auto shrink-0 text-muted/70">
                                 {relativeTime(s.updatedAt, t.home, locale)}
                               </span>
                             </div>
-                            <div className="mt-0.5 line-clamp-2 text-[13px] font-medium text-ink">
+                            <div dir="auto" className="mt-1 line-clamp-2 text-start text-[13px] font-medium leading-snug text-ink">
                               {sessionTitle(s, locale === "ar" ? "(فارغ)" : "(vide)")}
                             </div>
                             <div className="mt-1 flex items-center gap-1 text-[11px] text-muted">
                               <Sparkle size={12} weight="fill" className="text-brand" />
-                              {s.groups.length}
+                              {questionsLabel(s.groups.length, locale)}
                             </div>
                             </span>
                           </button>
