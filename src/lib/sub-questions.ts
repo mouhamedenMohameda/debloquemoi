@@ -369,9 +369,13 @@ const ENDS_SENTENCE = /(?:^|[.?!:;)\]])\s*$/;
  * « 2. ») n'ouvre une question qu'après une fin de phrase, pour ne pas couper
  * « un angle de 30° ». L'intérieur des formules n'est jamais modifié.
  */
+// Un numéro seul juste avant (« 1 » de « 1. a) ») : début de ligne ou espace devant.
+const BARE_NUMBER = new RegExp(`(?:^|\\s|${BREAK})\\d{1,2}\\s*$`, "u");
+
 export function layoutStatement(text: string): string {
   if (!text) return text;
   const parts = text.split(MATH_SEG);
+  const romanParts = /(?:^|[\s.?!:)])I\s*[.)]\s+\p{Lu}/u.test(text) && /(?:^|[\s.?!:)])II\s*[.)]\s+\p{Lu}/u.test(text);
   let out = "";
   for (let i = 0; i < parts.length; i++) {
     let p = parts[i];
@@ -384,7 +388,15 @@ export function layoutStatement(text: string): string {
     if (lead) p = p.replace(/^[ \t]*(?=\d{1,2}\s*[°º])/u, BREAK);
     // « 2° » / « a) » / « 2. » après une fin de phrase (ou après « 1° »)
     p = p.replace(/([.?!:;)\]])[ \t]+(?=\d{1,2}\s*[°º](?!\w))/gu, `$1${BREAK}`);
-    p = p.replace(/([.?!:;)\]])[ \t]+(?=[a-h]\s*\)\s*[\p{Lu}«])/gu, `$1${BREAK}`);
+    // « Exercice 2 (4 points) 1. On considère » : la question 1 commence après le titre.
+    p = p.replace(/(\b(?:points?|pts)\s*\))[ \t]+(?=\d{1,2}\s*(?:[.)]|[°º]))/giu, `$1${BREAK}`);
+    // Parties « I. » puis « II. » dans un texte d'un seul bloc : une ligne chacune.
+    if (romanParts) p = p.replace(/([.?!:)])[ \t]+(?=(?:I{1,3}|IV)\s*[.)]\s+\p{Lu})/gu, `$1${BREAK}`);
+    // « 1. a) » : on coupe avant « 1. », jamais entre le numéro et sa lettre.
+    p = p.replace(/([.?!:])[ \t]+(?=\d{1,2}\s*[.)]\s*[a-h]\s*\)\s)/gu, `$1${BREAK}`);
+    p = p.replace(/([.?!:;)\]])[ \t]+(?=[a-h]\s*\)\s*[\p{Lu}«])/gu, (m, c: string, off: number, s: string) =>
+      ".)".includes(c) && BARE_NUMBER.test(s.slice(0, off)) ? m : c + BREAK,
+    );
     p = p.replace(/([.?!:])[ \t]+(?=\d{1,2}\s*[.)]\s+[\p{Lu}])/gu, `$1${BREAK}`);
     // Question déjà en début de ligne (simple retour à la ligne) : paragraphe.
     p = p.replace(
@@ -393,10 +405,40 @@ export function layoutStatement(text: string): string {
     );
     out += p;
   }
-  return out
-    .replace(new RegExp(`[ \\t]*${BREAK}[ \\t]*`, "g"), "\n\n")
-    .replace(/^\n+/, "")
-    .replace(/\n{3,}/g, "\n\n");
+  return fixMisreadB(
+    out
+      .replace(new RegExp(`[ \\t]*${BREAK}[ \\t]*`, "g"), "\n\n")
+      .replace(/^\n+/, "")
+      .replace(/\n{3,}/g, "\n\n"),
+  );
+}
+
+/**
+ * « b) » lu « 6) » par l'OCR : une ligne « 6) » juste après « a) » (et pas
+ * après une question 5) redevient « b) ».
+ */
+function fixMisreadB(text: string): string {
+  let lastNum = 0;
+  let lastLetter = "";
+  return text
+    .split("\n")
+    .map((line) => {
+      const m = /^([\s#*_>\-•]*)(?:(\d{1,2})\s*(?:[°º.)])\s*)?(?:([a-h])\s*\))?/u.exec(line);
+      const num = m?.[2] ? Number(m[2]) : 0;
+      const letter = m?.[3] ?? "";
+      if (num === 6 && !letter && lastLetter === "a" && lastNum !== 5 && /^[\s#*_>\-•]*6\s*\)/u.test(line)) {
+        lastLetter = "b";
+        return line.replace(/6(\s*\))/u, "b$1");
+      }
+      if (num) {
+        lastNum = num;
+        lastLetter = letter;
+      } else if (letter) {
+        lastLetter = letter;
+      }
+      return line;
+    })
+    .join("\n");
 }
 
 // ─── Photo d'une partie seulement d'un exercice reconnu ─────────────────────
