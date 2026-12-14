@@ -435,7 +435,7 @@ export function BacClient({
                       </button>
                       {showCorrection && (
                         <div className="animate-in mt-4 rounded-2xl bg-[#fff8ef] p-4">
-                          <MathText text={result.exercise.correction} />
+                          <MathText copie text={result.exercise.correction} />
                         </div>
                       )}
                     </>

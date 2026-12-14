@@ -174,8 +174,6 @@ const TYPO_FIXES: Array<[RegExp, string]> = [
   [/\\sqrtt/g, "\\sqrt"],
   // Espaces LaTeX non-standard
   [/\\;\\;/g, "\\;"],
-  // ; utilisé comme séparateur dans une formule → remplacer par espace normal
-  // (uniquement dans un bloc math)
 ];
 
 // === Macros KaTeX (passées à rehype-katex) ===
@@ -294,8 +292,11 @@ export function sanitizeLatex(input: string): string {
   // --- Couche 5 : wrap des commandes LaTeX brutes ---
   out = wrapBareLatex(out);
 
-  // --- Couche 6 : nettoyage à l'intérieur des blocs math ---
-  out = cleanInsideMath(out);
+  // --- Couche 6 : (supprimée) ---
+  // Elle remplaçait chaque `;` d'une formule par une espace. KaTeX ignore les
+  // espaces : « [20 ; 60] » s'affichait « [2060] », « ]-\infty ; 3[ » perdait
+  // son séparateur. Le `;` est la notation française des intervalles, couples
+  // et ensembles : on le garde.
 
   // --- Couche 7 : équilibrage des accolades dans chaque bloc math ---
   // Le modèle oublie souvent un `}` à la fin (\boxed{... sans } final).
@@ -425,11 +426,18 @@ function wrapBeginEndEnvironments(input: string): string {
   //   1. bloc $$..$$ existant
   //   2. nom de l'environnement (\begin{ENV})
   //   3. corps de l'environnement
+  //   4. formule inline `$… \begin{ENV}…\end{ENV} …$` déjà délimitée (gardé tel quel :
+  //      le réécrire en `$$…$$` laissait ses deux `$` orphelins, qui
+  //      s'appariaient ensuite avec les formules voisines).
+  //   6. autre formule inline `$…$` (gardée telle quelle) : la consommer ici
+  //      empêche son `$` fermant d'être pris pour l'ouverture du groupe 4.
   const re =
-    /(\$\$[\s\S]*?\$\$)|(?:\[\s*)?\\begin\{([a-zA-Z*]+)\}([\s\S]*?)\\end\{\2\}(?:\s*\])?/g;
+    /(\$\$[\s\S]*?\$\$)|(?:\[\s*)?\\begin\{([a-zA-Z*]+)\}([\s\S]*?)\\end\{\2\}(?:\s*\])?|((?<!\$)\$(?!\$)[^$\n]*?\\begin\{([a-zA-Z*]+)\}[\s\S]*?\\end\{\5\}[^$\n]*?\$(?!\$))|((?<!\$)\$(?!\$)[^$\n]+?\$)/g;
 
-  return input.replace(re, (full, mathBlock, env, body) => {
+  return input.replace(re, (full, mathBlock, env, body, inlineEnv, _e, inline) => {
     if (mathBlock) return mathBlock;
+    if (inlineEnv) return inlineEnv;
+    if (inline) return inline;
     if (!env) return full;
     const cleanBody = stripInnerDollars(body);
     return `\n\n$$\\begin{${env}}${cleanBody}\\end{${env}}$$\n\n`;
@@ -578,15 +586,4 @@ function wrapInlineRuns(line: string): string {
     }
   }
   return out.join("");
-}
-
-/** Nettoie à l'intérieur des blocs math : remplace ; par espace, etc. */
-function cleanInsideMath(input: string): string {
-  return input.replace(
-    /(\$\$[\s\S]+?\$\$|\$[^\$\n]+?\$)/g,
-    (block) => {
-      // Remplace les ; à l'intérieur par des espaces (sauf si c'est un \;)
-      return block.replace(/(?<!\\);/g, " ");
-    },
-  );
 }
