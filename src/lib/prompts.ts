@@ -97,14 +97,21 @@ Si l'énoncé est incomplet ou illisible pour une question, dis-le et n'invente 
 Pour un QCM, donne la bonne réponse et justifie-la (et pourquoi les autres sont fausses si c'est rapide).
 Si une question n'a pas de solution (hypothèse contradictoire), montre-le au lieu d'inventer un résultat.`;
 
-function buildTaskBlock(_level: HintLevel, focus: string | undefined): string {
+function buildTaskBlock(_level: HintLevel, focus: string | undefined, questions?: string[]): string {
   const scope = focus
     ? `UNIQUEMENT la partie « ${focus} » de l'énoncé. N'aborde aucune autre question. Si tu as besoin du résultat d'une question précédente, écris : "*On admet le résultat de la question X : ...*" sans le redémontrer.`
     : "TOUTES les questions de l'énoncé, dans l'ordre, sans en sauter aucune (y compris les sous-questions a), b)…).";
 
+  // Liste exacte des questions de l'énoncé (détectée sans IA) : un titre par
+  // question, dans l'ordre. C'est ce qui empêche de sauter de 1° a) à 2° b).
+  const list = !focus && questions && questions.length >= 2 ? questions : null;
   const format = focus
     ? `La correction de « ${focus} » uniquement, sans titre.`
-    : `CHAQUE question sous son titre, avec la numérotation de l'énoncé : \`## Question 1°\`, \`## Question 2° a)\`…, suivi de sa correction.
+    : list
+      ? `L'énoncé contient exactement ${list.length} questions. Écris ces ${list.length} titres, EXACTEMENT comme ci-dessous et dans cet ordre, chacun suivi de la correction de cette question seulement :
+${list.map((t) => `${t}`).join("\n")}
+N'en fusionne aucun, n'en saute aucun, n'en ajoute aucun. Si une question dépend d'une autre, corrige-la quand même sous son propre titre.`
+      : `CHAQUE question sous son titre, avec la numérotation de l'énoncé : \`## Question 1°\`, \`## Question 2° a)\`…, suivi de sa correction.
 Aucune question sans correction. Si l'énoncé ne contient qu'une seule question, corrige-la sans titre.`;
 
   return `=== TA TÂCHE (obligatoire, prioritaire sur tout le reste) ===
@@ -126,6 +133,8 @@ export function buildUserPrompt(
   focusQuestion?: string,
   // Conservé pour compatibilité des clients : la portée se déduit du focus.
   _treatAll = false,
+  /** Titres exacts des questions (`## Question 1° a)`…), dans l'ordre de l'énoncé. */
+  questions?: string[],
 ): string {
   const focus = focusQuestion?.trim() || undefined;
 
@@ -141,7 +150,7 @@ export function buildUserPrompt(
 ${exercise}
 """
 
-${buildTaskBlock(level, focus)}${history}`;
+${buildTaskBlock(level, focus, questions)}${history}`;
 }
 
 // === Mode "Expliquer une correction existante" ===
