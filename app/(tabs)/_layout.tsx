@@ -29,8 +29,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="topup" options={{ title: t.nav.topup }} />
       <Tabs.Screen name="referrals" options={{ title: t.nav.referrals }} />
       <Tabs.Screen name="profile" options={{ title: t.nav.profile }} />
-      {/* Hors dock : historique (bouton de l'accueil), banque d'exercices (depuis les annales). */}
-      <Tabs.Screen name="exercises" options={{ href: null }} />
+      {/* Hors dock : historique dans le tiroir de l'Accueil. Pas de banque d'exercices : comme sur le site, les annales montrent l'énoncé et la correction sur place. */}
     </Tabs>
   );
 }
