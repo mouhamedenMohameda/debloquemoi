@@ -51,7 +51,7 @@ import { useTranslation } from "@/lib/i18n";
 import { detectSubQuestions } from "@/lib/subQuestions";
 import { getSubject } from "@/lib/subjects";
 import { colors, shadowSoft } from "@/lib/theme";
-import { CAN_BUY_CREDITS, noCreditsMessage } from "@/lib/storePolicy";
+import { noCreditsMessage, useCanBuyCredits } from "@/lib/storePolicy";
 import { useSession } from "@/lib/useSession";
 
 /** Le site ne propose que les maths pour l'instant (APP_SUBJECTS). */
@@ -86,12 +86,12 @@ function creditLabel(n: number, ar: boolean): string {
   return `${n} crédit${n > 1 ? "s" : ""}`;
 }
 
-function errorInfo(e: unknown, fallback: string): { message: string; noCredits: boolean; credits?: number } {
+function errorInfo(e: unknown, fallback: string, canBuy: boolean): { message: string; noCredits: boolean; credits?: number } {
   if (e instanceof ApiError) {
     const body = (e.body ?? {}) as { code?: string; credits?: number };
     const noCredits = body.code === "no_credits";
-    // Sans achat dans l'app (iOS) : pas de « Recharge pour continuer » venant du serveur.
-    const message = noCredits && !CAN_BUY_CREDITS ? noCreditsMessage(/[\u0600-\u06FF]/.test(e.message)) : e.message;
+    // Sans recharge dans l'appli (élève, ou iPhone) : pas de « Recharge pour continuer » venant du serveur.
+    const message = noCredits && !canBuy ? noCreditsMessage(/[\u0600-\u06FF]/.test(e.message)) : e.message;
     return { message, noCredits, credits: body.credits };
   }
   return { message: e instanceof Error ? e.message : fallback, noCredits: false };
@@ -103,6 +103,7 @@ export default function Home() {
   const { t, locale } = useTranslation();
   const ar = locale === "ar";
   const { user, setCredits } = useSession();
+  const CAN_BUY_CREDITS = useCanBuyCredits();
   const credits = user?.dm_credits ?? 0;
   const historyUser = user?.email ?? null;
   const historySync = useMemo(() => (historyUser ? createHistorySync(historyUser) : null), [historyUser]);
@@ -378,7 +379,7 @@ export default function Home() {
             );
           }
         } catch (e) {
-          const info = errorInfo(e, ar ? "خطأ في قراءة الصورة" : "Erreur OCR");
+          const info = errorInfo(e, ar ? "خطأ في قراءة الصورة" : "Erreur OCR", CAN_BUY_CREDITS);
           if (info.noCredits) setNoCredits(true);
           if (typeof info.credits === "number") setCredits(info.credits);
           setError(info.message);
@@ -437,7 +438,7 @@ export default function Home() {
         });
         scrollToEnd();
       } catch (e) {
-        const info = errorInfo(e, ar ? "غير معروف" : "inconnue");
+        const info = errorInfo(e, ar ? "غير معروف" : "inconnue", CAN_BUY_CREDITS);
         if (info.noCredits) setNoCredits(true);
         setError(ar ? `خطأ في ${focusLabel} : ${info.message}` : `Erreur sur ${focusLabel} : ${info.message}`);
         break;
@@ -480,7 +481,7 @@ export default function Home() {
       });
       scrollToEnd();
     } catch (e) {
-      const info = errorInfo(e, ar ? "خطأ غير معروف" : "Erreur inconnue");
+      const info = errorInfo(e, ar ? "خطأ غير معروف" : "Erreur inconnue", CAN_BUY_CREDITS);
       if (info.noCredits) setNoCredits(true);
       setError(info.message);
     } finally {

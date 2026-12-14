@@ -9,7 +9,7 @@ import { Text } from "@/components/ui";
 import { authApi } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import { MONO } from "@/lib/theme";
-import { CAN_BUY_CREDITS } from "@/lib/storePolicy";
+import { useCanBuyCredits } from "@/lib/storePolicy";
 import { useSession } from "@/lib/useSession";
 
 type ReferralInfo = { referral_code: string | null; referred_count: number; paid_referred_count: number };
@@ -81,6 +81,7 @@ export default function Profile() {
   const { t, locale } = useTranslation();
   const ar = locale === "ar";
   const { user, refresh } = useSession();
+  const CAN_BUY_CREDITS = useCanBuyCredits();
   const [refInfo, setRefInfo] = useState<ReferralInfo | null>(null);
   const [topups, setTopups] = useState<TopupRequest[]>([]);
   const [refreshing, setRefreshing] = useState(false);
