@@ -70,7 +70,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         } catch {
           Alert.alert(
             "Redémarre l'app",
-            "Ferme et rouvre Débloque-moi pour appliquer la nouvelle langue.",
+            "Ferme et rouvre BacUp pour appliquer la nouvelle langue.",
           );
         }
       } else {

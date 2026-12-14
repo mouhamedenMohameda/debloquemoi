@@ -1,18 +1,17 @@
 import { Redirect, Tabs } from "expo-router";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { useSession } from "@/lib/useSession";
 import { useTranslation } from "@/lib/i18n";
+import { TabDock } from "@/components/TabDock";
 
 export default function TabsLayout() {
   const { user, loading } = useSession();
-  const { t, locale } = useTranslation();
-  const historyLabel = locale === "ar" ? "السجل" : "Historique";
-  const annalesLabel = locale === "ar" ? "حولياتي" : "Annales";
+  const { t } = useTranslation();
 
   if (loading) {
     return (
-      <View className="flex-1 items-center justify-center bg-white">
-        <ActivityIndicator size="large" />
+      <View className="flex-1 items-center justify-center bg-background">
+        <ActivityIndicator size="large" color="#c2410c" />
       </View>
     );
   }
@@ -21,62 +20,16 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: "#2563eb",
-        tabBarInactiveTintColor: "#64748b",
-        tabBarStyle: {
-          borderTopColor: "#e2e8f0",
-          paddingTop: 4,
-        },
-      }}
+      tabBar={(props) => <TabDock {...props} />}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: "#fff8ef" } }}
     >
-      <Tabs.Screen
-        name="home"
-        options={{
-          title: t.nav.home,
-          tabBarIcon: ({ color }) => <Icon emoji="🧠" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="history"
-        options={{
-          title: historyLabel,
-          tabBarIcon: ({ color }) => <Icon emoji="🕘" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="annales"
-        options={{
-          title: annalesLabel,
-          tabBarIcon: ({ color }) => <Icon emoji="📸" color={color} />,
-        }}
-      />
-      {/* Banque d'exercices : accessible depuis « Mes annales » (max 5 tabs iOS). */}
-      <Tabs.Screen name="exercises" options={{ href: null }} />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: t.nav.profile,
-          tabBarIcon: ({ color }) => <Icon emoji="👤" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="topup"
-        options={{
-          title: t.nav.topup,
-          tabBarIcon: ({ color }) => <Icon emoji="💳" color={color} />,
-        }}
-      />
-      {/* Parrainage accessible depuis Profil, pas dans la tab bar (max 5 tabs iOS). */}
-      <Tabs.Screen
-        name="referrals"
-        options={{ href: null }}
-      />
+      {/* Même ordre que le dock du site : Accueil, Annales, Recharger, Parrainage, Compte. */}
+      <Tabs.Screen name="home" options={{ title: t.nav.home }} />
+      <Tabs.Screen name="annales" options={{ title: t.nav.annales }} />
+      <Tabs.Screen name="topup" options={{ title: t.nav.topup }} />
+      <Tabs.Screen name="referrals" options={{ title: t.nav.referrals }} />
+      <Tabs.Screen name="profile" options={{ title: t.nav.profile }} />
+      {/* Hors dock : historique dans le tiroir de l'Accueil. Pas de banque d'exercices : comme sur le site, les annales montrent l'énoncé et la correction sur place. */}
     </Tabs>
   );
-}
-
-function Icon({ emoji, color }: { emoji: string; color: string }) {
-  return <Text style={{ fontSize: 22, color }}>{emoji}</Text>;
 }

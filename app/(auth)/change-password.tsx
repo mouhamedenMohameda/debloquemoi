@@ -1,20 +1,13 @@
 import { Redirect, useRouter } from "expo-router";
+import { Check, Key, LockSimple, ShieldCheck } from "phosphor-react-native";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View } from "react-native";
 
+import { BrandButton, FormError, IconField } from "@/components/ui";
+import { AuthShell } from "@/components/ui/AuthShell";
 import { ApiError } from "@/lib/api";
-import { useSession } from "@/lib/useSession";
 import { useTranslation } from "@/lib/i18n";
+import { useSession } from "@/lib/useSession";
 
 /** Obligatoire après un mot de passe temporaire envoyé par l'admin. */
 export default function ChangePassword() {
@@ -32,6 +25,10 @@ export default function ChangePassword() {
 
   async function onSubmit() {
     setError(null);
+    if (!current) {
+      setError(ar ? "اكتب كلمة المرور المؤقتة." : "Écris le mot de passe reçu.");
+      return;
+    }
     if (next.length < 8) {
       setError(ar ? "8 أحرف على الأقل." : "8 caractères minimum.");
       return;
@@ -51,31 +48,50 @@ export default function ChangePassword() {
     }
   }
 
-  const field = "border border-slate-300 rounded-xl px-4 py-3 text-base mb-4 text-slate-900";
   return (
-    <SafeAreaView className="flex-1 bg-white">
-      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerClassName="flex-grow justify-center px-6 py-8" keyboardShouldPersistTaps="handled">
-          <Text className="text-3xl font-bold text-slate-900 mb-2">{ar ? "اختر كلمة مرورك" : "Choisis ton mot de passe"}</Text>
-          <Text className="text-base text-slate-500 mb-8">
-            {ar ? "استبدل كلمة المرور المؤقتة بكلمة خاصة بك." : "Remplace le mot de passe reçu par le tien."}
-          </Text>
-          <Text className="text-sm font-medium text-slate-700 mb-1">{ar ? "كلمة المرور المؤقتة" : "Mot de passe reçu"}</Text>
-          <TextInput value={current} onChangeText={setCurrent} secureTextEntry autoCapitalize="none" className={field} />
-          <Text className="text-sm font-medium text-slate-700 mb-1">{ar ? "كلمة المرور الجديدة" : "Nouveau mot de passe"}</Text>
-          <TextInput value={next} onChangeText={setNext} secureTextEntry autoCapitalize="none" className={field} />
-          <Text className="text-sm font-medium text-slate-700 mb-1">{ar ? "أعد كتابتها" : "Confirme-le"}</Text>
-          <TextInput value={confirm} onChangeText={setConfirm} secureTextEntry autoCapitalize="none" className={field} />
-          {error ? (
-            <View className="rounded-xl border border-red-200 bg-red-50 p-3 mb-4">
-              <Text className="text-sm text-red-700">⚠️ {error}</Text>
-            </View>
-          ) : null}
-          <Pressable onPress={onSubmit} disabled={pending} className="bg-brand rounded-xl py-4 items-center disabled:opacity-60">
-            {pending ? <ActivityIndicator color="#fff" /> : <Text className="text-white font-semibold text-base">{ar ? "حفظ" : "Enregistrer"}</Text>}
-          </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <AuthShell
+      icon={<ShieldCheck size={32} weight="fill" color="#fff" />}
+      title={ar ? "اختر كلمة مرورك" : "Choisis ton mot de passe"}
+      subtitle={ar ? "استبدل كلمة المرور المؤقتة بكلمة خاصة بك." : "Remplace le mot de passe reçu par le tien."}
+    >
+      <View className="gap-3">
+        <IconField
+          icon={Key}
+          label={ar ? "كلمة المرور الحالية (المؤقتة)" : "Mot de passe actuel (reçu)"}
+          value={current}
+          onChangeText={setCurrent}
+          secure
+          autoCapitalize="none"
+          autoComplete="current-password"
+        />
+        <IconField
+          icon={LockSimple}
+          label={ar ? "كلمة المرور الجديدة" : "Nouveau mot de passe"}
+          hint={ar ? "8 أحرف على الأقل" : "8 caractères minimum"}
+          value={next}
+          onChangeText={setNext}
+          secure
+          autoCapitalize="none"
+          autoComplete="new-password"
+        />
+        <IconField
+          icon={LockSimple}
+          label={ar ? "أعد كتابتها" : "Confirme-le"}
+          value={confirm}
+          onChangeText={setConfirm}
+          secure
+          autoCapitalize="none"
+          autoComplete="new-password"
+          onSubmitEditing={onSubmit}
+        />
+        {error ? <FormError message={error} /> : null}
+        <BrandButton
+          label={ar ? "حفظ" : "Enregistrer"}
+          onPress={onSubmit}
+          loading={pending}
+          icon={<Check size={18} weight="bold" color="#fff" />}
+        />
+      </View>
+    </AuthShell>
   );
 }

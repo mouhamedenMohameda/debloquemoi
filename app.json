@@ -1,11 +1,16 @@
 {
   "expo": {
-    "name": "Débloque-moi",
+    "name": "BacUp",
     "slug": "debloquemoi",
     "scheme": "debloquemoi",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFF8EF"
+    },
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
@@ -18,13 +23,15 @@
     "android": {
       "package": "com.debloquemoi.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#C2410C",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": ["android.permission.CAMERA"]
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -36,15 +43,16 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Autoriser Débloque-moi à utiliser la caméra pour photographier tes exercices."
+          "cameraPermission": "La caméra sert à photographier l'exercice que tu veux corriger."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Autoriser Débloque-moi à accéder à tes photos pour choisir un exercice."
+          "photosPermission": "Tes photos servent à choisir la photo d'un exercice."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

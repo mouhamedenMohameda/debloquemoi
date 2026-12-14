@@ -1,222 +1,236 @@
-import { useRouter } from "expo-router";
-import {
-  Alert,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useState } from "react";
-import { useSession } from "@/lib/useSession";
-import { useTranslation } from "@/lib/i18n";
+import { LinearGradient } from "expo-linear-gradient";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState, type ReactNode } from "react";
+import { Pressable, View } from "react-native";
 
-function fmtMRU(v: number | undefined, locale: string): string {
-  if (v === undefined || v === null) return "—";
-  return v.toLocaleString(locale === "ar" ? "ar-MR" : "fr-FR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+import { DeleteAccountCard } from "@/components/DeleteAccountCard";
+import { TabScreen } from "@/components/TabScreen";
+import { Text } from "@/components/ui";
+import { authApi } from "@/lib/api";
+import { useTranslation } from "@/lib/i18n";
+import { MONO } from "@/lib/theme";
+import { CAN_BUY_CREDITS } from "@/lib/storePolicy";
+import { useSession } from "@/lib/useSession";
+
+type ReferralInfo = { referral_code: string | null; referred_count: number; paid_referred_count: number };
+
+type TopupRequest = {
+  id: number;
+  status: "pending" | "approved" | "rejected";
+  created_at: string | null;
+  admin_note: string | null;
+  granted_mru_approx: number | null;
+};
+
+const cardShadow = { shadowColor: "#000", shadowOpacity: 0.05, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 };
+
+function fmtMRU(v: number, locale: string): string {
+  return v.toLocaleString(locale === "ar" ? "ar-MR" : "fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-function fmtDate(iso: string | undefined | null, locale: string): string {
+function fmtDate(iso: string | null, locale: string): string {
   if (!iso) return "—";
   try {
-    return new Date(iso).toLocaleDateString(
-      locale === "ar" ? "ar-MR" : "fr-FR",
-      { day: "2-digit", month: "long", year: "numeric" },
-    );
+    return new Date(iso).toLocaleString(locale === "ar" ? "ar-MR" : "fr-FR", { dateStyle: "short", timeStyle: "short" });
   } catch {
     return iso;
   }
 }
 
-export default function Profile() {
-  const router = useRouter();
-  const { user, logout, refresh } = useSession();
-  const { t, locale, setLocale } = useTranslation();
-  const [refreshing, setRefreshing] = useState(false);
-
-  async function onRefresh() {
-    setRefreshing(true);
-    await refresh();
-    setRefreshing(false);
+function fmtDateOnly(iso: string | null | undefined, locale: string): string {
+  if (!iso) return "—";
+  try {
+    return new Date(iso).toLocaleDateString(locale === "ar" ? "ar-MR" : "fr-FR", { day: "2-digit", month: "long", year: "numeric" });
+  } catch {
+    return iso;
   }
-
-  function confirmLogout() {
-    Alert.alert(
-      t.nav.logout,
-      t.nav.confirmLogout,
-      [
-        { text: t.common.cancel, style: "cancel" },
-        {
-          text: t.nav.logout,
-          style: "destructive",
-          onPress: async () => {
-            await logout();
-            router.replace("/(auth)/login");
-          },
-        },
-      ],
-    );
-  }
-
-  return (
-    <SafeAreaView className="flex-1 bg-slate-50" edges={["top"]}>
-      <ScrollView
-        contentContainerClassName="px-5 py-4 pb-12"
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-      >
-        <Text className="text-2xl font-bold text-slate-900 mb-5">
-          {t.nav.profile}
-        </Text>
-
-        <Card title={locale === "ar" ? "الحساب" : "Compte"}>
-          <Row label="Email" value={user?.email ?? "—"} />
-          <Row label="NNI" value={user?.nni_masked ?? "—"} />
-          <Row label="WhatsApp" value={user?.whatsapp_masked ?? "—"} />
-          {user?.is_admin ? (
-            <Row
-              label={locale === "ar" ? "الدور" : "Rôle"}
-              value={locale === "ar" ? "مدير" : "Administrateur"}
-              valueClass="text-brand"
-            />
-          ) : null}
-        </Card>
-
-        <Card title={locale === "ar" ? "رصيدي" : "Mes crédits"}>
-          <Row
-            label={locale === "ar" ? "1 رصيد = تصحيح أو صورة" : "1 crédit = 1 correction ou 1 photo"}
-            value={`${user?.dm_credits ?? 0}`}
-            big
-          />
-          <Row
-            label={locale === "ar" ? "المحفظة القديمة" : "Ancien portefeuille"}
-            value={`${fmtMRU(user?.balance_mru, locale)} MRU`}
-          />
-          <Row
-            label={locale === "ar" ? "تنتهي في" : "Expire le"}
-            value={fmtDate(user?.credits_expire_at, locale)}
-          />
-          {user?.credits_blocked_reason ? (
-            <View className="mt-2 bg-red-50 border border-red-200 rounded-lg p-3">
-              <Text className="text-sm text-red-700">
-                {user.credits_blocked_reason}
-              </Text>
-            </View>
-          ) : null}
-        </Card>
-
-
-        <Card title={locale === "ar" ? "اللغة" : "Langue"}>
-          <View className="flex-row gap-2">
-            <LangBtn
-              label="Français"
-              active={locale === "fr"}
-              onPress={() => setLocale("fr")}
-            />
-            <LangBtn
-              label="العربية"
-              active={locale === "ar"}
-              onPress={() => setLocale("ar")}
-            />
-          </View>
-        </Card>
-
-        <Pressable
-          onPress={() => router.push("/(tabs)/referrals")}
-          className="bg-white border border-slate-200 rounded-xl px-4 py-3.5 flex-row justify-between items-center mb-3 active:bg-slate-50"
-        >
-          <View>
-            <Text className="text-base font-medium text-slate-900">
-              🎁 {t.nav.referrals}
-            </Text>
-            <Text className="text-xs text-slate-500 mt-0.5">
-              {locale === "ar"
-                ? "رمزك، إحالاتك، مكافآتك."
-                : "Ton code, tes filleuls, tes récompenses."}
-            </Text>
-          </View>
-          <Text className="text-slate-400">›</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={confirmLogout}
-          className="bg-white border border-red-200 rounded-xl py-3.5 items-center active:bg-red-50 mt-2"
-        >
-          <Text className="text-red-600 text-sm font-medium">
-            {t.nav.logout}
-          </Text>
-        </Pressable>
-      </ScrollView>
-    </SafeAreaView>
-  );
 }
 
-function Card({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
+function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <View className="bg-white border border-slate-200 rounded-xl p-4 mb-4">
-      <Text className="text-xs uppercase tracking-wide text-slate-500 mb-3">
-        {title}
-      </Text>
+    <View className={`mt-5 rounded-2xl border border-slate-200 bg-white p-5 ${className}`} style={cardShadow}>
       {children}
     </View>
   );
 }
 
-function Row({
-  label,
-  value,
-  big = false,
-  valueClass,
-}: {
-  label: string;
-  value: string;
-  big?: boolean;
-  valueClass?: string;
-}) {
+function SectionTitle({ children, className = "text-slate-500" }: { children: string; className?: string }) {
+  return <Text className={`text-sm font-bold uppercase tracking-wide ${className}`}>{children}</Text>;
+}
+
+function Field({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <View className="flex-row justify-between items-baseline py-1.5">
-      <Text className="text-sm text-slate-600">{label}</Text>
-      <Text
-        className={`${big ? "text-lg font-semibold" : "text-sm"} text-slate-900 ${valueClass ?? ""}`}
-      >
+    <View>
+      <Text className="text-xs text-slate-500">{label}</Text>
+      <Text className={`text-sm text-slate-800 ${mono ? "" : "font-semibold"}`} style={mono ? { fontFamily: MONO } : undefined}>
         {value}
       </Text>
     </View>
   );
 }
 
-function LangBtn({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
+const BADGE = {
+  pending: { bg: "bg-amber-50 border-amber-200", fg: "text-amber-700" },
+  approved: { bg: "bg-emerald-50 border-emerald-200", fg: "text-emerald-700" },
+  rejected: { bg: "bg-red-50 border-red-200", fg: "text-red-700" },
+} as const;
+
+/** Écran Compte : même contenu que /profile du site. */
+export default function Profile() {
+  const router = useRouter();
+  const { t, locale } = useTranslation();
+  const ar = locale === "ar";
+  const { user, refresh } = useSession();
+  const [refInfo, setRefInfo] = useState<ReferralInfo | null>(null);
+  const [topups, setTopups] = useState<TopupRequest[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    const [ref, mine] = await Promise.all([
+      authApi.get<ReferralInfo>("/api/referrals/me").catch(() => null),
+      authApi.get<{ requests: TopupRequest[] }>("/api/credits/topup-requests/mine").catch(() => null),
+    ]);
+    setRefInfo(ref);
+    if (mine) setTopups(mine.requests ?? []);
+    setRefreshing(false);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+      void refresh();
+    }, [load, refresh]),
+  );
+
+  const balanceMru = user?.balance_mru ?? 0;
+  const statusLabel = { pending: t.topup.statusPending, approved: t.topup.statusApproved, rejected: t.topup.statusRejected };
+
   return (
-    <Pressable
-      onPress={onPress}
-      className={`flex-1 py-2.5 rounded-xl border items-center ${
-        active ? "bg-brand border-brand" : "bg-white border-slate-300"
-      }`}
-    >
-      <Text
-        className={`text-sm font-medium ${active ? "text-white" : "text-slate-700"}`}
-      >
-        {label}
-      </Text>
-    </Pressable>
+    <TabScreen refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); void refresh(); }}>
+      <Text className="text-2xl font-extrabold text-slate-900">{t.profile.title}</Text>
+
+      {/* Identité */}
+      <Card>
+        <SectionTitle>{t.profile.sectionIdentity}</SectionTitle>
+        <View className="mt-3 gap-2">
+          <Field label={t.profile.fieldEmail} value={user?.email ?? "—"} />
+          <Field label={t.profile.fieldNni} value={user?.nni_masked ?? "—"} mono />
+          <Field label={t.profile.fieldWhatsapp} value={user?.whatsapp_masked ?? "—"} mono />
+          <Field label={t.profile.fieldStatus} value={user?.is_admin ? t.profile.statusAdmin : t.profile.statusStudent} />
+        </View>
+      </Card>
+
+      {/* Crédits BacUp */}
+      <View className="mt-5 overflow-hidden rounded-2xl border border-indigo-200" style={cardShadow}>
+        <LinearGradient colors={["#fff1e6", "#fff8d6"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 20 }}>
+          <View className="flex-row items-start justify-between gap-3">
+            <View className="flex-1">
+              <SectionTitle className="text-indigo-700">{ar ? "رصيدي" : "Mes crédits"}</SectionTitle>
+              <Text className="mt-2 text-4xl font-extrabold text-indigo-900" style={{ fontVariant: ["tabular-nums"] }}>
+                {user?.dm_credits ?? 0}
+              </Text>
+              <Text className="mt-1 text-xs text-slate-600">
+                {ar ? "1 رصيد = تصحيح واحد أو صورة واحدة · بلا انتهاء صلاحية" : "1 crédit = 1 correction ou 1 photo · sans expiration"}
+              </Text>
+              {CAN_BUY_CREDITS && balanceMru > 0 ? (
+                <Text className="mt-2 text-xs text-slate-500">
+                  {ar ? "المحفظة القديمة" : "Ancien portefeuille"} : {fmtMRU(balanceMru, locale)} {t.common.mru}
+                  {user?.credits_expire_at
+                    ? ` · ${t.profile.walletValidUntil.replace("{date}", fmtDateOnly(user.credits_expire_at, locale))}`
+                    : ""}
+                </Text>
+              ) : null}
+            </View>
+            {CAN_BUY_CREDITS ? (
+            <Pressable onPress={() => router.push("/(tabs)/topup")} className="active:opacity-80">
+              <LinearGradient
+                colors={["#4f46e5", "#059669"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{ borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 }}
+              >
+                <Text className="text-sm font-semibold text-white">{t.profile.btnWalletTopup}</Text>
+              </LinearGradient>
+            </Pressable>
+            ) : null}
+          </View>
+        </LinearGradient>
+      </View>
+
+      {/* Parrainage (compact) */}
+      {refInfo?.referral_code ? (
+        <Card>
+          <View className="flex-row items-start justify-between gap-3">
+            <View className="flex-1">
+              <SectionTitle>{t.profile.sectionReferrals}</SectionTitle>
+              <Text className="mt-2 text-sm text-slate-700">
+                {t.profile.referralCode}{" "}
+                <Text className="font-bold text-slate-900" style={{ fontFamily: MONO, fontWeight: "700" }}>
+                  {refInfo.referral_code}
+                </Text>
+              </Text>
+              <Text className="mt-1 text-xs text-slate-500">
+                {t.profile.referralStats
+                  .replace("{referredCount}", String(refInfo.referred_count))
+                  .replace(/{referredPlural}/g, refInfo.referred_count > 1 ? "s" : "")
+                  .replace("{paidCount}", String(refInfo.paid_referred_count))}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => router.push("/(tabs)/referrals")}
+              className="rounded-full border border-slate-200 bg-white px-3 py-1.5 active:bg-slate-50"
+            >
+              <Text className="text-xs font-semibold text-slate-700">{t.profile.btnReferralsDetails}</Text>
+            </Pressable>
+          </View>
+        </Card>
+      ) : null}
+
+      {/* Historique de recharges (pas sur iOS : aucun achat dans l'app) */}
+      {CAN_BUY_CREDITS ? (
+      <Card>
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="flex-1">
+            <SectionTitle>{t.profile.sectionHistory}</SectionTitle>
+          </View>
+          <Pressable onPress={() => router.push("/(tabs)/topup")}>
+            <Text className="text-xs font-semibold text-indigo-600">{t.profile.btnNewHistoryTopup}</Text>
+          </Pressable>
+        </View>
+        {topups.length === 0 ? (
+          <Text className="mt-3 text-sm text-slate-500">{t.profile.emptyHistory}</Text>
+        ) : (
+          <View className="mt-3">
+            {topups.map((r, i) => (
+              <View key={r.id} className={`flex-row items-center justify-between gap-3 py-3 ${i > 0 ? "border-t border-slate-100" : ""}`}>
+                <View className="flex-1">
+                  <View className="flex-row items-center gap-2">
+                    <Text className="text-xs font-semibold text-slate-500">#{r.id}</Text>
+                    <View className={`rounded-full border px-2.5 py-0.5 ${BADGE[r.status].bg}`}>
+                      <Text className={`text-xs font-semibold ${BADGE[r.status].fg}`}>{statusLabel[r.status]}</Text>
+                    </View>
+                  </View>
+                  <Text className="mt-0.5 text-xs text-slate-500">{fmtDate(r.created_at, locale)}</Text>
+                  {r.admin_note ? (
+                    <Text numberOfLines={1} className="mt-1 text-xs italic text-slate-600">
+                      « {r.admin_note} »
+                    </Text>
+                  ) : null}
+                </View>
+                {r.granted_mru_approx != null ? (
+                  <Text className="text-sm font-bold text-emerald-700">
+                    +{fmtMRU(r.granted_mru_approx, locale)} {t.common.mru}
+                  </Text>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        )}
+      </Card>
+      ) : null}
+
+      {/* Suppression du compte (App Store 5.1.1(v)) */}
+      <DeleteAccountCard />
+    </TabScreen>
   );
 }

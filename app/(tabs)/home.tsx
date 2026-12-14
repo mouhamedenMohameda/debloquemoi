@@ -1,954 +1,1299 @@
-import { useCallback, useMemo, useState } from "react";
-import { useFocusEffect } from "expo-router";
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
-import { api, ApiError } from "@/lib/api";
-import { useSession } from "@/lib/useSession";
-import { MathMarkdown } from "@/components/MathMarkdown";
-import { SUBJECTS, getSubject, type Chapter, type Subject } from "@/lib/subjects";
-import { takePending } from "@/lib/exerciseStore";
-import { detectSubQuestions } from "@/lib/subQuestions";
+import { LinearGradient } from "expo-linear-gradient";
+import { useFocusEffect, useRouter } from "expo-router";
 import {
-  makeSessionId,
-  upsertSession,
-  type SavedSession,
-} from "@/lib/history";
-import { takePendingSession } from "@/lib/historyStore";
-import { useTranslation } from "@/lib/i18n";
+  ArrowCounterClockwise,
+  BookBookmark,
+  BookOpen,
+  Camera,
+  CaretDown,
+  Check,
+  CheckCircle,
+  Checks,
+  ClockCounterClockwise,
+  Coins,
+  Eye,
+  Images,
+  Info,
+  Lightbulb,
+  MagnifyingGlass,
+  PencilSimple,
+  Recycle,
+  Sparkle,
+  Target,
+  TextT,
+  Trash,
+  WarningCircle,
+  X,
+} from "phosphor-react-native";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-type HintLevel = 1 | 2 | 3;
+import { HistoryDrawer, noEmoji } from "@/components/HistoryDrawer";
+import { MathMarkdown } from "@/components/MathMarkdown";
+import { TabScreen } from "@/components/TabScreen";
+import { BrandButton, BrandGradient, Surface, Text, TextInput, type PhosphorIcon } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+import { takePending } from "@/lib/exerciseStore";
+import {
+  deleteSession,
+  FOCUS_KEY_ALL,
+  loadSessions,
+  makeSessionId,
+  saveSessions,
+  type AppMode,
+  type CorrectionGroup,
+  type Hint,
+  type HintLevel,
+  type SavedSession,
+  type Usage,
+} from "@/lib/history";
+import { useTranslation } from "@/lib/i18n";
+import { detectSubQuestions } from "@/lib/subQuestions";
+import { getSubject } from "@/lib/subjects";
+import { colors, shadowSoft } from "@/lib/theme";
+import { CAN_BUY_CREDITS, noCreditsMessage } from "@/lib/storePolicy";
+import { useSession } from "@/lib/useSession";
+
+/** Le site ne propose que les maths pour l'instant (APP_SUBJECTS). */
+const SUBJECT = getSubject("math")!;
+
+const LEVEL_ICON: Record<HintLevel, { Icon: PhosphorIcon; bg: string; fg: string }> = {
+  1: { Icon: Lightbulb, bg: "rgba(255,210,63,0.2)", fg: "#d97706" },
+  2: { Icon: MagnifyingGlass, bg: "rgba(14,165,233,0.1)", fg: "#0284c7" },
+  3: { Icon: PencilSimple, bg: "rgba(194,65,12,0.1)", fg: colors.brand },
+  4: { Icon: BookOpen, bg: "rgba(21,127,59,0.15)", fg: "#15803d" },
+};
 
 type HintResponse = {
   hint: string;
   level: HintLevel;
-  balance_mru?: number;
-  free_hint_used?: boolean;
-  free_hints_remaining?: number;
-  truncated?: boolean;
-  mode?: "correct" | "explain";
-  // Le backend renvoie une string (ex. "Bac C 2023") ou null — cf. bestExamRef
-  // côté web (app/src/lib/rag.ts).
-  similar_exam?: string | null;
-  /** Réponse déjà générée, servie depuis le cache : aucun appel IA, rien débité. */
-  cached?: boolean;
-};
-
-type OcrResponse = { text: string; balance_mru?: number };
-
-type Mode = "hint" | "explain";
-
-type ReceivedHint = {
-  level: HintLevel;
-  text: string;
-  mode: Mode;
-  free_hint_used?: boolean;
-  balance_mru?: number;
-  truncated?: boolean;
+  usage?: Usage;
+  mode?: AppMode;
   similar_exam?: string | null;
   cached?: boolean;
-  // Présent quand la correction provient du « fan-out » multi-questions.
-  label?: string;
+  credits?: number;
 };
 
+type OcrResponse = { text: string; usage?: Usage; credits?: number };
+
+/** Une réponse IA réellement générée coûte 1 crédit (cache et corrigé vérifié : 0). */
+function creditsFor(usage: Usage | null | undefined): number {
+  return usage && usage.total > 0 ? 1 : 0;
+}
+
+function creditLabel(n: number, ar: boolean): string {
+  if (ar) return `${n} رصيد`;
+  return `${n} crédit${n > 1 ? "s" : ""}`;
+}
+
+function errorInfo(e: unknown, fallback: string): { message: string; noCredits: boolean; credits?: number } {
+  if (e instanceof ApiError) {
+    const body = (e.body ?? {}) as { code?: string; credits?: number };
+    const noCredits = body.code === "no_credits";
+    // Sans achat dans l'app (iOS) : pas de « Recharge pour continuer » venant du serveur.
+    const message = noCredits && !CAN_BUY_CREDITS ? noCreditsMessage(/[\u0600-\u06FF]/.test(e.message)) : e.message;
+    return { message, noCredits, credits: body.credits };
+  }
+  return { message: e instanceof Error ? e.message : fallback, noCredits: false };
+}
+
+/** Accueil : même parcours que la page d'accueil du site (HomeClient.tsx). */
 export default function Home() {
-  const { user, refresh } = useSession();
+  const router = useRouter();
   const { t, locale } = useTranslation();
   const ar = locale === "ar";
-  const [exercise, setExercise] = useState("");
-  // Affichage du champ énoncé : "edit" (TextInput brut, corrigeable) ou
-  // "preview" (rendu LaTeX lisible via MathMarkdown). On bascule sur "preview"
-  // après un OCR / un rechargement, et sur "edit" dès que l'élève tape.
-  const [exerciseView, setExerciseView] = useState<"edit" | "preview">("edit");
-  // Idem pour le champ correction (mode « Expliquer »).
-  const [correctionView, setCorrectionView] = useState<"edit" | "preview">("edit");
-  const [subject, setSubject] = useState<Subject>(SUBJECTS[0]);
-  const [chapter, setChapter] = useState<Chapter | null>(null);
-  const [focusQuestion, setFocusQuestion] = useState("");
-  const [correction, setCorrection] = useState("");
-  const [mode, setMode] = useState<Mode>("hint");
-  const [hints, setHints] = useState<ReceivedHint[]>([]);
-  const [loading, setLoading] = useState(false);
-  // Progression du « fan-out » (une correction complète par sous-question).
-  const [fanProgress, setFanProgress] = useState<{
-    current: number;
-    total: number;
-    label: string;
-  } | null>(null);
-  const [ocrLoading, setOcrLoading] = useState(false);
-  const [chapterPickerOpen, setChapterPickerOpen] = useState(false);
-  const [sessionId, setSessionId] = useState<string>(() => makeSessionId());
+  const { user, setCredits } = useSession();
+  const credits = user?.dm_credits ?? 0;
+  const historyUser = user?.email ?? null;
+  const scrollRef = useRef<ScrollView>(null);
 
-  // Prend en compte un exercice sélectionné depuis la Banque OU une session
-  // historique à recharger.
+  const levelTitles: Record<HintLevel, string> = {
+    1: ar ? "الفكرة العامة" : "Idée générale",
+    2: ar ? "الخطوة التالية" : "Étape suivante",
+    3: ar ? "بداية الحساب" : "Calcul amorcé",
+    4: ar ? "التصحيح الكامل" : "Correction complète",
+  };
+
+  const [noCredits, setNoCredits] = useState(false);
+  const [chapterId, setChapterId] = useState(SUBJECT.chapters[0].id);
+  const [chapterOpen, setChapterOpen] = useState(false);
+  const [mode, setMode] = useState<AppMode>("correct");
+  const [exercise, setExercise] = useState("");
+  const [exercisePreview, setExercisePreview] = useState(false);
+  const [correction, setCorrection] = useState("");
+  const [correctionPreview, setCorrectionPreview] = useState(false);
+  const [focusQuestion, setFocusQuestion] = useState("");
+  const [treatAll, setTreatAll] = useState(true);
+  // Photos en attente (gratuites tant qu'on n'appuie pas sur « Extraire ») et photos déjà lues.
+  const [pendingImages, setPendingImages] = useState<string[]>([]);
+  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const [ocrLoading, setOcrLoading] = useState(false);
+  const [ocrUsage, setOcrUsage] = useState<Usage | null>(null);
+  const [pendingCorrectionImages, setPendingCorrectionImages] = useState<string[]>([]);
+  const [correctionImagePreviews, setCorrectionImagePreviews] = useState<string[]>([]);
+  const [correctionOcrLoading, setCorrectionOcrLoading] = useState(false);
+  const [correctionOcrUsage, setCorrectionOcrUsage] = useState<Usage | null>(null);
+  // Historique
+  const [savedSessions, setSavedSessions] = useState<SavedSession[]>([]);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const hydrated = useRef(false);
+  // Corrections, rangées par question
+  const [groups, setGroups] = useState<CorrectionGroup[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [fanProgress, setFanProgress] = useState<{ current: number; total: number; label: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const subQuestions = useMemo(() => detectSubQuestions(exercise), [exercise]);
+
+  const { key: currentKey, label: currentLabel } = useMemo(() => {
+    const fq = focusQuestion.trim();
+    if (fq) return { key: fq, label: fq };
+    const label = ar ? "هذا التمرين" : subQuestions.length >= 2 ? "Tout l'exercice" : "Cet exercice";
+    return { key: FOCUS_KEY_ALL, label };
+  }, [focusQuestion, subQuestions.length, ar]);
+
+  const currentHints = useMemo(() => groups.find((g) => g.focusKey === currentKey)?.hints ?? [], [groups, currentKey]);
+  const generatedLevels = useMemo(() => new Set(currentHints.map((h) => h.level)), [currentHints]);
+  const hasSolution = generatedLevels.has(4);
+  const canSubmit = exercise.trim().length >= 1;
+
+  const allHints = useMemo(() => groups.flatMap((g) => g.hints), [groups]);
+  const totalCredits =
+    (ocrUsage ? imagePreviews.length : 0) +
+    (correctionOcrUsage ? correctionImagePreviews.length : 0) +
+    allHints.reduce((sum, h) => sum + creditsFor(h.usage), 0);
+
+  const pendingCount = pendingImages.length + pendingCorrectionImages.length;
+  const remainingOcrCalls = Math.max(0, credits - pendingCount);
+
+  function fullReset() {
+    setGroups([]);
+    setError(null);
+    setNoCredits(false);
+    setExercise("");
+    setExercisePreview(false);
+    setCorrection("");
+    setCorrectionPreview(false);
+    setFocusQuestion("");
+    setTreatAll(true);
+    setPendingImages([]);
+    setImagePreviews([]);
+    setOcrUsage(null);
+    setPendingCorrectionImages([]);
+    setCorrectionImagePreviews([]);
+    setCorrectionOcrUsage(null);
+    setCurrentSessionId(null);
+  }
+
+  // === Historique : chargement, puis sauvegarde dès qu'une correction existe ===
+  useEffect(() => {
+    hydrated.current = false;
+    if (!historyUser) return;
+    let alive = true;
+    void loadSessions(historyUser).then((list) => {
+      if (!alive) return;
+      setSavedSessions(list);
+      hydrated.current = true;
+    });
+    return () => {
+      alive = false;
+    };
+  }, [historyUser]);
+
+  useEffect(() => {
+    if (!hydrated.current || groups.length === 0) return;
+    const now = Date.now();
+    const id = currentSessionId ?? makeSessionId();
+    if (!currentSessionId) setCurrentSessionId(id);
+    setSavedSessions((prev) => {
+      const partial = {
+        mode,
+        subjectId: SUBJECT.id,
+        chapterId,
+        exercise,
+        correction: correction || undefined,
+        focusQuestion,
+        treatAll,
+        groups,
+        updatedAt: now,
+      };
+      const idx = prev.findIndex((s) => s.id === id);
+      if (idx === -1) return [{ id, createdAt: now, ...partial }, ...prev].slice(0, 50);
+      const copy = [...prev];
+      copy[idx] = { ...copy[idx], ...partial };
+      return copy;
+    });
+  }, [groups, exercise, correction, focusQuestion, treatAll, mode, chapterId, currentSessionId]);
+
+  useEffect(() => {
+    if (!hydrated.current || !historyUser) return;
+    void saveSessions(historyUser, savedSessions);
+  }, [savedSessions, historyUser]);
+
+  function loadSession(s: SavedSession) {
+    setCurrentSessionId(s.id);
+    setMode(s.mode);
+    setChapterId(SUBJECT.chapters.some((c) => c.id === s.chapterId) ? s.chapterId : SUBJECT.chapters[0].id);
+    setExercise(s.exercise);
+    setExercisePreview(!!s.exercise.trim());
+    setCorrection(s.correction ?? "");
+    setCorrectionPreview(!!s.correction?.trim());
+    setFocusQuestion(s.focusQuestion);
+    setTreatAll(s.treatAll);
+    setGroups(s.groups);
+    setError(null);
+    setHistoryOpen(false);
+    setPendingImages([]);
+    setImagePreviews([]);
+    setPendingCorrectionImages([]);
+    setCorrectionImagePreviews([]);
+    setOcrUsage(null);
+    setCorrectionOcrUsage(null);
+  }
+
+  async function removeSession(id: string) {
+    setSavedSessions((prev) => prev.filter((s) => s.id !== id));
+    if (historyUser) await deleteSession(historyUser, id);
+    if (currentSessionId === id) fullReset();
+  }
+
+  // Énoncé envoyé depuis « Mes annales » ou la banque d'exercices.
   useFocusEffect(
     useCallback(() => {
-      // 1) Session historique prioritaire (le user a cliqué sur l'historique)
-      const restored = takePendingSession();
-      if (restored) {
-        setSessionId(restored.id);
-        setExercise(restored.exercise);
-        setExerciseView(restored.exercise.trim() ? "preview" : "edit");
-        setCorrection(restored.correction ?? "");
-        setCorrectionView((restored.correction ?? "").trim() ? "preview" : "edit");
-        setFocusQuestion(restored.focusQuestion);
-        setMode(restored.mode);
-        setHints(
-          restored.hints.map((h) => ({
-            level: h.level,
-            text: h.text,
-            mode: h.mode,
-            free_hint_used: h.free_hint_used,
-            balance_mru: h.balance_mru,
-            truncated: h.truncated,
-            similar_exam: h.similar_exam ?? null,
-            label: h.label,
-          })),
-        );
-        const s = getSubject(restored.subjectId);
-        if (s) {
-          setSubject(s);
-          setChapter(
-            restored.chapterId
-              ? s.chapters.find((c) => c.id === restored.chapterId) ?? null
-              : null,
-          );
-        }
-        return;
-      }
-      // 2) Exercice depuis la Banque
       const p = takePending();
       if (!p) return;
-      setSessionId(makeSessionId());
-      setExercise(p.exercise);
-      setExerciseView(p.exercise.trim() ? "preview" : "edit");
-      setHints([]);
+      setGroups([]);
+      setError(null);
+      setCurrentSessionId(null);
       setFocusQuestion("");
+      setTreatAll(true);
       setCorrection("");
-      if (p.subjectId) {
-        const s = getSubject(p.subjectId);
-        if (s) {
-          setSubject(s);
-          setChapter(null);
-        }
-      }
+      setMode("correct");
+      setExercise(p.exercise);
+      setExercisePreview(!!p.exercise.trim());
     }, []),
   );
 
-  // Détection auto des sous-questions (1, 2.a, 3-1, Question 4, etc.)
-  // Logique identique au web (cf. lib/subQuestions.ts).
-  const subQuestions = useMemo(
-    () => detectSubQuestions(exercise),
-    [exercise],
-  );
-
-  const nextLevel: HintLevel = useMemo(() => {
-    if (mode === "explain") return 1;
-    const last = hints.at(-1);
-    if (!last) return 1;
-    return last.level >= 3 ? 3 : ((last.level + 1) as HintLevel);
-  }, [hints, mode]);
-
-  function resetThread() {
-    setHints([]);
-    setSessionId(makeSessionId());
-  }
-
-  function changeSubject(s: Subject) {
-    setSubject(s);
-    setChapter(null);
-    resetThread();
-  }
-
-  function changeMode(m: Mode) {
-    setMode(m);
-    resetThread();
-  }
-
-  async function pickImage(
-    source: "camera" | "library",
-    target: "exercise" | "correction" = "exercise",
-  ) {
-    const perm =
-      source === "camera"
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert(
-        ar ? "إذن مطلوب" : "Permission requise",
-        source === "camera"
-          ? (ar ? "يلزم الوصول إلى الكاميرا." : "Accès à la caméra nécessaire.")
-          : (ar ? "يلزم الوصول إلى المعرض." : "Accès à la galerie nécessaire."),
-      );
+  // === Photos ===
+  async function pickImages(target: "exercise" | "correction", source: "camera" | "library") {
+    setError(null);
+    if (remainingOcrCalls <= 0) {
+      if (credits === 0) {
+        setNoCredits(true);
+        setError(ar ? "لم يبق لديك رصيد لقراءة الصور." : "Plus de crédits pour lire des photos.");
+      } else {
+        setError(
+          ar
+            ? `لديك ${pendingCount} صورة في الانتظار: 1 رصيد لكل صورة، ويتبقى لك ${credits}. استخرجها أولاً${CAN_BUY_CREDITS ? " أو اشحن" : ""}.`
+            : `Tu as déjà ${pendingCount} photo${pendingCount > 1 ? "s" : ""} en attente : 1 crédit par photo, il t'en reste ${credits}. Extrais-les d'abord${CAN_BUY_CREDITS ? " ou recharge" : ""}.`,
+        );
+      }
       return;
     }
+    if (Platform.OS !== "web") {
+      const perm =
+        source === "camera"
+          ? await ImagePicker.requestCameraPermissionsAsync()
+          : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setError(
+          source === "camera"
+            ? ar ? "اسمح بالوصول إلى الكاميرا." : "Autorise l'accès à la caméra."
+            : ar ? "اسمح بالوصول إلى الصور." : "Autorise l'accès à tes photos.",
+        );
+        return;
+      }
+    }
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], base64: true, quality: 0.7 };
     const r =
       source === "camera"
-        ? await ImagePicker.launchCameraAsync({ base64: true, quality: 0.8 })
+        ? await ImagePicker.launchCameraAsync(options)
         : await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ["images"],
-            base64: true,
-            quality: 0.8,
+            ...options,
+            allowsMultipleSelection: true,
+            selectionLimit: remainingOcrCalls,
           });
-    if (r.canceled || !r.assets?.[0]?.base64) return;
-    const asset = r.assets[0];
-    const dataUrl = `data:${asset.mimeType ?? "image/jpeg"};base64,${asset.base64}`;
-    setOcrLoading(true);
+    if (r.canceled) return;
+    const urls = r.assets
+      .filter((a) => !!a.base64)
+      .slice(0, remainingOcrCalls)
+      .map((a) => `data:${a.mimeType ?? "image/jpeg"};base64,${a.base64}`);
+    const setQueue = target === "correction" ? setPendingCorrectionImages : setPendingImages;
+    setQueue((p) => [...p, ...urls]);
+  }
+
+  async function extractPendingOcr(target: "exercise" | "correction") {
+    setError(null);
+    const pending = target === "correction" ? pendingCorrectionImages : pendingImages;
+    if (pending.length === 0) return;
+    const setQueue = target === "correction" ? setPendingCorrectionImages : setPendingImages;
+    const setPrevs = target === "correction" ? setCorrectionImagePreviews : setImagePreviews;
+    const setLoad = target === "correction" ? setCorrectionOcrLoading : setOcrLoading;
+    const setUse = target === "correction" ? setCorrectionOcrUsage : setOcrUsage;
+    const setText = target === "correction" ? setCorrection : setExercise;
+    const setPreview = target === "correction" ? setCorrectionPreview : setExercisePreview;
+
+    setLoad(true);
     try {
-      const out = await api.post<OcrResponse>("/api/ocr", {
-        imageDataUrl: dataUrl,
-      });
-      const setText = target === "correction" ? setCorrection : setExercise;
-      setText((prev) => (prev ? prev + "\n" + out.text : out.text));
-      // Le texte extrait contient du LaTeX : on montre directement l'aperçu rendu.
-      if (target === "exercise") setExerciseView("preview");
-      else setCorrectionView("preview");
-      await refresh();
-    } catch (e) {
-      const msg = e instanceof ApiError ? e.message : (ar ? "فشل التعرف الضوئي" : "OCR échoué.");
-      Alert.alert(ar ? "خطأ في التعرف الضوئي" : "Erreur OCR", msg);
+      for (const dataUrl of pending) {
+        try {
+          const data = await api.post<OcrResponse>("/api/ocr", { imageDataUrl: dataUrl });
+          if (typeof data.credits === "number") setCredits(data.credits);
+          setText((prev) => (prev.trim().length === 0 ? data.text : `${prev}\n\n${data.text}`));
+          setPreview(true);
+          setPrevs((p) => [...p, dataUrl]);
+          setQueue((p) => p.filter((u) => u !== dataUrl));
+          if (data.usage) {
+            const u = data.usage;
+            setUse((prev) =>
+              prev ? { ...u, prompt: prev.prompt + u.prompt, completion: prev.completion + u.completion, total: prev.total + u.total } : u,
+            );
+          }
+        } catch (e) {
+          const info = errorInfo(e, ar ? "خطأ في قراءة الصورة" : "Erreur OCR");
+          if (info.noCredits) setNoCredits(true);
+          if (typeof info.credits === "number") setCredits(info.credits);
+          setError(info.message);
+          break; // les photos restantes restent en attente
+        }
+      }
     } finally {
-      setOcrLoading(false);
+      setLoad(false);
     }
   }
 
-  async function onAskHint(targetLevel?: HintLevel) {
-    if (exercise.trim().length < 3) {
-      Alert.alert(
-        ar ? "النص مطلوب" : "Énoncé requis",
-        ar
-          ? "اكتب تمرينك (3 أحرف على الأقل)."
-          : "Saisis ton exercice (au moins 3 caractères).",
-      );
-      return;
-    }
-    if (mode === "explain" && correction.trim().length < 3) {
-      Alert.alert(
-        ar ? "التصحيح مطلوب" : "Correction requise",
-        ar
-          ? "في وضع «الشرح»، الصق تصحيحك."
-          : "En mode « Expliquer », colle ta correction.",
-      );
-      return;
-    }
+  function scrollToEnd() {
+    requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+  }
+
+  // === Corrections ===
+  /** Correction complète de chaque sous-question détectée, l'une après l'autre. */
+  async function askAllQuestions() {
+    const FAN_LEVEL = 4 as const;
+    if (subQuestions.length === 0) return;
     setLoading(true);
+    setError(null);
+    for (let i = 0; i < subQuestions.length; i++) {
+      const q = subQuestions[i];
+      const focusLabel = ar ? `السؤال ${q}` : `Question ${q}`;
+      setFanProgress({ current: i + 1, total: subQuestions.length, label: q });
+      const existing = groups.find((g) => g.focusKey === focusLabel);
+      if (existing?.hints.some((h) => h.level === FAN_LEVEL)) continue;
+      try {
+        const data = await api.post<HintResponse>("/api/hint", {
+          exercise,
+          subjectId: SUBJECT.id,
+          chapterId,
+          level: FAN_LEVEL,
+          previousHints: [],
+          focusQuestion: focusLabel,
+          treatAll: false,
+        });
+        if (typeof data.credits === "number") setCredits(data.credits);
+        const newHint: Hint = {
+          level: FAN_LEVEL,
+          text: data.hint,
+          usage: data.usage,
+          similarExam: data.similar_exam ?? null,
+          cached: data.cached === true,
+        };
+        setGroups((prev) => {
+          const idx = prev.findIndex((g) => g.focusKey === focusLabel);
+          if (idx === -1) return [...prev, { focusKey: focusLabel, focusLabel, hints: [newHint] }];
+          const copy = [...prev];
+          copy[idx] = {
+            ...copy[idx],
+            hints: [...copy[idx].hints.filter((h) => h.level !== FAN_LEVEL), newHint].sort((a, b) => a.level - b.level),
+          };
+          return copy;
+        });
+        scrollToEnd();
+      } catch (e) {
+        const info = errorInfo(e, ar ? "غير معروف" : "inconnue");
+        if (info.noCredits) setNoCredits(true);
+        setError(ar ? `خطأ في ${focusLabel} : ${info.message}` : `Erreur sur ${focusLabel} : ${info.message}`);
+        break;
+      }
+    }
+    setFanProgress(null);
+    setLoading(false);
+  }
+
+  async function askHint(level: HintLevel) {
+    setLoading(true);
+    setError(null);
     try {
-      // treatAll : si plusieurs sous-questions détectées ET pas de focus,
-      // demander au modèle de toutes les traiter. Identique au web.
-      const treatAll =
-        subQuestions.length > 1 && !focusQuestion.trim();
-      const body = {
+      const data = await api.post<HintResponse>("/api/hint", {
         exercise,
-        subjectId: subject.id,
-        chapterId: chapter?.id,
-        level: targetLevel ?? nextLevel,
-        previousHints: hints.map((h) => h.text),
+        subjectId: SUBJECT.id,
+        chapterId,
+        level,
+        previousHints: currentHints.filter((h) => h.level < level).map((h) => h.text),
         focusQuestion: focusQuestion.trim() || undefined,
         treatAll,
-        correction: mode === "explain" ? correction.trim() : undefined,
+        correction: mode === "explain" ? correction : undefined,
+      });
+      if (typeof data.credits === "number") setCredits(data.credits);
+      const newHint: Hint = {
+        level,
+        text: data.hint,
+        usage: data.usage,
+        mode,
+        similarExam: data.similar_exam ?? null,
+        cached: data.cached === true,
       };
-      const r = await api.post<HintResponse>("/api/hint", body);
-      const newHint: ReceivedHint = {
-        level: r.level,
-        text: r.hint,
-        mode: (r.mode === "explain" ? "explain" : "hint") as Mode,
-        free_hint_used: r.free_hint_used,
-        balance_mru: r.balance_mru,
-        truncated: r.truncated,
-        similar_exam: r.similar_exam ?? null,
-        cached: r.cached === true,
-      };
-      const allHints = [...hints, newHint];
-      setHints(allHints);
-      await refresh();
-      // Sauvegarde locale (historique). Clé par email user.
-      if (user?.email) {
-        const session: SavedSession = {
-          id: sessionId,
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-          mode,
-          subjectId: subject.id,
-          chapterId: chapter?.id ?? null,
-          exercise,
-          correction: mode === "explain" ? correction : undefined,
-          focusQuestion,
-          hints: allHints,
-        };
-        void upsertSession(user.email, session);
-      }
+      setGroups((prev) => {
+        const idx = prev.findIndex((g) => g.focusKey === currentKey);
+        if (idx === -1) return [...prev, { focusKey: currentKey, focusLabel: currentLabel, hints: [newHint] }];
+        const hints = [...prev[idx].hints.filter((h) => h.level !== level), newHint].sort((a, b) => a.level - b.level);
+        const copy = [...prev];
+        copy[idx] = { ...copy[idx], hints };
+        return copy;
+      });
+      scrollToEnd();
     } catch (e) {
-      const msg = e instanceof ApiError ? e.message : (ar ? "خطأ غير معروف." : "Erreur inconnue.");
-      Alert.alert(t.common.error, msg);
+      const info = errorInfo(e, ar ? "خطأ غير معروف" : "Erreur inconnue");
+      if (info.noCredits) setNoCredits(true);
+      setError(info.message);
     } finally {
       setLoading(false);
     }
   }
 
-  // Fan-out : génère la solution complète (niveau 3) de CHAQUE sous-question
-  // détectée, l'une après l'autre. Identique au web (askAllQuestions dans
-  // HomeClient.tsx) : on envoie au backend exactement le libellé `Question X`
-  // (`السؤال X`) pour matcher les prompts serveur. Chaque appel consomme un
-  // indice gratuit OU débite le solde ; si le solde s'épuise en cours de route,
-  // la boucle s'arrête et on garde ce qui a déjà été généré.
-  async function onCorrectAll() {
-    if (exercise.trim().length < 3) {
-      Alert.alert(
-        ar ? "النص مطلوب" : "Énoncé requis",
-        ar
-          ? "اكتب تمرينك (3 أحرف على الأقل)."
-          : "Saisis ton exercice (au moins 3 caractères).",
-      );
-      return;
-    }
-    const sid = makeSessionId();
-    setSessionId(sid);
-    setLoading(true);
-    const collected: ReceivedHint[] = [];
-    try {
-      for (let i = 0; i < subQuestions.length; i++) {
-        const q = subQuestions[i];
-        const label = ar ? `السؤال ${q}` : `Question ${q}`;
-        setFanProgress({ current: i + 1, total: subQuestions.length, label: q });
-        const body = {
-          exercise,
-          subjectId: subject.id,
-          chapterId: chapter?.id,
-          level: 3 as HintLevel,
-          previousHints: [],
-          focusQuestion: label,
-          treatAll: false,
-        };
-        const r = await api.post<HintResponse>("/api/hint", body);
-        collected.push({
-          level: 3,
-          text: r.hint,
-          mode: "hint",
-          free_hint_used: r.free_hint_used,
-          balance_mru: r.balance_mru,
-          truncated: r.truncated,
-          similar_exam: r.similar_exam ?? null,
-          cached: r.cached === true,
-          label,
-        });
-        setHints([...collected]);
-        await refresh();
-      }
-      if (user?.email && collected.length > 0) {
-        const session: SavedSession = {
-          id: sid,
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-          mode: "hint",
-          subjectId: subject.id,
-          chapterId: chapter?.id ?? null,
-          exercise,
-          focusQuestion: "",
-          hints: collected,
-        };
-        void upsertSession(user.email, session);
-      }
-    } catch (e) {
-      const msg = e instanceof ApiError ? e.message : (ar ? "خطأ غير معروف." : "Erreur inconnue.");
-      Alert.alert(t.common.error, msg);
-    } finally {
-      setFanProgress(null);
-      setLoading(false);
-    }
+  function switchMode(next: AppMode) {
+    if (mode === next) return;
+    setMode(next);
+    setGroups([]);
+    setError(null);
   }
 
-  // Mode « fan-out » : plusieurs sous-questions détectées, aucun focus précis,
-  // et on est en mode indice (pas en mode explication).
-  const fanOutMode =
-    mode === "hint" && !focusQuestion.trim() && subQuestions.length >= 2;
-
-  const ctaLabel =
-    mode === "explain"
-      ? hints.length === 0
-        ? (ar ? "اشرح تصحيحي" : "Expliquer ma correction")
-        : (ar ? "تعميق الشرح" : "Approfondir l'explication")
-      : hints.length === 0
-        ? (ar ? "اطلب تلميحاً" : "Demander un indice")
-        : nextLevel === 3
-          ? (ar ? "عرض الحل الكامل" : "Voir la solution complète")
-          : (ar
-              ? `تلميح أدق (المستوى ${nextLevel})`
-              : `Indice plus précis (niveau ${nextLevel})`);
+  const busy = loading || ocrLoading || correctionOcrLoading;
+  const fanOutMode = mode === "correct" && treatAll && subQuestions.length >= 2;
+  const correctionReady = correction.trim().length >= 3;
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-50" edges={["top"]}>
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView
-          contentContainerClassName="px-5 py-4 pb-12"
-          keyboardShouldPersistTaps="handled"
-        >
-          <View className="mb-5">
-            <Text className="text-2xl font-bold text-slate-900">
-              {ar ? "مرحباً 👋" : "Bonjour 👋"}
-            </Text>
-            {user ? (
-              <View className="flex-row items-center mt-2 gap-2 flex-wrap">
-                <Badge
-                  label={ar ? `${user.dm_credits ?? 0} رصيد` : `${user.dm_credits ?? 0} crédit${(user.dm_credits ?? 0) > 1 ? "s" : ""}`}
-                  tone={(user.dm_credits ?? 0) > 0 ? "emerald" : undefined}
-                />
-              </View>
-            ) : null}
-          </View>
-
-          <View className="flex-row gap-2 mb-4 bg-white border border-slate-200 rounded-xl p-1">
-            <ModeBtn
-              label={ar ? "تلميح" : "Indice"}
-              active={mode === "hint"}
-              onPress={() => changeMode("hint")}
-            />
-            <ModeBtn
-              label={ar ? "شرح" : "Expliquer"}
-              active={mode === "explain"}
-              onPress={() => changeMode("explain")}
-            />
-          </View>
-
-          <SectionLabel>{t.home.fieldSubject}</SectionLabel>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerClassName="gap-2 mb-3 pr-2"
-          >
-            {SUBJECTS.map((s) => {
-              const active = s.id === subject.id;
-              return (
-                <Pressable
-                  key={s.id}
-                  onPress={() => changeSubject(s)}
-                  className={`px-3 py-2 rounded-full border flex-row items-center gap-1 ${
-                    active
-                      ? "bg-brand border-brand"
-                      : "bg-white border-slate-300"
-                  }`}
-                >
-                  <Text style={{ fontSize: 14 }}>{s.emoji}</Text>
-                  <Text
-                    className={`text-sm ${active ? "text-white" : "text-slate-700"}`}
-                  >
-                    {s.shortName}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
+    <TabScreen
+      scrollRef={scrollRef}
+      overlay={
+        <>
+          <HistoryDrawer
+            visible={historyOpen}
+            sessions={savedSessions}
+            currentId={currentSessionId}
+            onClose={() => setHistoryOpen(false)}
+            onOpen={loadSession}
+            onDelete={(id) => void removeSession(id)}
+            onNew={() => {
+              fullReset();
+              setHistoryOpen(false);
+            }}
+          />
+          <ChapterPicker
+            visible={chapterOpen}
+            selected={chapterId}
+            onSelect={(id) => {
+              setChapterId(id);
+              setChapterOpen(false);
+            }}
+            onClose={() => setChapterOpen(false)}
+          />
+        </>
+      }
+    >
+      {/* En-tête compact : titre + crédits + historique */}
+      <View className="mb-6 flex-row items-start justify-between gap-4">
+        <View className="min-w-0 flex-1">
+          <Text className="text-[30px] font-extrabold leading-[33px] text-ink">{t.home.heroTitle}</Text>
+          <Text className="mt-1.5 text-[15px] font-semibold text-brand">{t.home.heroSubtitle}</Text>
+        </View>
+        <View className="flex-row items-center gap-2">
           <Pressable
-            onPress={() => setChapterPickerOpen(true)}
-            className="bg-white border border-slate-300 rounded-xl px-4 py-3 mb-4 flex-row justify-between items-center"
+            onPress={() => (CAN_BUY_CREDITS ? router.navigate("/(tabs)/topup") : router.navigate("/(tabs)/profile"))}
+            accessibilityLabel={ar ? "رصيدك" : "Tes crédits"}
+            className="flex-row items-center gap-1.5 rounded-full px-3 py-1.5 active:scale-[0.96]"
+            style={{ backgroundColor: credits > 0 ? "rgba(194,65,12,0.1)" : "rgba(180,35,24,0.1)" }}
           >
-            <Text className="text-sm text-slate-700">
-              {chapter
-                ? chapter.name
-                : (ar ? "الفصل (اختياري)" : "Chapitre (optionnel)")}
+            <Coins size={15} weight="fill" color={credits > 0 ? colors.brand : colors.rose} />
+            <Text className="text-[13px] font-bold" style={{ color: credits > 0 ? colors.brand : colors.rose, fontVariant: ["tabular-nums"] }}>
+              {credits}
             </Text>
-            <Text className="text-xs text-slate-400">▾</Text>
           </Pressable>
-
-          <View className="flex-row items-center justify-between mb-2">
-            <Text className="text-sm font-medium text-slate-700">
-              {t.home.fieldExercise}
-            </Text>
-            {exercise.trim().length > 0 ? (
-              <View className="flex-row bg-slate-100 rounded-lg p-0.5">
-                <SegBtn
-                  label={ar ? "معاينة" : "Aperçu"}
-                  active={exerciseView === "preview"}
-                  onPress={() => setExerciseView("preview")}
-                />
-                <SegBtn
-                  label={ar ? "تحرير" : "Éditer"}
-                  active={exerciseView === "edit"}
-                  onPress={() => setExerciseView("edit")}
-                />
+          <Pressable
+            onPress={() => setHistoryOpen(true)}
+            accessibilityLabel={noEmoji(t.home.historyTitle)}
+            className="h-11 w-11 items-center justify-center rounded-2xl bg-white active:scale-[0.96]"
+            style={shadowSoft}
+          >
+            <ClockCounterClockwise size={22} weight="duotone" color={colors.ink} />
+            {savedSessions.length > 0 ? (
+              <View className="absolute -end-1.5 -top-1.5 overflow-hidden rounded-full" style={{ borderWidth: 2, borderColor: colors.background }}>
+                <BrandGradient style={{ minWidth: 20, height: 20, paddingHorizontal: 4, alignItems: "center", justifyContent: "center" }}>
+                  <Text className="text-[10px] font-bold text-white">{savedSessions.length}</Text>
+                </BrandGradient>
               </View>
             ) : null}
-          </View>
+          </Pressable>
+        </View>
+      </View>
 
-          {exerciseView === "preview" && exercise.trim().length > 0 ? (
-            // Aperçu rendu : tap n'importe où pour repasser en édition.
-            <Pressable
-              onPress={() => setExerciseView("edit")}
-              className="border border-slate-300 rounded-xl px-3 py-1 bg-white min-h-[120px] mb-3"
-            >
-              <MathMarkdown markdown={exercise} />
-            </Pressable>
-          ) : (
-            <TextInput
-              value={exercise}
-              onChangeText={(v) => {
-                setExercise(v);
-                if (hints.length) resetThread();
-              }}
-              multiline
-              textAlignVertical="top"
-              className="border border-slate-300 rounded-xl px-4 py-3 text-base bg-white text-slate-900 min-h-[120px] mb-3"
-              placeholder={
-                ar
-                  ? "الصق، اكتب، أو صور نص التمرين..."
-                  : "Colle, tape, ou photographie ton énoncé..."
-              }
-              placeholderTextColor="#94a3b8"
+      <Surface className="p-4">
+        {/* Mode : segmenté */}
+        <View className="mb-4 flex-row gap-1 rounded-[19px] p-1" style={{ backgroundColor: "rgba(27,27,31,0.05)" }}>
+          <ModeTab active={mode === "correct"} onPress={() => switchMode("correct")}>
+            <Lightbulb size={18} weight={mode === "correct" ? "fill" : "regular"} color={mode === "correct" ? colors.brand : colors.muted} />
+            <Text className="text-[13px] font-bold" style={{ color: mode === "correct" ? colors.brand : colors.muted }}>
+              {ar ? "التصحيح" : "Correction"}
+            </Text>
+          </ModeTab>
+          <ModeTab active={mode === "explain"} onPress={() => switchMode("explain")}>
+            <Checks size={18} weight="bold" color={mode === "explain" ? "#d97706" : colors.muted} />
+            <Text className="text-[13px] font-bold" style={{ color: mode === "explain" ? "#d97706" : colors.muted }}>
+              {ar ? "ورقتي" : "Ma copie"}
+            </Text>
+          </ModeTab>
+        </View>
+
+        {/* Chapitre */}
+        <Pressable
+          onPress={() => setChapterOpen(true)}
+          accessibilityLabel={t.home.fieldChapter}
+          className="mb-3 flex-row items-center gap-3 rounded-[18px] px-4 py-3"
+          style={{ backgroundColor: colors.field }}
+        >
+          <BookBookmark size={19} weight="duotone" color={colors.fieldIcon} />
+          <Text numberOfLines={1} className="flex-1 text-[15px] font-semibold text-ink">
+            {t.chapters[chapterId as keyof typeof t.chapters] || chapterId}
+          </Text>
+          <CaretDown size={16} weight="bold" color={colors.muted} />
+        </Pressable>
+
+        {/* Énoncé */}
+        <TextArea
+          value={exercise}
+          onChange={setExercise}
+          preview={exercisePreview}
+          onPreview={setExercisePreview}
+          icon={<TextT size={18} weight="bold" color="rgba(107,106,133,0.7)" />}
+          placeholder={ar ? "نص التمرين…" : "Énoncé de l'exercice…"}
+          label={noEmoji(t.home.fieldExercise)}
+          tone="brand"
+        />
+
+        <View className="mt-2 flex-row gap-2">
+          <PhotoButton variant="primary" onPress={() => void pickImages("exercise", "library")}>
+            <Images size={20} weight="duotone" color={colors.brand} />
+            <Text numberOfLines={1} className="text-[13px] font-bold text-brand">{noEmoji(t.home.btnChoosePhotos)}</Text>
+          </PhotoButton>
+          <PhotoButton variant="secondary" onPress={() => void pickImages("exercise", "camera")}>
+            <Camera size={20} weight="duotone" color={colors.ink} />
+            <Text numberOfLines={1} className="text-[13px] font-bold text-ink">{noEmoji(t.home.btnTakePhoto)}</Text>
+          </PhotoButton>
+        </View>
+        <View className="mt-2 flex-row items-start gap-1.5 px-1">
+          <Info size={14} weight="fill" color="rgba(107,106,133,0.6)" />
+          <Text className="flex-1 text-[11px] text-muted">
+            {credits === 0
+              ? ar ? "لا يوجد رصيد: صورة واحدة = 1 رصيد." : "Plus de crédits : 1 photo = 1 crédit."
+              : t.home.msgPendingPhotos
+                  .replace("{count}", String(remainingOcrCalls))
+                  .replace("{plural}", remainingOcrCalls > 1 ? "s" : "")}
+          </Text>
+        </View>
+
+        <PendingImageList
+          previews={pendingImages}
+          loading={ocrLoading}
+          onRemove={(i) => setPendingImages((p) => p.filter((_, idx) => idx !== i))}
+          onClearAll={() => setPendingImages([])}
+          onExtract={() => void extractPendingOcr("exercise")}
+        />
+        <ImagePreviewList
+          previews={imagePreviews}
+          ocrLoading={ocrLoading && pendingImages.length === 0}
+          ocrUsage={ocrUsage}
+          onClear={() => {
+            setImagePreviews([]);
+            setOcrUsage(null);
+          }}
+        />
+
+        {/* Ma copie */}
+        {mode === "explain" ? (
+          <View className="mt-4 border-t border-line pt-4">
+            <TextArea
+              value={correction}
+              onChange={setCorrection}
+              preview={correctionPreview}
+              onPreview={setCorrectionPreview}
+              icon={<PencilSimple size={18} weight="bold" color="#f59e0b" />}
+              placeholder={ar ? "محاولتك…" : "Ta copie…"}
+              label={noEmoji(t.home.fieldCorrection)}
+              tone="sun"
             />
-          )}
-
-          <View className="flex-row gap-2 mb-4">
-            <Pressable
-              onPress={() => pickImage("camera")}
-              disabled={ocrLoading}
-              className="flex-1 bg-white border border-slate-300 rounded-xl py-3 items-center active:bg-slate-100 disabled:opacity-60"
-            >
-              {ocrLoading ? (
-                <ActivityIndicator color="#2563eb" />
-              ) : (
-                <Text className="text-slate-700 text-sm font-medium">
-                  {ar ? "📷 صورة" : "📷 Photo"}
-                </Text>
-              )}
-            </Pressable>
-            <Pressable
-              onPress={() => pickImage("library")}
-              disabled={ocrLoading}
-              className="flex-1 bg-white border border-slate-300 rounded-xl py-3 items-center active:bg-slate-100 disabled:opacity-60"
-            >
-              <Text className="text-slate-700 text-sm font-medium">
-                {ar ? "🖼️ المعرض" : "🖼️ Galerie"}
-              </Text>
-            </Pressable>
+            <View className="mt-2 flex-row gap-2">
+              <PhotoButton variant="primary" onPress={() => void pickImages("correction", "library")}>
+                <Images size={20} weight="duotone" color={colors.brand} />
+                <Text className="text-[13px] font-bold text-brand">{ar ? "صور" : "Photos"}</Text>
+              </PhotoButton>
+              <PhotoButton variant="secondary" onPress={() => void pickImages("correction", "camera")}>
+                <Camera size={20} weight="duotone" color={colors.ink} />
+                <Text className="text-[13px] font-bold text-ink">{ar ? "كاميرا" : "Caméra"}</Text>
+              </PhotoButton>
+            </View>
+            <PendingImageList
+              previews={pendingCorrectionImages}
+              loading={correctionOcrLoading}
+              onRemove={(i) => setPendingCorrectionImages((p) => p.filter((_, idx) => idx !== i))}
+              onClearAll={() => setPendingCorrectionImages([])}
+              onExtract={() => void extractPendingOcr("correction")}
+            />
+            <ImagePreviewList
+              previews={correctionImagePreviews}
+              ocrLoading={correctionOcrLoading && pendingCorrectionImages.length === 0}
+              ocrUsage={correctionOcrUsage}
+              onClear={() => {
+                setCorrectionImagePreviews([]);
+                setCorrectionOcrUsage(null);
+              }}
+            />
           </View>
+        ) : null}
 
-          <SectionLabel>{t.home.fieldFocus}</SectionLabel>
-          {subQuestions.length > 0 ? (
-            <View className="flex-row flex-wrap gap-1.5 mb-2">
-              <FocusChip
-                label={
-                  subQuestions.length === 1
-                    ? t.home.focusSingle
-                    : t.home.focusAll
-                }
-                active={!focusQuestion.trim()}
-                onPress={() => setFocusQuestion("")}
-              />
-              {subQuestions.map((q) => {
-                // Important : on envoie au backend exactement le même format
-                // que le web (`Question X` / `السؤال X`) pour matcher les
-                // prompts côté serveur.
-                const label = ar ? `السؤال ${q}` : `Question ${q}`;
-                const active = focusQuestion.trim() === label;
-                return (
-                  <FocusChip
-                    key={q}
-                    label={q}
-                    active={active}
-                    onPress={() =>
-                      setFocusQuestion(active ? "" : label)
+        {/* Question ciblée */}
+        {canSubmit ? (
+          <View className="mt-4 gap-2.5 border-t border-line pt-4">
+            <View className="flex-row items-center gap-1.5">
+              <Target size={17} weight="duotone" color={colors.brand} />
+              <Text className="text-[13px] font-bold text-ink">{noEmoji(t.home.fieldFocus)}</Text>
+            </View>
+            {subQuestions.length > 0 ? (
+              <View className="flex-row flex-wrap gap-1.5">
+                <Chip
+                  active={!focusQuestion.trim()}
+                  onPress={() => {
+                    setTreatAll(true);
+                    setFocusQuestion("");
+                  }}
+                  badge={groups.find((g) => g.focusKey === FOCUS_KEY_ALL)?.hints.length}
+                  label={subQuestions.length === 1 ? t.home.focusSingle : t.home.focusAll}
+                />
+                {subQuestions.map((q) => {
+                  const label = ar ? `السؤال ${q}` : `Question ${q}`;
+                  const active = focusQuestion.trim() === label;
+                  return (
+                    <Chip
+                      key={q}
+                      active={active}
+                      onPress={() => {
+                        setTreatAll(active);
+                        setFocusQuestion(active ? "" : label);
+                      }}
+                      badge={groups.find((g) => g.focusKey === label)?.hints.length}
+                      label={q}
+                    />
+                  );
+                })}
+              </View>
+            ) : null}
+            <TextInput
+              value={focusQuestion}
+              onChangeText={(v) => {
+                setFocusQuestion(v);
+                setTreatAll(!v.trim());
+              }}
+              placeholder={
+                subQuestions.length > 0 ? (ar ? "أو اكتب تفصيلاً حراً" : "Ou tape une précision libre") : t.home.focusPlaceholder
+              }
+              placeholderTextColor={colors.placeholder}
+              className="rounded-[14px] px-3.5 py-2.5 text-[13px] text-ink"
+              style={[{ backgroundColor: colors.field }, { outlineStyle: "none" } as object]}
+            />
+          </View>
+        ) : null}
+
+        {/* Actions */}
+        <View className="mt-4 gap-2.5">
+          {canSubmit ? (
+            credits > 0 ? (
+              <View className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
+                <Coins size={14} weight="fill" color={colors.brand} />
+                <Text className="text-xs font-semibold text-brand">
+                  {ar ? `1 رصيد · يتبقى لك ${credits}` : `1 crédit · il t'en reste ${credits}`}
+                </Text>
+              </View>
+            ) : (
+              CAN_BUY_CREDITS ? (
+                <Pressable
+                  onPress={() => router.navigate("/(tabs)/topup")}
+                  className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5 active:scale-[0.96]"
+                  style={{ backgroundColor: "rgba(180,35,24,0.1)" }}
+                >
+                  <Coins size={14} weight="fill" color={colors.rose} />
+                  <Text className="text-xs font-semibold text-rose">{ar ? "لا يوجد رصيد · اشحن" : "Plus de crédits · Recharger"}</Text>
+                </Pressable>
+              ) : (
+                <View className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5" style={{ backgroundColor: "rgba(180,35,24,0.1)" }}>
+                  <Coins size={14} weight="fill" color={colors.rose} />
+                  <Text className="text-xs font-semibold text-rose">{ar ? "لا يوجد رصيد" : "Plus de crédits"}</Text>
+                </View>
+              )
+            )
+          ) : null}
+
+          <View className="flex-row items-stretch gap-2">
+            <View className="flex-1">
+              {mode === "explain" ? (
+                <Pressable
+                  onPress={() => void askHint(3)}
+                  disabled={busy || !canSubmit || !correctionReady}
+                  className="active:scale-[0.97]"
+                  style={{ opacity: busy || !canSubmit || !correctionReady ? (loading ? 1 : 0.5) : 1 }}
+                >
+                  <LinearGradient
+                    colors={["#fbbf24", "#f97316"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={{ borderRadius: 18, paddingVertical: 14, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
+                  >
+                    {loading ? <ActivityIndicator color="#fff" /> : <Checks size={20} weight="bold" color="#fff" />}
+                    <Text className="text-[15px] font-bold text-white">
+                      {loading ? (ar ? "جاري قراءة التصحيح..." : "Lecture...") : noEmoji(t.home.btnExplainCorrection)}
+                    </Text>
+                  </LinearGradient>
+                </Pressable>
+              ) : fanOutMode ? (
+                loading ? (
+                  <LoadingButton
+                    label={
+                      fanProgress
+                        ? `${ar ? "السؤال" : "Question"} ${fanProgress.label} (${fanProgress.current}/${fanProgress.total})`
+                        : t.common.loading
                     }
                   />
-                );
-              })}
-            </View>
-          ) : null}
-          <TextInput
-            value={focusQuestion}
-            onChangeText={setFocusQuestion}
-            className="border border-slate-300 rounded-xl px-4 py-2.5 text-sm bg-white text-slate-900 mb-4"
-            placeholder={
-              subQuestions.length > 0
-                ? (ar ? "أو اكتب تفصيلاً حراً" : "Ou tape une précision libre")
-                : (ar ? "مثال: السؤال 2.b فقط" : "ex: question 2.b uniquement")
-            }
-            placeholderTextColor="#94a3b8"
-          />
-
-          {mode === "explain" ? (
-            <>
-              <View className="flex-row items-center justify-between mb-2">
-                <Text className="text-sm font-medium text-slate-700">
-                  {t.home.fieldCorrection}
-                </Text>
-                {correction.trim().length > 0 ? (
-                  <View className="flex-row bg-slate-100 rounded-lg p-0.5">
-                    <SegBtn
-                      label={ar ? "معاينة" : "Aperçu"}
-                      active={correctionView === "preview"}
-                      onPress={() => setCorrectionView("preview")}
-                    />
-                    <SegBtn
-                      label={ar ? "تحرير" : "Éditer"}
-                      active={correctionView === "edit"}
-                      onPress={() => setCorrectionView("edit")}
-                    />
-                  </View>
-                ) : null}
-              </View>
-
-              {correctionView === "preview" && correction.trim().length > 0 ? (
-                <Pressable
-                  onPress={() => setCorrectionView("edit")}
-                  className="border border-slate-300 rounded-xl px-3 py-1 bg-white min-h-[100px] mb-4"
-                >
-                  <MathMarkdown markdown={correction} />
-                </Pressable>
+                ) : (
+                  <BrandButton
+                    label={noEmoji(t.home.btnCorrectAll.replace("{count}", String(subQuestions.length)))}
+                    onPress={() => void askAllQuestions()}
+                    disabled={busy || !canSubmit}
+                    icon={<Sparkle size={19} weight="fill" color="#fff" />}
+                  />
+                )
+              ) : loading ? (
+                <LoadingButton label={t.common.loading} />
               ) : (
-                <TextInput
-                  value={correction}
-                  onChangeText={setCorrection}
-                  multiline
-                  textAlignVertical="top"
-                  className="border border-slate-300 rounded-xl px-4 py-3 text-base bg-white text-slate-900 min-h-[100px] mb-4"
-                  placeholder={
-                    ar
-                      ? "الصق محاولتك ؛ سيقول الذكاء الاصطناعي ما الذي يعمل وما الذي لا يعمل."
-                      : "Colle ta tentative ; l'IA dira ce qui marche et ce qui cloche."
-                  }
-                  placeholderTextColor="#94a3b8"
+                <BrandButton
+                  label={ar ? "عرض التصحيح" : "Voir la correction"}
+                  onPress={() => void askHint(4)}
+                  disabled={busy || hasSolution || !canSubmit}
+                  icon={<Sparkle size={19} weight="fill" color="#fff" />}
                 />
               )}
-              <View className="flex-row gap-2 mb-4">
-                <Pressable
-                  onPress={() => pickImage("camera", "correction")}
-                  disabled={ocrLoading}
-                  className="flex-1 bg-white border border-slate-300 rounded-xl py-3 items-center active:bg-slate-100 disabled:opacity-60"
-                >
-                  {ocrLoading ? (
-                    <ActivityIndicator color="#2563eb" />
-                  ) : (
-                    <Text className="text-slate-700 text-sm font-medium">
-                      {t.home.btnTakePhotoCorrection}
-                    </Text>
-                  )}
-                </Pressable>
-                <Pressable
-                  onPress={() => pickImage("library", "correction")}
-                  disabled={ocrLoading}
-                  className="flex-1 bg-white border border-slate-300 rounded-xl py-3 items-center active:bg-slate-100 disabled:opacity-60"
-                >
-                  <Text className="text-slate-700 text-sm font-medium">
-                    {t.home.btnChoosePhotosCorrection}
-                  </Text>
-                </Pressable>
-              </View>
-            </>
-          ) : null}
-
-          {fanOutMode ? (
-            <Pressable
-              onPress={onCorrectAll}
-              disabled={loading}
-              className="bg-brand rounded-xl py-4 items-center active:bg-brand-dark disabled:opacity-60 mb-4"
-            >
-              {loading ? (
-                <View className="flex-row items-center gap-2">
-                  <ActivityIndicator color="#fff" />
-                  {fanProgress ? (
-                    <Text className="text-white font-semibold text-base">
-                      {ar ? "السؤال" : "Question"} {fanProgress.label} (
-                      {fanProgress.current}/{fanProgress.total})
-                    </Text>
-                  ) : null}
-                </View>
-              ) : (
-                <Text className="text-white font-semibold text-base">
-                  {t.home.btnCorrectAll.replace(
-                    "{count}",
-                    String(subQuestions.length),
-                  )}
-                </Text>
-              )}
-            </Pressable>
-          ) : (
-            <>
-              <Pressable
-                onPress={() => onAskHint()}
-                disabled={loading}
-                className={`bg-brand rounded-xl py-4 items-center active:bg-brand-dark disabled:opacity-60 ${
-                  mode === "hint" && nextLevel !== 3 ? "mb-2" : "mb-4"
-                }`}
-              >
-                {loading ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text className="text-white font-semibold text-base">
-                    {ctaLabel}
-                  </Text>
-                )}
-              </Pressable>
-              {mode === "hint" && nextLevel !== 3 ? (
-                <Pressable
-                  onPress={() => onAskHint(3)}
-                  disabled={loading}
-                  className="border border-emerald-300 bg-emerald-50 rounded-xl py-3 items-center active:bg-emerald-100 disabled:opacity-60 mb-4"
-                >
-                  <Text className="text-emerald-800 text-sm font-medium">
-                    {ar ? "✅ الحل المباشر" : "✅ Solution directe"}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </>
-          )}
-
-          {hints.map((h, idx) => (
-            <View
-              key={idx}
-              className="bg-white border border-slate-200 rounded-xl p-3 mb-3"
-            >
-              <View className="flex-row justify-between items-center mb-2 px-1">
-                <Text className="text-xs uppercase tracking-wide text-slate-500">
-                  {h.label
-                    ? (ar ? `${h.label} — الحل` : `${h.label} — Solution`)
-                    : h.mode === "explain"
-                      ? (ar ? `تحليل — مستوى ${h.level}` : `Analyse — niveau ${h.level}`)
-                      : (ar ? `تلميح — مستوى ${h.level}` : `Indice — niveau ${h.level}`)}
-                  {h.truncated
-                    ? (ar ? " (مقتطع)" : " (tronqué)")
-                    : ""}
-                </Text>
-                {h.cached ? (
-                  <Text className="text-xs text-emerald-600">
-                    {ar ? "♻️ مُولَّد سابقاً — مجاني" : "♻️ Déjà générée — gratuite"}
-                  </Text>
-                ) : h.free_hint_used ? (
-                  <Text className="text-xs text-emerald-600">
-                    {ar ? "مجاني" : "gratuit"}
-                  </Text>
-                ) : h.balance_mru !== undefined ? (
-                  <Text className="text-xs text-slate-500">
-                    {h.balance_mru.toFixed(2)} MRU
-                  </Text>
-                ) : (
-                  <Text className="text-xs text-slate-500">
-                    {ar ? "1 رصيد" : "1 crédit"}
-                  </Text>
-                )}
-              </View>
-              <MathMarkdown markdown={h.text} />
-              {h.similar_exam ? (
-                <View className="mt-2 px-1 flex-row items-center gap-1.5">
-                  <Text style={{ fontSize: 11 }}>📌</Text>
-                  <Text className="text-xs text-slate-500">
-                    {ar
-                      ? `مشابه لـ : ${h.similar_exam}`
-                      : `Similaire à : ${h.similar_exam}`}
-                  </Text>
-                </View>
-              ) : null}
             </View>
-          ))}
+            {groups.length > 0 || exercise ? (
+              <Pressable
+                onPress={fullReset}
+                disabled={loading}
+                accessibilityLabel={ar ? "جديد" : "Nouveau"}
+                className={`items-center justify-center rounded-[18px] border border-line bg-white px-3.5 active:scale-[0.97] ${loading ? "opacity-50" : ""}`}
+                style={shadowSoft}
+              >
+                <ArrowCounterClockwise size={20} weight="bold" color={colors.ink} />
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
 
-          {hints.length > 0 ? (
-            <Pressable
-              onPress={resetThread}
-              className="items-center py-2 mt-1"
-            >
-              <Text className="text-sm text-slate-500 underline">
-                {ar ? "البدء بتمرين جديد" : "Recommencer avec un nouvel exercice"}
-              </Text>
-            </Pressable>
+        {error ? (
+          <View className="mt-4 flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(180,35,24,0.1)" }}>
+            <WarningCircle size={18} weight="fill" color={colors.rose} />
+            <Text className="flex-1 text-sm font-medium" style={{ color: "#be123c" }}>{error}</Text>
+            {noCredits && CAN_BUY_CREDITS ? (
+              <Pressable onPress={() => router.navigate("/(tabs)/topup")} className="overflow-hidden rounded-full active:scale-[0.96]">
+                <BrandGradient button style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 14, paddingVertical: 6 }}>
+                  <Coins size={14} weight="fill" color="#fff" />
+                  <Text className="text-xs font-bold text-white">{ar ? "اشحن" : "Recharger"}</Text>
+                </BrandGradient>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+      </Surface>
+
+      {/* Résultats */}
+      {groups.length === 0 ? (
+        <Surface className="mt-6 items-center px-5 py-10">
+          <View style={{ shadowColor: colors.brand, shadowOpacity: 0.5, shadowRadius: 20, shadowOffset: { width: 0, height: 14 }, elevation: 8 }}>
+            <BrandGradient style={{ width: 80, height: 80, borderRadius: 26, alignItems: "center", justifyContent: "center" }}>
+              <Lightbulb size={40} weight="fill" color="#fff" />
+            </BrandGradient>
+          </View>
+          <Text className="mt-6 text-center text-2xl font-extrabold text-ink">{ar ? "ابدأ في ٣ خطوات" : "3 gestes, c'est tout"}</Text>
+          <View className="mt-8 w-full flex-row justify-between gap-3">
+            {(
+              [
+                { Icon: BookBookmark, fr: "Chapitre", ar: "الدرس", bg: "rgba(194,65,12,0.1)", fg: colors.brand },
+                { Icon: Camera, fr: "Photo ou texte", ar: "صورة أو نص", bg: "rgba(14,165,233,0.1)", fg: "#0284c7" },
+                { Icon: Sparkle, fr: "Correction", ar: "التصحيح", bg: "rgba(21,127,59,0.15)", fg: "#15803d" },
+              ] as const
+            ).map(({ Icon: StepIcon, fr, ar: arLabel, bg, fg }, i) => (
+              <View key={fr} className="flex-1 items-center gap-2.5">
+                <View className="h-16 w-16 items-center justify-center rounded-[21px]" style={{ backgroundColor: bg }}>
+                  <StepIcon size={30} weight="duotone" color={fg} />
+                  <View className="absolute -end-1.5 -top-1.5 h-6 w-6 items-center justify-center rounded-full bg-ink">
+                    <Text className="text-[11px] font-bold text-white">{i + 1}</Text>
+                  </View>
+                </View>
+                <Text className="text-center text-[13px] font-semibold text-ink">{ar ? arLabel : fr}</Text>
+              </View>
+            ))}
+          </View>
+          <View className="mt-8 flex-row items-center gap-1.5">
+            <CheckCircle size={15} weight="fill" color={colors.brand2} />
+            <Text className="text-xs text-muted">
+              {ar ? "التصحيح الرسمي المُراجَع أولاً عندما يوجد" : "Corrigé officiel vérifié en priorité"}
+            </Text>
+          </View>
+        </Surface>
+      ) : (
+        <View className="mt-6 gap-6">
+          {groups.map((group) => {
+            const isCurrent = group.focusKey === currentKey;
+            return (
+              <View key={group.focusKey} className="gap-3">
+                <View className="flex-row items-center justify-between gap-2 px-1">
+                  <View className="flex-1 flex-row items-center gap-2">
+                    {isCurrent ? <View className="h-2.5 w-2.5 rounded-full bg-brand" /> : null}
+                    <Text className={`text-[15px] font-bold ${isCurrent ? "text-ink" : "text-muted"}`}>{group.focusLabel}</Text>
+                  </View>
+                  <Pressable
+                    onPress={() => setGroups((prev) => prev.filter((g) => g.focusKey !== group.focusKey))}
+                    accessibilityLabel={ar ? "حذف هذا التصحيح" : "Supprimer cette correction"}
+                    className="h-8 w-8 items-center justify-center rounded-full active:bg-ink/5"
+                  >
+                    <X size={16} weight="bold" color={colors.muted} />
+                  </Pressable>
+                </View>
+                {group.hints.map((h) => {
+                  const isExplain = h.mode === "explain";
+                  const icon = isExplain ? { Icon: Checks as PhosphorIcon, bg: "rgba(255,210,63,0.2)", fg: "#d97706" } : LEVEL_ICON[h.level];
+                  const title = isExplain
+                    ? ar ? "شرح وتصحيح محاولتك" : "Explication de ta correction"
+                    : h.level === 4
+                      ? levelTitles[4]
+                      : ar
+                        ? `التلميح ${h.level} من 3 — ${levelTitles[h.level]}`
+                        : `Indice ${h.level} sur 3 — ${levelTitles[h.level]}`;
+                  return (
+                    <Surface key={h.level} className="overflow-hidden">
+                      <View className="flex-row items-center justify-between gap-2 px-5 pt-5">
+                        <View className="min-w-0 flex-1 flex-row items-center gap-3">
+                          <View className="h-10 w-10 items-center justify-center rounded-2xl" style={{ backgroundColor: icon.bg }}>
+                            <icon.Icon size={21} weight="fill" color={icon.fg} />
+                          </View>
+                          <Text numberOfLines={1} className="flex-1 text-[15px] font-bold text-ink">{title}</Text>
+                        </View>
+                        {h.cached ? (
+                          <View className="flex-row items-center gap-1 rounded-full px-2.5 py-1" style={{ backgroundColor: "rgba(21,127,59,0.15)" }}>
+                            <Recycle size={13} weight="bold" color="#166534" />
+                            <Text className="text-[11px] font-semibold text-green-800">{ar ? "مجاني" : "Gratuite"}</Text>
+                          </View>
+                        ) : h.usage ? (
+                          <UsageBadge credits={creditsFor(h.usage)} />
+                        ) : null}
+                      </View>
+                      <View className="px-4 py-4">
+                        <MathMarkdown markdown={h.text} />
+                        {h.similarExam ? (
+                          <View className="mt-3 flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
+                            <Lightbulb size={14} weight="fill" color={colors.brand} />
+                            <Text className="text-xs font-semibold text-brand">
+                              {ar ? `مشابه لـ : ${h.similarExam}` : `Similaire à : ${h.similarExam}`}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    </Surface>
+                  );
+                })}
+              </View>
+            );
+          })}
+
+          {totalCredits > 0 ? (
+            <Surface className="p-5">
+              <View className="mb-2 flex-row items-center justify-between">
+                <View className="flex-row items-center gap-2">
+                  <Coins size={18} weight="duotone" color={colors.brand} />
+                  <Text className="text-sm font-bold text-ink">{ar ? "الرصيد المستعمل" : "Crédits utilisés"}</Text>
+                </View>
+                <Text className="text-lg font-extrabold text-brand" style={{ fontVariant: ["tabular-nums"] }}>
+                  {creditLabel(totalCredits, ar)}
+                </Text>
+              </View>
+              {ocrUsage ? <UsageRow label={ar ? "قراءة الصورة" : "Lecture photo"} credits={imagePreviews.length} /> : null}
+              {correctionOcrUsage ? <UsageRow label={ar ? "قراءة الصورة" : "Lecture photo"} credits={correctionImagePreviews.length} /> : null}
+              {groups.map((g) =>
+                g.hints.map((h) =>
+                  h.usage ? (
+                    <UsageRow key={`${g.focusKey}-${h.level}`} label={`${g.focusLabel} — ${levelTitles[h.level]}`} credits={creditsFor(h.usage)} />
+                  ) : null,
+                ),
+              )}
+            </Surface>
           ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
-
-      <ChapterPicker
-        visible={chapterPickerOpen}
-        subject={subject}
-        selected={chapter}
-        onSelect={(c) => {
-          setChapter(c);
-          setChapterPickerOpen(false);
-          if (hints.length) resetThread();
-        }}
-        onClose={() => setChapterPickerOpen(false)}
-      />
-    </SafeAreaView>
+        </View>
+      )}
+    </TabScreen>
   );
 }
 
+/* ---------- Sous-composants ---------- */
+
+function ModeTab({ active, onPress, children }: { active: boolean; onPress: () => void; children: ReactNode }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      className="flex-1 flex-row items-center justify-center gap-2 rounded-[15px] px-2 py-2.5 active:scale-[0.97]"
+      style={
+        active
+          ? { backgroundColor: "#fff", shadowColor: colors.ink, shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 }
+          : undefined
+      }
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+/** Zone de texte de l'énoncé / de la copie, avec aperçu des formules. */
+function TextArea({
+  value,
+  onChange,
+  preview,
+  onPreview,
+  icon,
+  placeholder,
+  label,
+  tone,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  preview: boolean;
+  onPreview: (v: boolean) => void;
+  icon: ReactNode;
+  placeholder: string;
+  label: string;
+  tone: "brand" | "sun";
+}) {
+  const [focused, setFocused] = useState(false);
+  const { locale } = useTranslation();
+  const ar = locale === "ar";
+  const bg = focused ? "#fff" : tone === "sun" ? "rgba(255,210,63,0.1)" : colors.field;
+  const border = focused ? (tone === "sun" ? colors.sun : "rgba(194,65,12,0.5)") : "transparent";
+  const showPreview = preview && value.trim().length > 0;
+  return (
+    <View>
+      {showPreview ? (
+        <Pressable
+          onPress={() => onPreview(false)}
+          accessibilityLabel={ar ? "تحرير" : "Modifier"}
+          className="min-h-[110px] rounded-[19px] px-2 py-1"
+          style={{ backgroundColor: bg, borderWidth: 1.5, borderColor: border }}
+        >
+          <MathMarkdown markdown={value} />
+          <View className="flex-row items-center justify-end gap-1 px-2 pb-1.5">
+            <PencilSimple size={12} weight="bold" color={colors.muted} />
+            <Text className="text-[11px] font-semibold text-muted">{ar ? "اضغط للتعديل" : "Touche pour modifier"}</Text>
+          </View>
+        </Pressable>
+      ) : (
+        <View>
+          <View className="absolute start-4 top-4 z-10" pointerEvents="none">
+            {icon}
+          </View>
+          <TextInput
+            value={value}
+            onChangeText={onChange}
+            multiline
+            textAlignVertical="top"
+            accessibilityLabel={label}
+            placeholder={placeholder}
+            placeholderTextColor={colors.placeholder}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            className="min-h-[110px] rounded-[19px] p-4 ps-11 text-[15px] leading-6 text-ink"
+            style={[{ backgroundColor: bg, borderWidth: 1.5, borderColor: border }, { outlineStyle: "none" } as object]}
+          />
+          {value.trim().length > 0 && /[$\\]/.test(value) ? (
+            <Pressable
+              onPress={() => onPreview(true)}
+              accessibilityLabel={ar ? "معاينة" : "Aperçu"}
+              className="absolute bottom-2 end-2 flex-row items-center gap-1 rounded-full bg-white px-2.5 py-1"
+              style={shadowSoft}
+            >
+              <Eye size={13} weight="bold" color={colors.brand} />
+              <Text className="text-[11px] font-semibold text-brand">{ar ? "معاينة" : "Aperçu"}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function PhotoButton({ variant, onPress, children }: { variant: "primary" | "secondary"; onPress: () => void; children: ReactNode }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      className="min-h-[52px] flex-1 flex-row items-center justify-center gap-2 rounded-[18px] px-3 py-3 active:scale-[0.97]"
+      style={{ backgroundColor: variant === "primary" ? "rgba(194,65,12,0.1)" : "rgba(27,27,31,0.05)" }}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+function Chip({ active, onPress, badge, label }: { active: boolean; onPress: () => void; badge?: number; label: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      className="min-h-9 flex-row items-center gap-1 rounded-full px-3.5 py-1.5 active:scale-[0.96]"
+      style={{ backgroundColor: active ? colors.ink : colors.field }}
+    >
+      <Text className="text-[13px] font-semibold" style={{ color: active ? "#fff" : colors.ink }}>
+        {label}
+      </Text>
+      {badge !== undefined && badge > 0 ? (
+        <View
+          className="mx-0.5 h-4 min-w-[16px] items-center justify-center rounded-full px-1"
+          style={{ backgroundColor: active ? "rgba(255,255,255,0.25)" : colors.brand2 }}
+        >
+          <Text className="text-[9px] font-bold text-white">{badge}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function LoadingButton({ label }: { label: string }) {
+  return (
+    <BrandGradient
+      button
+      style={{ borderRadius: 18, paddingVertical: 14, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
+    >
+      <ActivityIndicator color="#fff" />
+      <Text className="text-[15px] font-bold text-white">{label}</Text>
+    </BrandGradient>
+  );
+}
+
+function PendingImageList({
+  previews,
+  loading,
+  onRemove,
+  onClearAll,
+  onExtract,
+}: {
+  previews: string[];
+  loading: boolean;
+  onRemove: (index: number) => void;
+  onClearAll: () => void;
+  onExtract: () => void;
+}) {
+  const { locale } = useTranslation();
+  const ar = locale === "ar";
+  const count = previews.length;
+  if (count === 0) return null;
+  const cost = creditLabel(count, ar);
+  return (
+    <View className="mt-3 gap-2.5 rounded-[19px] p-3" style={{ backgroundColor: "rgba(255,210,63,0.1)" }}>
+      <View className="flex-row items-center justify-between gap-2">
+        <View className="flex-row items-center gap-1.5">
+          <Images size={16} weight="fill" color="#b45309" />
+          <Text className="text-[12px] font-bold text-amber-700">{count}</Text>
+        </View>
+        <Pressable
+          onPress={onClearAll}
+          disabled={loading}
+          accessibilityLabel={ar ? "إزالة الكل" : "Tout retirer"}
+          className={`h-8 w-8 items-center justify-center rounded-full ${loading ? "opacity-50" : ""}`}
+        >
+          <Trash size={16} weight="bold" color={colors.muted} />
+        </Pressable>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4 }}>
+        {previews.map((src, i) => (
+          <View key={i} className="h-20 w-20 overflow-hidden rounded-2xl bg-white" style={shadowSoft}>
+            <Image source={{ uri: src }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+            <Pressable
+              onPress={() => onRemove(i)}
+              disabled={loading}
+              accessibilityLabel={ar ? `إزالة الصورة ${i + 1}` : `Retirer la photo ${i + 1}`}
+              className="absolute end-1 top-1 h-6 w-6 items-center justify-center rounded-full"
+              style={{ backgroundColor: "rgba(27,27,31,0.7)" }}
+            >
+              <X size={12} weight="bold" color="#fff" />
+            </Pressable>
+            <View className="absolute bottom-0.5 start-0.5 rounded px-1" style={{ backgroundColor: "rgba(0,0,0,0.6)" }}>
+              <Text className="text-[10px] font-bold text-white">{i + 1}</Text>
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+      <Pressable onPress={onExtract} disabled={loading} className="active:scale-[0.97]" style={{ opacity: loading ? 0.6 : 1 }}>
+        <LinearGradient
+          colors={["#fbbf24", "#f97316"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
+        >
+          {loading ? <ActivityIndicator color="#fff" /> : <TextT size={18} weight="bold" color="#fff" />}
+          <Text className="text-sm font-bold text-white">
+            {loading ? (ar ? "جاري النسخ..." : "Transcription…") : ar ? `استخراج النص · ${cost}` : `Extraire le texte · ${cost}`}
+          </Text>
+        </LinearGradient>
+      </Pressable>
+      <Text className="px-1 text-[10px] text-amber-700/70">
+        {ar ? "صورة واحدة = 1 رصيد. يُعاد الرصيد إذا تعذرت قراءة الصورة." : "1 photo = 1 crédit, rendu si la photo est illisible."}
+      </Text>
+    </View>
+  );
+}
+
+function ImagePreviewList({
+  previews,
+  ocrLoading,
+  ocrUsage,
+  onClear,
+}: {
+  previews: string[];
+  ocrLoading: boolean;
+  ocrUsage: Usage | null;
+  onClear: () => void;
+}) {
+  const { locale } = useTranslation();
+  const ar = locale === "ar";
+  const count = previews.length;
+  if (count === 0 && !ocrLoading) return null;
+  return (
+    <View className="mt-2 gap-2">
+      {count > 0 ? (
+        <View className="flex-row items-center justify-between gap-2">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4 }}>
+            {previews.map((src, i) => (
+              <View key={i} className="h-20 w-20 overflow-hidden rounded-2xl bg-white" style={shadowSoft}>
+                <Image source={{ uri: src }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+                <View className="absolute bottom-0.5 end-0.5 rounded px-1" style={{ backgroundColor: "rgba(0,0,0,0.6)" }}>
+                  <Text className="text-[10px] font-bold text-white">{i + 1}</Text>
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+          <Pressable
+            onPress={onClear}
+            accessibilityLabel={ar ? "إزالة الكل" : "Retirer tout"}
+            className="h-9 w-9 items-center justify-center rounded-full bg-white"
+            style={shadowSoft}
+          >
+            <Trash size={16} weight="bold" color={colors.muted} />
+          </Pressable>
+        </View>
+      ) : null}
+      {ocrLoading ? (
+        <View className="flex-row items-center gap-2 rounded-2xl p-3" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
+          <ActivityIndicator color={colors.brand} />
+          <Text className="text-sm font-semibold text-brand">{ar ? "جاري القراءة..." : "Lecture en cours..."}</Text>
+        </View>
+      ) : ocrUsage && count > 0 ? (
+        <View className="flex-row items-center justify-between gap-2 rounded-2xl px-3 py-2" style={{ backgroundColor: "rgba(21,127,59,0.1)" }}>
+          <View className="flex-row items-center gap-1.5">
+            <CheckCircle size={16} weight="fill" color="#166534" />
+            <Text className="text-xs font-bold text-green-800">{count}</Text>
+          </View>
+          <UsageBadge credits={count} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function UsageBadge({ credits }: { credits: number }) {
+  const { locale } = useTranslation();
+  if (credits === 0) return null;
+  return (
+    <View className="flex-row items-center gap-1 rounded-full px-2 py-0.5" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
+      <Coins size={12} weight="fill" color={colors.brand} />
+      <Text className="text-[10px] font-semibold text-brand">{creditLabel(credits, locale === "ar")}</Text>
+    </View>
+  );
+}
+
+function UsageRow({ label, credits }: { label: string; credits: number }) {
+  const { locale } = useTranslation();
+  return (
+    <View className="flex-row items-center justify-between gap-3 border-t border-line py-2">
+      <Text numberOfLines={1} className="flex-1 text-xs text-ink">{label}</Text>
+      <Text className="min-w-[80px] text-end text-[12px] font-bold text-brand">{creditLabel(credits, locale === "ar")}</Text>
+    </View>
+  );
+}
+
+/** Liste des chapitres (le <select> du site). */
 function ChapterPicker({
   visible,
-  subject,
   selected,
   onSelect,
   onClose,
 }: {
   visible: boolean;
-  subject: Subject;
-  selected: Chapter | null;
-  onSelect: (c: Chapter | null) => void;
+  selected: string;
+  onSelect: (id: string) => void;
   onClose: () => void;
 }) {
-  const { t, locale } = useTranslation();
-  const ar = locale === "ar";
+  const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
-    >
-      <SafeAreaView className="flex-1 bg-white">
-        <View className="flex-row justify-between items-center px-5 py-3 border-b border-slate-200">
-          <Text className="text-lg font-semibold text-slate-900">
-            {subject.emoji} {subject.name}
-          </Text>
-          <Pressable onPress={onClose} hitSlop={8}>
-            <Text className="text-brand text-sm">{t.common.close}</Text>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable className="flex-1" style={{ backgroundColor: "rgba(27,27,31,0.3)" }} onPress={onClose} />
+      <View className="max-h-[75%] rounded-t-[32px] bg-background" style={{ paddingBottom: insets.bottom + 12 }}>
+        <View className="flex-row items-center justify-between px-5 pb-2 pt-5">
+          <View className="flex-row items-center gap-2">
+            <BookBookmark size={20} weight="duotone" color={colors.brand} />
+            <Text className="text-lg font-bold text-ink">{t.home.fieldChapter}</Text>
+          </View>
+          <Pressable
+            onPress={onClose}
+            accessibilityLabel={t.common.close}
+            className="h-9 w-9 items-center justify-center rounded-full bg-white"
+            style={shadowSoft}
+          >
+            <X size={16} weight="bold" color={colors.muted} />
           </Pressable>
         </View>
-        <ScrollView className="flex-1" contentContainerClassName="px-2 py-2">
-          <Pressable
-            onPress={() => onSelect(null)}
-            className={`px-4 py-3 rounded-xl mb-1 ${
-              selected === null ? "bg-brand/10" : ""
-            }`}
-          >
-            <Text
-              className={`text-base ${
-                selected === null ? "text-brand font-medium" : "text-slate-700"
-              }`}
-            >
-              {ar ? "بدون (جميع الأسئلة)" : "Aucun (toutes les questions)"}
-            </Text>
-          </Pressable>
-          {subject.chapters.map((c) => {
-            const active = selected?.id === c.id;
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 8 }}>
+          {SUBJECT.chapters.map((c) => {
+            const active = c.id === selected;
             return (
               <Pressable
                 key={c.id}
-                onPress={() => onSelect(c)}
-                className={`px-4 py-3 rounded-xl mb-1 ${
-                  active ? "bg-brand/10" : ""
-                }`}
+                onPress={() => onSelect(c.id)}
+                className="mb-1 flex-row items-center justify-between rounded-2xl px-4 py-3"
+                style={{ backgroundColor: active ? "rgba(194,65,12,0.1)" : "transparent" }}
               >
-                <Text
-                  className={`text-base ${
-                    active ? "text-brand font-medium" : "text-slate-700"
-                  }`}
-                >
-                  {c.name}
+                <Text className={`text-[15px] ${active ? "font-bold text-brand" : "text-ink"}`}>
+                  {t.chapters[c.id as keyof typeof t.chapters] || c.name}
                 </Text>
+                {active ? <Check size={18} weight="bold" color={colors.brand} /> : null}
               </Pressable>
             );
           })}
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </Modal>
-  );
-}
-
-function ModeBtn({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      className={`flex-1 py-2 rounded-lg items-center ${
-        active ? "bg-brand" : ""
-      }`}
-    >
-      <Text
-        className={`text-sm font-medium ${
-          active ? "text-white" : "text-slate-700"
-        }`}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-function SegBtn({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      className={`px-3 py-1 rounded-md ${active ? "bg-white" : ""}`}
-    >
-      <Text
-        className={`text-xs font-medium ${
-          active ? "text-brand" : "text-slate-500"
-        }`}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-function FocusChip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      className={`px-2.5 py-1 rounded-full border ${
-        active ? "bg-brand border-brand" : "bg-white border-slate-300"
-      }`}
-    >
-      <Text
-        className={`text-xs ${active ? "text-white" : "text-slate-700"}`}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <Text className="text-sm font-medium text-slate-700 mb-2">{children}</Text>
-  );
-}
-
-function Badge({
-  label,
-  tone = "slate",
-}: {
-  label: string;
-  tone?: "slate" | "emerald";
-}) {
-  const bg = tone === "emerald" ? "bg-emerald-50" : "bg-slate-100";
-  const fg = tone === "emerald" ? "text-emerald-700" : "text-slate-700";
-  return (
-    <View className={`px-2.5 py-1 rounded-full ${bg}`}>
-      <Text className={`text-xs font-medium ${fg}`}>{label}</Text>
-    </View>
   );
 }

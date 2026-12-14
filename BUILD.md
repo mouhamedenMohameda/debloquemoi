@@ -42,7 +42,7 @@ Pour l'utiliser ensuite :
 ```bash
 npx expo start --dev-client
 ```
-Puis ouvrir le Dev Client (icône Débloque-moi sur l'iPhone) → scanner QR.
+Puis ouvrir le Dev Client (icône BacUp sur l'iPhone) → scanner QR.
 
 ## 4. Build "preview" (à partager en interne)
 

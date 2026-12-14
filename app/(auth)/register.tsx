@@ -1,26 +1,20 @@
-import { Link } from "expo-router";
+import { GraduationCap, Phone, User, UserPlus } from "phosphor-react-native";
 import { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Linking,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Linking, Pressable, View } from "react-native";
 
+import { FormError, IconField, Text } from "@/components/ui";
+import { AuthShell } from "@/components/ui/AuthShell";
+import { WhatsAppButton } from "@/components/ui/WhatsAppButton";
 import { whatsappContactUrl } from "@/lib/contact";
 import { useTranslation } from "@/lib/i18n";
+import { colors } from "@/lib/theme";
 
 /**
  * Pas d'inscription libre : l'élève envoie sa demande sur WhatsApp (message
  * déjà rédigé) et l'admin lui crée son compte.
  */
 export default function RequestAccount() {
-  const { locale } = useTranslation();
+  const { t, locale } = useTranslation();
   const ar = locale === "ar";
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -34,76 +28,53 @@ export default function RequestAccount() {
       return;
     }
     setError(null);
+    const n = name.trim();
+    const p = phone.trim();
     const lines = ar
-      ? ["السلام عليكم، أريد حسابا في Débloque-moi.", name.trim() && `الاسم : ${name.trim()}`, `واتساب : ${phone.trim()}`, filiere && `الشعبة : ${filiere}`]
-      : ["Bonjour, je voudrais un compte Débloque-moi.", name.trim() && `Nom : ${name.trim()}`, `WhatsApp : ${phone.trim()}`, filiere && `Série : ${filiere}`];
+      ? ["السلام عليكم، أريد حسابا في BacUp.", n && `الاسم : ${n}`, `واتساب : ${p}`, filiere && `الشعبة : ${filiere}`]
+      : ["Bonjour, je voudrais un compte BacUp.", n && `Nom : ${n}`, `WhatsApp : ${p}`, filiere && `Série : ${filiere}`];
     void Linking.openURL(whatsappContactUrl(lines.filter(Boolean).join("\n")));
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
-      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerClassName="flex-grow justify-center px-6 py-8" keyboardShouldPersistTaps="handled">
-          <Text className="text-3xl font-bold text-slate-900 mb-2">
-            {ar ? "طلب حساب" : "Demander un compte"}
-          </Text>
-          <Text className="text-base text-slate-500 mb-8">
-            {ar ? "اكتب رقمك ونرسل لك حسابك على واتساب." : "Écris ton numéro, on te crée ton compte sur WhatsApp."}
-          </Text>
-
-          <Text className="text-sm font-medium text-slate-700 mb-1">{ar ? "الاسم" : "Ton nom"}</Text>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            className="border border-slate-300 rounded-xl px-4 py-3 text-base mb-4 text-slate-900"
-            placeholderTextColor="#94a3b8"
-          />
-
-          <Text className="text-sm font-medium text-slate-700 mb-1">{ar ? "رقم واتساب" : "Ton numéro WhatsApp"}</Text>
-          <TextInput
-            value={phone}
-            onChangeText={setPhone}
-            keyboardType="phone-pad"
-            className="border border-slate-300 rounded-xl px-4 py-3 text-base mb-4 text-slate-900"
-            placeholder="41 23 45 67"
-            placeholderTextColor="#94a3b8"
-          />
-
-          <View className="flex-row gap-3 mb-5">
-            {(["C", "D"] as const).map((f) => (
+    <AuthShell
+      icon={<UserPlus size={32} weight="fill" color="#fff" />}
+      title={ar ? "طلب حساب" : "Demander un compte"}
+      subtitle={ar ? "اكتب رقمك ونرسل لك حسابك على واتساب." : "Écris ton numéro, on te crée ton compte."}
+      footer={{ text: t.auth.hasAccount, href: "/(auth)/login", label: t.auth.loginLink }}
+    >
+      <View className="gap-3">
+        <IconField icon={User} label={ar ? "الاسم" : "Ton nom"} value={name} onChangeText={setName} maxLength={80} autoComplete="name" />
+        <IconField
+          icon={Phone}
+          label={ar ? "رقم واتساب" : "Ton numéro WhatsApp"}
+          value={phone}
+          onChangeText={setPhone}
+          keyboardType="phone-pad"
+          autoComplete="tel"
+        />
+        <View className="flex-row gap-2">
+          {(["C", "D"] as const).map((f) => {
+            const on = filiere === f;
+            return (
               <Pressable
                 key={f}
                 onPress={() => setFiliere(f)}
-                className={`flex-1 rounded-xl py-3 items-center ${filiere === f ? "bg-brand" : "bg-slate-100"}`}
+                accessibilityState={{ selected: on }}
+                className={`flex-1 flex-row items-center justify-center gap-2 rounded-[18px] py-3 active:scale-[0.97] ${on ? "bg-brand" : "bg-field"}`}
               >
-                <Text className={`font-semibold ${filiere === f ? "text-white" : "text-slate-800"}`}>
-                  {ar ? `شعبة ${f}` : `Série ${f}`}
-                </Text>
+                <GraduationCap size={18} weight={on ? "fill" : "duotone"} color={on ? "#fff" : colors.ink} />
+                <Text className={`text-sm font-bold ${on ? "text-white" : "text-ink"}`}>{ar ? `شعبة ${f}` : `Série ${f}`}</Text>
               </Pressable>
-            ))}
-          </View>
-
-          {error ? (
-            <View className="rounded-xl border border-red-200 bg-red-50 p-3 mb-4">
-              <Text className="text-sm text-red-700">⚠️ {error}</Text>
-            </View>
-          ) : null}
-
-          <Pressable onPress={onSend} className="rounded-xl py-4 items-center mb-3" style={{ backgroundColor: "#25D366" }}>
-            <Text className="text-white font-semibold text-base">
-              {ar ? "أرسل الطلب على واتساب" : "Envoyer sur WhatsApp"}
-            </Text>
-          </Pressable>
-
-          <View className="flex-row justify-center items-center mt-2">
-            <Link href="/(auth)/login" asChild>
-              <Pressable hitSlop={8}>
-                <Text className="text-brand text-sm font-medium">{ar ? "لدي حساب" : "J'ai déjà un compte"}</Text>
-              </Pressable>
-            </Link>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+            );
+          })}
+        </View>
+        {error ? <FormError message={error} /> : null}
+        <WhatsAppButton label={ar ? "أرسل الطلب على واتساب" : "Envoyer sur WhatsApp"} onPress={onSend} />
+        <Text className="text-center text-xs text-muted">
+          {ar ? "سنرسل لك رقمك وكلمة مرور مؤقتة على واتساب." : "On t'envoie ton accès (numéro + mot de passe) sur WhatsApp."}
+        </Text>
+      </View>
+    </AuthShell>
   );
 }
