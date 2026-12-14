@@ -27,7 +27,8 @@ import {
   parseRepairResponse,
   type RepairFn,
 } from "@/lib/math-validate";
-import { missingQuestions } from "@/lib/sub-questions";
+import { coverage, questionTitle, reorderAnswer, statementQuestions } from "@/lib/sub-questions";
+import { logMatchEvent, resolveExercise, reuseMode } from "@/lib/exercise-match";
 import type { Usage } from "@/lib/groq";
 
 function addUsage(a: Usage, b: Usage): Usage {
@@ -121,7 +122,11 @@ export async function POST(req: NextRequest) {
   let analysis: AnalyzeResult | null = null;
   if (filiere) {
     try {
-      analysis = await analyzeExercise(filiere, `${exercise}\n${correction ?? ""}`.slice(0, 20000));
+      analysis = await analyzeExercise(
+        filiere,
+        `${exercise}\n${correction ?? ""}`.slice(0, 20000),
+        exercise.slice(0, 20000),
+      );
     } catch (e) {
       console.error("[hint] analyse indisponible — réponse IA non vérifiée", e);
     }
@@ -207,37 +212,101 @@ export async function POST(req: NextRequest) {
     // « non vérifié » inchangé, débit à l'usage comme avant).
   }
 
-  // ─── 2c. Cache : réponse IA déjà générée pour la même demande ─────────
-  // On ne repaie jamais l'IA pour une réponse qu'on a déjà : servie gratuitement,
-  // sans consommer d'indice gratuit. Le bandeau de vérité est recalculé à chaque
-  // fois (il n'est pas dans le cache).
-  const cacheKey = hintCacheKey({
+  // ─── 2c. Un crédit = une correction, débité AVANT de répondre ─────────
+  // Atomique côté auth-api ; rendu automatiquement si l'IA échoue.
+  let creditTx: number | null = null;
+  let creditsLeft = 0;
+  const takeCredit = async (): Promise<NextResponse | null> => {
+    try {
+      const c = await dmCreditsConsume({
+        user_id: session.user_id,
+        external_ref: `hint-l${level}-${Date.now()}`,
+        note: `${isExplain ? "explain" : "hint"} L${level} (${subject.id})`,
+      });
+      if (!c.consumed) {
+        return NextResponse.json(
+          {
+            error: ar ? "لم يبق لديك رصيد. اشحن للمتابعة." : "Plus de crédits. Recharge pour continuer.",
+            code: "no_credits",
+            blocked: true,
+            credits: c.credits,
+          },
+          { status: 402 },
+        );
+      }
+      creditTx = c.transaction_id;
+      creditsLeft = c.credits;
+      return null;
+    } catch (e) {
+      if (e instanceof AuthApiError && e.status === 404) {
+        return NextResponse.json({ error: "Compte introuvable. Reconnecte-toi." }, { status: 401 });
+      }
+      console.error("[hint] dmCreditsConsume error", e);
+      return NextResponse.json(
+        { error: "Service temporairement indisponible. Réessaie dans quelques instants." },
+        { status: 503 },
+      );
+    }
+  };
+
+  // ─── 2d. Correction déjà rédigée pour le même exercice ───────────────
+  // Même demande déjà traitée (même texte, même sujet d'annale, ou même
+  // exercice reconnu strictement sur une autre photo) : on ressert la
+  // correction au lieu de redemander l'IA. Pour l'élève, rien ne change :
+  // c'est une correction, payée 1 crédit comme les autres (seul le corrigé
+  // vérifié d'un sujet du bac, plus haut, reste gratuit). Le bandeau de vérité
+  // est recalculé à chaque fois (il n'est pas dans le cache).
+  const keyBase = {
     exerciseId: knownExercise?.id ?? null,
     exercise,
     subjectId: subject.id,
     chapterId: chapter?.id,
     level,
-    mode: isExplain ? "explain" : "correct",
+    mode: (isExplain ? "explain" : "correct") as "explain" | "correct",
     focusQuestion,
     treatAll,
     previousHints,
     correction: isExplain ? correction : undefined,
+    // Une explication bâtie sur la copie d'un élève n'est resservie qu'à lui.
+    userScope: isExplain ? String(session.user_id) : undefined,
     source,
     hasVerifiedCorrection: !!verifiedCorrection && !unofficialCorrection,
+    verifiedCorrection,
     model: DEFAULT_MODEL,
-  });
-  const cached = await getCachedHint(cacheKey);
+  };
+  const cacheKey = hintCacheKey(keyBase);
+  // « Même exercice » : seulement l'énoncé (jamais une copie d'élève), hors
+  // mode explication et hors sujet d'annale (déjà partagé par son id).
+  const reuse = !isExplain && !knownExercise ? reuseMode() : "off";
+  const same = reuse !== "off" ? await resolveExercise(exercise, false) : null;
+  const sameKey = same?.id ? hintCacheKey({ ...keyBase, canonId: same.id }) : null;
+  let cached = await getCachedHint(cacheKey);
+  let reused = false;
+  if (!cached && sameKey && same?.id) {
+    if (reuse === "on") {
+      cached = await getCachedHint(sameKey);
+      reused = !!cached;
+    } else if (await getCachedHint(sameKey, { peek: true })) {
+      // Période d'observation : on note ce qui aurait été réutilisé.
+      await logMatchEvent("would_serve", same.id, `score=${same.score.toFixed(3)}`);
+    }
+  }
   if (cached) {
+    const refused = await takeCredit();
+    if (refused) return refused;
+    if (reused && same?.id) await logMatchEvent("served", same.id, `score=${same.score.toFixed(3)}`);
+    const total = cached.usage_total && cached.usage_total > 0 ? cached.usage_total : 1;
     return NextResponse.json({
       hint: banner + (await ensureValidMath(cached.content)).text + footer,
       level,
-      usage: { prompt: 0, completion: 0, total: 0, model: "cache" },
+      usage: { prompt: 0, completion: total, total, model: cached.model || DEFAULT_MODEL },
       truncated: false,
       mode: isExplain ? "explain" : "correct",
       debited_units: 0,
-      debit_status: "skipped",
+      debit_status: "ok",
       free_hint_used: false,
-      cached: true,
+      debited_credits: 1,
+      credits: creditsLeft,
       similar_exam: examRef,
       source,
       chapitre: publishedChapter?.chapitre ?? null,
@@ -245,38 +314,10 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // ─── 3. Un crédit = une correction, débité AVANT l'appel IA ──────────
-  // Atomique côté auth-api ; rendu automatiquement si l'IA échoue.
-  let creditTx: number | null = null;
-  let creditsLeft = 0;
-  try {
-    const c = await dmCreditsConsume({
-      user_id: session.user_id,
-      external_ref: `hint-l${level}-${Date.now()}`,
-      note: `${isExplain ? "explain" : "hint"} L${level} (${subject.id})`,
-    });
-    if (!c.consumed) {
-      return NextResponse.json(
-        {
-          error: ar ? "لم يبق لديك رصيد. اشحن للمتابعة." : "Plus de crédits. Recharge pour continuer.",
-          code: "no_credits",
-          blocked: true,
-          credits: c.credits,
-        },
-        { status: 402 },
-      );
-    }
-    creditTx = c.transaction_id;
-    creditsLeft = c.credits;
-  } catch (e) {
-    if (e instanceof AuthApiError && e.status === 404) {
-      return NextResponse.json({ error: "Compte introuvable. Reconnecte-toi." }, { status: 401 });
-    }
-    console.error("[hint] dmCreditsConsume error", e);
-    return NextResponse.json(
-      { error: "Service temporairement indisponible. Réessaie dans quelques instants." },
-      { status: 503 },
-    );
+  // ─── 3. Nouvelle correction : débit puis appel IA ─────────────────────
+  {
+    const refused = await takeCredit();
+    if (refused) return refused;
   }
   const refundCredit = async (why: string) => {
     if (creditTx == null) return;
@@ -337,6 +378,11 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Questions de l'énoncé (détectées sans IA) : chacune doit avoir sa
+  // correction, sous son titre, dans l'ordre de l'énoncé.
+  const questions = !isExplainMode && !focusQuestion?.trim() ? statementQuestions(exercise) : [];
+  let incomplete: { label: string }[] = [];
+
   let content: string;
   let usage: Usage;
   let finishReason: string | undefined;
@@ -369,6 +415,7 @@ export async function POST(req: NextRequest) {
               previousHints,
               focusQuestion,
               treatAll,
+              questions.map((q) => questionTitle(q.label)),
             ),
           },
         ];
@@ -388,18 +435,19 @@ export async function POST(req: NextRequest) {
     finishReason = r.finishReason;
 
     // ─── 5b. Couverture : aucune question de l'énoncé ne doit être oubliée ──
-    // Sans focus, on vérifie que chaque question numérotée de l'énoncé a sa
-    // réponse ; sinon (ou si la réponse a été coupée) on demande la suite.
-    // Au plus 2 relances, facturées comme le reste.
+    // Sans focus, chaque question de l'énoncé (sous-questions a), b)…
+    // comprises) doit avoir sa section ; sinon (ou si la réponse a été coupée)
+    // on demande les manquantes. Au plus 2 relances, dans le même budget.
     if (!isExplainMode && !focusQuestion?.trim()) {
       for (let round = 0; round < 2; round++) {
-        const missing = missingQuestions(exercise, content);
+        const missing = questions.length ? coverage(exercise, content).missing : [];
         const cut = finishReason === "length";
         if (!missing.length && !cut) break;
         const ask = cut
           ? "Ta réponse a été coupée. Continue EXACTEMENT là où tu t'es arrêté, sans rien répéter."
-          : `Tu n'as pas traité : ${missing.map((n) => `Question ${n}°`).join(", ")}. ` +
-            `Traite-les maintenant, dans le même style et au même niveau d'aide, chacune sous son titre \`## Question N°\`. ` +
+          : `Tu n'as pas traité : ${missing.map((m) => `« ${m.label} »`).join(", ")}. ` +
+            `Traite-les maintenant, dans le même style et au même niveau d'aide, chacune sous son titre exact : ` +
+            `${missing.map((m) => `\`${questionTitle(m.label)}\``).join(", ")}. ` +
             "Ne répète rien de ce qui précède.";
         const followUp = [
           ...messages,
@@ -411,13 +459,28 @@ export async function POST(req: NextRequest) {
           console.warn(`[hint] relance ${round + 1} sautée : budget atteint (${budget.spentMRU.toFixed(3)} MRU)`);
           break;
         }
-        console.warn(`[hint] relance ${round + 1} : ${cut ? "réponse coupée" : `questions manquantes ${missing.join(",")}`}`);
+        console.warn(`[hint] relance ${round + 1} : ${cut ? "réponse coupée" : `questions manquantes ${missing.map((m) => m.key).join(",")}`}`);
         const more = await chat(followUp, { maxTokens: moreMax });
         budget.add(DEFAULT_MODEL, more.usage.prompt, more.usage.completion);
         if (!more.content.trim()) break;
         content = `${content.trimEnd()}\n\n${more.content.trim()}`;
         usage = addUsage(usage, more.usage);
         finishReason = more.finishReason;
+      }
+    }
+
+    // Les sections remises dans l'ordre de l'énoncé ; ce qui manque encore est
+    // dit clairement à l'élève (et la réponse n'est pas mise en cache).
+    if (questions.length) {
+      const cov = coverage(exercise, content);
+      if (!cov.ordered) content = reorderAnswer(exercise, content);
+      incomplete = cov.missing;
+      if (incomplete.length) {
+        console.warn(`[hint] questions encore manquantes : ${cov.missing.map((m) => m.key).join(",")}`);
+        const list = incomplete.map((m) => m.label).join(", ");
+        content += ar
+          ? `\n\n> ⚠️ **لم تُعالَج في هذا التصحيح :** ${list}`
+          : `\n\n> ⚠️ **Non traitées dans cette correction :** ${list}`;
       }
     }
 
@@ -448,9 +511,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `Erreur Groq: ${message}` }, { status: 500 });
   }
 
-  // Réponse complète uniquement (une réponse tronquée serait resservie tronquée).
-  if (finishReason !== "length" && content.trim()) {
-    await putCachedHint(cacheKey, { content, model: DEFAULT_MODEL, usage_total: usage?.total ?? 0 });
+  // Réponse complète uniquement (une réponse tronquée ou incomplète serait
+  // resservie telle quelle).
+  if (finishReason !== "length" && content.trim() && !incomplete.length) {
+    const value = { content, model: DEFAULT_MODEL, usage_total: usage?.total ?? 0 };
+    await putCachedHint(cacheKey, value);
+    // Aussi sous l'id « même exercice », pour les autres photos du même énoncé.
+    if (reuse !== "off") {
+      const canon = same?.id ? same : await resolveExercise(exercise, true);
+      if (canon?.id) await putCachedHint(hintCacheKey({ ...keyBase, canonId: canon.id }), value);
+    }
   }
 
   if (!content.trim()) {

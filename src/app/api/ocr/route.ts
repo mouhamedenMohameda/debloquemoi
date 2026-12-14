@@ -4,6 +4,7 @@ import { extractTextFromImage, VISION_MODEL } from "@/lib/groq";
 import { AuthApiError, dmCreditsConsume, dmCreditsRefund } from "@/lib/auth-api";
 import { CostBudget } from "@/lib/cost-budget";
 import { getSession } from "@/lib/session";
+import { layoutStatement } from "@/lib/sub-questions";
 
 /**
  * Estimation prudente des tokens d'entrée d'une photo (image ≤ 1600 px + consigne).
@@ -112,6 +113,8 @@ export async function POST(req: NextRequest) {
       { status: 422 },
     );
   }
+  // Une question par paragraphe (« 1° a) », « b) »…), formules intactes.
+  text = layoutStatement(text);
   console.info(`[ocr] coût fournisseur ${budget.spentMRU.toFixed(4)} MRU (budget ${budget.limitMRU.toFixed(4)}, sortie max ${maxTokens})`);
 
   return NextResponse.json({

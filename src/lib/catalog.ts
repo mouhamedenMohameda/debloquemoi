@@ -58,12 +58,17 @@ export class CatalogError extends Error {
   }
 }
 
-export async function analyzeExercise(filiere: string, text: string): Promise<AnalyzeResult> {
+/**
+ * `statement` = l'énoncé seul (sans la copie de l'élève) : rag-service s'en sert
+ * pour vérifier strictement qu'un sujet reconnu est bien le même exercice
+ * (mêmes formules, mêmes questions) avant de servir son corrigé.
+ */
+export async function analyzeExercise(filiere: string, text: string, statement?: string): Promise<AnalyzeResult> {
   if (!S2S_KEY) throw new CatalogError(500, "RAG_S2S_KEY non configurée côté Next.js.");
   const res = await fetch(`${BASE}/catalog/analyze`, {
     method: "POST",
     headers: { "X-Api-Key": S2S_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ filiere, text }),
+    body: JSON.stringify(statement ? { filiere, text, statement } : { filiere, text }),
     cache: "no-store",
   });
   if (!res.ok) {

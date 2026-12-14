@@ -106,6 +106,8 @@ export async function extractTextFromImage(
             text: `Tu es un OCR spécialisé en mathématiques.
 Transcris fidèlement le texte de l'image ci-dessous (énoncé d'un exercice de Bac).
 - Utilise LaTeX entre $...$ pour les formules.
+- Garde la numérotation exacte des questions (1°, 2°, a), b)…) et commence chaque question sur une nouvelle ligne.
+- Recopie les couples, intervalles et ensembles avec leur séparateur exact, par exemple $(10 ; 5)$ ou $[0 ; 1]$.
 - Ne réponds PAS à l'exercice, transcris seulement.
 - Si l'image ne contient pas un énoncé lisible, réponds exactement: "IMAGE_INVALIDE".`,
           },
