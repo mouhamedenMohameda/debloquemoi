@@ -334,3 +334,126 @@ export function layoutStatement(text: string): string {
     .replace(/^\n+/, "")
     .replace(/\n{3,}/g, "\n\n");
 }
+
+// ─── Photo d'une partie seulement d'un exercice reconnu ─────────────────────
+//
+// Un élève peut photographier UNE question d'un exercice du bac. La
+// reconnaissance retrouve bien l'exercice entier : on ne doit alors donner que
+// la correction des questions présentes sur la photo.
+
+/** Clés des questions présentes dans un texte (même une seule : « 2. b) » → ["2.b"]). */
+export function questionKeysIn(text: string): string[] {
+  const out: string[] = [];
+  for (const label of detectSubQuestions(text)) {
+    const k = questionKey(label);
+    if (k && !out.includes(k)) out.push(k);
+  }
+  return out;
+}
+
+// Étiquette en gras en tête de ligne dans un corrigé rédigé : « **1) a)** »,
+// « **2. b)** », « **3°** », « **b)** », « **1.2.** ».
+const CORR_LABEL = /^\*\*\s*([^*\n]{1,20}?)\s*\*\*/u;
+const CORR_NUM = /^(\d{1,2})\s*(?:°\s*\)?|\.|\))?\s*(?:([a-h])\s*[).])?$/u;
+const CORR_DOTTED = /^(\d{1,2})\.(\d{1,2})\.?$/u;
+const CORR_SUB = /^([a-h])\s*[).]$/u;
+
+/**
+ * Sections d'un corrigé, par question. Renvoie null si le découpage n'est pas
+ * sûr (une question qui revient, par exemple avec « Partie A » et « Partie B »
+ * numérotées pareil) : on ne découpe alors pas le corrigé.
+ */
+export function correctionSections(correction: string): Section[] | null {
+  const out: Section[] = [{ key: null, text: "" }];
+  let parent: string | null = null;
+  let inFence = false;
+  const seen = new Set<string>();
+  for (const line of (correction ?? "").split("\n")) {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    let key: string | null = null;
+    const m = inFence ? null : CORR_LABEL.exec(line.trim());
+    if (m) {
+      const label = m[1].replace(/\^\s*\\?circ/g, "°").replace(/º/g, "°").trim();
+      let n: RegExpExecArray | null;
+      if ((n = CORR_NUM.exec(label))) {
+        parent = String(Number(n[1]));
+        key = n[2] ? `${parent}.${n[2]}` : parent;
+      } else if ((n = CORR_DOTTED.exec(label))) {
+        parent = String(Number(n[1]));
+        key = `${parent}.${Number(n[2])}`;
+      } else if ((n = CORR_SUB.exec(label)) && parent) {
+        key = `${parent}.${n[1]}`;
+      }
+    }
+    if (key) {
+      if (seen.has(key)) return null;
+      seen.add(key);
+      out.push({ key, text: line });
+    } else {
+      const cur = out[out.length - 1];
+      cur.text = cur.text ? `${cur.text}\n${line}` : line;
+    }
+  }
+  return out.length > 1 ? out : null;
+}
+
+/** La question `k` (ou une de ses sous-questions) est-elle couverte par `keys` ? */
+function covers(keys: string[], k: string): boolean {
+  return keys.some((p) => p === k || k.startsWith(`${p}.`));
+}
+
+/**
+ * Corrigé réduit aux questions `keys`, dans l'ordre du corrigé, ou null si une
+ * question demandée n'y est pas trouvée (on laisse alors l'IA rédiger la partie).
+ */
+export function extractCorrection(correction: string, keys: string[]): string | null {
+  const sections = correctionSections(correction);
+  if (!sections || !keys.length) return null;
+  const picked = sections.filter((s) => s.key && covers(keys, s.key));
+  for (const k of keys) {
+    if (!picked.some((s) => s.key === k || s.key!.startsWith(`${k}.`))) return null;
+  }
+  return picked
+    .map((s) => {
+      const [n, sub] = s.key!.split(".");
+      // « **b)** » seul devient « **2) b)** » : l'élève voit de quelle question il s'agit.
+      const text = sub && /^[a-h]$/.test(sub)
+        ? s.text.replace(/^\s*\*\*\s*[a-h]\s*[).]\s*\*\*/u, `**${n}) ${sub})**`)
+        : s.text;
+      return text.replace(/\s+$/, "");
+    })
+    .join("\n\n");
+}
+
+export type PartialPhoto =
+  | { kind: "whole" }
+  /** Questions repérées sur la photo (clés et étiquettes). */
+  | { kind: "questions"; keys: string[]; labels: string[] }
+  /** Partie de l'exercice sans numéro lisible. */
+  | { kind: "unknown" };
+
+/**
+ * La photo contient-elle tout l'exercice reconnu, ou seulement une partie ?
+ * `statement` = texte de la photo ; `annale` = énoncé complet ; `correction`
+ * = corrigé de l'annale (sert aussi à connaître ses questions).
+ */
+export function photoPart(statement: string, annale: string, correction: string | null): PartialPhoto {
+  const annaleKeys = new Set(questionKeysIn(annale));
+  for (const s of correction ? correctionSections(correction) ?? [] : []) if (s.key) annaleKeys.add(s.key);
+  // Feuilles : « 2 » n'est pas une question à part si « 2.a » existe.
+  const all = [...annaleKeys];
+  const leaves = all.filter((k) => !all.some((o) => o.startsWith(`${k}.`)));
+  if (leaves.length < 2) return { kind: "whole" };
+
+  const labels = detectSubQuestions(statement);
+  const keys = questionKeysIn(statement);
+  if (keys.length) {
+    // Une question inconnue de l'annale : on ne sait pas découper, on garde tout.
+    if (!keys.every((k) => all.includes(k) || all.some((o) => o.startsWith(`${k}.`)))) return { kind: "whole" };
+    if (leaves.every((l) => covers(keys, l))) return { kind: "whole" };
+    return { kind: "questions", keys, labels };
+  }
+  // Pas de numéro lu : bien plus court que l'énoncé complet = une partie seulement.
+  const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
+  return words(statement) < 0.5 * words(annale) ? { kind: "unknown" } : { kind: "whole" };
+}

@@ -27,7 +27,14 @@ import {
   parseRepairResponse,
   type RepairFn,
 } from "@/lib/math-validate";
-import { coverage, questionTitle, reorderAnswer, statementQuestions } from "@/lib/sub-questions";
+import {
+  coverage,
+  extractCorrection,
+  photoPart,
+  questionTitle,
+  reorderAnswer,
+  statementQuestions,
+} from "@/lib/sub-questions";
 import { logMatchEvent, resolveExercise, reuseMode } from "@/lib/exercise-match";
 import type { Usage } from "@/lib/groq";
 
@@ -147,6 +154,20 @@ export async function POST(req: NextRequest) {
       : "ai";
   const isExplain = !!correction?.trim() && correction.trim().length >= 3;
 
+  // Photo d'une partie seulement de l'exercice reconnu (une question, par
+  // exemple) : on ne corrige que ce qui est sur la photo, jamais tout l'exercice.
+  const part =
+    knownExercise && !isExplain && !focusQuestion?.trim()
+      ? photoPart(exercise, knownExercise.enonce ?? "", verifiedCorrection)
+      : ({ kind: "whole" } as const);
+  const focus =
+    focusQuestion?.trim() ||
+    (part.kind === "questions"
+      ? part.labels.join(", ")
+      : part.kind === "unknown"
+        ? "seulement la ou les questions qui figurent dans l'énoncé envoyé (l'élève n'a envoyé qu'une partie de l'exercice)"
+        : undefined);
+
   // Bandeau de vérité dans la langue de l'élève (la référence envoyée à l'IA
   // reste en français : `examRef`).
   // Mobile : en-tête X-Locale ; web : cookie NEXT_LOCALE.
@@ -192,9 +213,16 @@ export async function POST(req: NextRequest) {
   if (level === 4) {
     // Corrigé entier servi tel quel seulement pour l'exercice entier ; pour une
     // sous-question, l'IA rédige la partie demandée en s'appuyant dessus.
-    if (!isExplain && verifiedCorrection && !focusQuestion?.trim()) {
+    const servedCorrection = isExplain || !verifiedCorrection
+      ? null
+      : !focus
+        ? verifiedCorrection
+        : part.kind === "questions"
+          ? extractCorrection(verifiedCorrection, part.keys)
+          : null;
+    if (servedCorrection) {
       return NextResponse.json({
-        hint: banner + (await ensureValidMath(verifiedCorrection)).text + footer,
+        hint: banner + (await ensureValidMath(servedCorrection)).text + footer,
         level,
         usage: { prompt: 0, completion: 0, total: 0, model: "verified" },
         truncated: false,
@@ -263,7 +291,7 @@ export async function POST(req: NextRequest) {
     chapterId: chapter?.id,
     level,
     mode: (isExplain ? "explain" : "correct") as "explain" | "correct",
-    focusQuestion,
+    focusQuestion: focus,
     treatAll,
     previousHints,
     correction: isExplain ? correction : undefined,
@@ -350,6 +378,9 @@ export async function POST(req: NextRequest) {
           ? "Correction rédigée sans corrigé officiel de référence : ne la présente jamais comme officielle ni comme vérifiée."
           : "C'est la correction validée par un professeur pour CET exercice.",
         "Appuie-toi dessus et ne la contredis jamais.",
+        part.kind !== "whole"
+          ? "L'élève n'a envoyé qu'une partie de cet exercice : ne corrige que ce qui figure dans son énoncé, rien d'autre."
+          : "",
         "",
         describeFigures(verifiedCorrection),
         "",
@@ -380,7 +411,7 @@ export async function POST(req: NextRequest) {
 
   // Questions de l'énoncé (détectées sans IA) : chacune doit avoir sa
   // correction, sous son titre, dans l'ordre de l'énoncé.
-  const questions = !isExplainMode && !focusQuestion?.trim() ? statementQuestions(exercise) : [];
+  const questions = !isExplainMode && !focus ? statementQuestions(exercise) : [];
   let incomplete: { label: string }[] = [];
 
   let content: string;
@@ -398,7 +429,7 @@ export async function POST(req: NextRequest) {
             content: buildExplainUserPrompt(
               describeFigures(exercise),
               describeFigures(trimmedCorrection!),
-              focusQuestion,
+              focus,
             ),
           },
         ]
@@ -413,7 +444,7 @@ export async function POST(req: NextRequest) {
               describeFigures(exercise),
               level === 4 ? 3 : level,
               previousHints,
-              focusQuestion,
+              focus,
               treatAll,
               questions.map((q) => questionTitle(q.label)),
             ),
@@ -438,7 +469,7 @@ export async function POST(req: NextRequest) {
     // Sans focus, chaque question de l'énoncé (sous-questions a), b)…
     // comprises) doit avoir sa section ; sinon (ou si la réponse a été coupée)
     // on demande les manquantes. Au plus 2 relances, dans le même budget.
-    if (!isExplainMode && !focusQuestion?.trim()) {
+    if (!isExplainMode && !focus) {
       for (let round = 0; round < 2; round++) {
         const missing = questions.length ? coverage(exercise, content).missing : [];
         const cut = finishReason === "length";
