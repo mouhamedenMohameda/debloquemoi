@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -34,6 +36,11 @@ export function NavBar({
   adminLabel: string;
 }) {
   const pathname = usePathname() ?? "/";
+  // Le dock mobile est rendu dans <body> : à l'intérieur du header, le
+  // backdrop-filter de celui-ci servirait de repère au `position: fixed`
+  // et collerait le dock en haut de l'écran, à moitié caché.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   const items: NavItem[] = [
     { href: "/", label: labels["/"], icon: House },
@@ -74,7 +81,8 @@ export function NavBar({
         </ul>
       </nav>
 
-      {/* Mobile : dock flottant */}
+      {/* Mobile : dock flottant, en bas de l'écran */}
+      {mounted && createPortal(
       <nav
         aria-label="Navigation"
         className="fixed inset-x-3 bottom-3 z-40 sm:hidden"
@@ -112,7 +120,9 @@ export function NavBar({
             );
           })}
         </ul>
-      </nav>
+      </nav>,
+      document.body,
+      )}
     </>
   );
 }
