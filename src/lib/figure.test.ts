@@ -142,3 +142,12 @@ test("figure sans axes et morceaux d'une même courbe", () => {
   assert.equal((svg.match(/stroke="#4f46e5"/g) ?? []).length, 2);
   assert.equal((svg.match(/stroke="#dc2626"/g) ?? []).length, 1);
 });
+
+test("couleur imposée et géométrie non déformée", () => {
+  const spec = parseFigureSpec({ axes: false, repere: { xmin: 0, xmax: 2, ymin: 0, ymax: 6 }, courbes: [{ f: "1+sqrt(1-x^2)", couleur: 2 }, { f: "1-sqrt(1-x^2)", couleur: 2 }, { f: "x", couleur: 1 }] })!;
+  assert.equal(parseFigureSpec({ courbes: [{ f: "x", couleur: 9 }] })!.courbes[0].couleur, undefined);
+  const svg = renderFigureSvg(spec);
+  assert.equal((svg.match(/stroke="#059669"/g) ?? []).length, 2);
+  const [w, h] = [Number(/width="(\d+)"/.exec(svg)![1]), Number(/height="(\d+)"/.exec(svg)![1])];
+  assert.ok(Math.abs((w - 56) / (h - 56) - 2 / 6) < 0.02, `${w}x${h}`);
+});
