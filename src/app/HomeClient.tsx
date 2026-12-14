@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { APP_SUBJECTS, SUBJECTS } from "@/lib/subjects";
 import dynamic from "next/dynamic";
 import { detectSubQuestions } from "@/lib/sub-questions";
+import { createWebHistorySync } from "@/lib/history-client";
 import { useTranslation } from "@/components/LanguageProvider";
 import {
   ArrowCounterClockwise,
@@ -82,7 +83,9 @@ type CorrectionGroup = {
   hints: Hint[];
 };
 
-// Un "session" sauvegardée dans localStorage = un exercice traité dans une matière donnée.
+// Une « session » de l'historique = un exercice traité dans une matière donnée.
+// Gardée dans localStorage (affichage immédiat) et synchronisée avec le compte
+// (auth-api), pour être la même sur le PC et sur le téléphone.
 type SavedSession = {
   id: string;
   createdAt: number;
@@ -117,6 +120,18 @@ const MAX_SESSIONS = 50;
 
 function historyKeyFor(userId: number): string {
   return `${HISTORY_KEY_PREFIX}${userId}`;
+}
+
+function asSavedSession(s: unknown): SavedSession | null {
+  if (!s || typeof s !== "object") return null;
+  const o = s as SavedSession;
+  if (typeof o.id !== "string" || typeof o.exercise !== "string" || !Array.isArray(o.groups)) return null;
+  const now = Date.now();
+  return {
+    ...o,
+    createdAt: typeof o.createdAt === "number" ? o.createdAt : now,
+    updatedAt: typeof o.updatedAt === "number" ? o.updatedAt : now,
+  };
 }
 
 function makeSessionId(): string {
@@ -176,6 +191,7 @@ export default function HomeClient({
   }), [locale]);
 
   const HISTORY_KEY = historyKeyFor(userId);
+  const historySync = useMemo(() => createWebHistorySync(HISTORY_KEY, asSavedSession), [HISTORY_KEY]);
   // Nombre maximum d'OCR qu'on peut lancer avec le solde courant :
   // chaque photo = 1 free hint OU 1 MRU. Les photos déjà en file
   // « réservent » un crédit chacune (refus si on tente d'en queue de
@@ -447,31 +463,44 @@ export default function HomeClient({
   const hydratedRef = useRef(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") {
+    let alive = true;
+    hydratedRef.current = false;
+    void (async () => {
+      // 1) Copie locale tout de suite, 2) puis la liste du compte (partagée avec
+      //    l'appli). La première fois, l'historique local est versé au compte.
+      const cached = await historySync.readCache();
+      if (!alive) return;
+      setSavedSessions(cached);
       hydratedRef.current = true;
-      return;
+      const fromServer = await historySync.refresh();
+      if (alive && fromServer) setSavedSessions(fromServer);
+    })();
+    return () => {
+      alive = false;
+      // Ce qui attend encore part tout de suite (sinon au prochain chargement).
+      void historySync.flush();
+    };
+  }, [historySync]);
+
+  // Revenir sur l'onglet (après avoir travaillé sur le téléphone) : on relit le compte.
+  const refreshHistory = useCallback(async () => {
+    if (!hydratedRef.current) return;
+    const fromServer = await historySync.refresh();
+    if (fromServer) setSavedSessions(fromServer);
+  }, [historySync]);
+
+  useEffect(() => {
+    function onVisible() {
+      if (document.visibilityState === "visible") void refreshHistory();
+      else void historySync.flush();
     }
-    try {
-      const raw = window.localStorage.getItem(HISTORY_KEY);
-      if (raw) {
-        const data = JSON.parse(raw);
-        if (Array.isArray(data)) {
-          const valid: SavedSession[] = data.filter(
-            (s: unknown): s is SavedSession =>
-              !!s &&
-              typeof s === "object" &&
-              typeof (s as SavedSession).id === "string" &&
-              typeof (s as SavedSession).exercise === "string" &&
-              Array.isArray((s as SavedSession).groups),
-          );
-          setSavedSessions(valid);
-        }
-      }
-    } catch {
-      /* corruption — on ignore */
-    }
-    hydratedRef.current = true;
-  }, []);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [refreshHistory, historySync]);
+
+  useEffect(() => {
+    if (historyOpen) void refreshHistory();
+  }, [historyOpen, refreshHistory]);
 
   // Énoncé transmis par la page « Mes annales » (/bac) : bouton « Indices pas à pas ».
   useEffect(() => {
@@ -544,16 +573,11 @@ export default function HomeClient({
     currentSessionId,
   ]);
 
-  // Persiste la liste à chaque changement
+  // Enregistre la liste à chaque changement (copie locale + envoi au compte).
   useEffect(() => {
     if (!hydratedRef.current) return;
-    if (typeof window === "undefined") return;
-    try {
-      window.localStorage.setItem(HISTORY_KEY, JSON.stringify(savedSessions));
-    } catch {
-      /* quota / privé */
-    }
-  }, [savedSessions]);
+    void historySync.persist(savedSessions);
+  }, [savedSessions, historySync]);
 
   function loadSession(id: string) {
     const s = savedSessions.find((x) => x.id === id);
