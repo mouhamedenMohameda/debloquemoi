@@ -121,8 +121,10 @@ export function sanitizeLatex(input: string): string {
   // --- Couche 5 : wrap des commandes LaTeX brutes ---
   out = wrapBareLatex(out);
 
-  // --- Couche 6 : nettoyage à l'intérieur des blocs math ---
-  out = cleanInsideMath(out);
+  // --- Couche 6 : (supprimée) ---
+  // Elle remplaçait chaque `;` d'une formule par une espace. KaTeX ignore les
+  // espaces : « [20 ; 60] » s'affichait « [2060] ». Le `;` est la notation
+  // française des intervalles, couples et ensembles : on le garde.
 
   // --- Couche 7 : équilibrage des accolades dans chaque bloc math ---
   out = balanceBraces(out);
@@ -242,11 +244,18 @@ function restoreStructuralLineBreaks(input: string): string {
  * et les enveloppe dans `$$...$$`.
  */
 function wrapBeginEndEnvironments(input: string): string {
+  // Groupes 4 et 6 (comme sur le web) : une formule inline déjà délimitée,
+  // avec ou sans environnement, est gardée telle quelle. La réécrire en
+  // `$$…$$` laissait ses `$` orphelins, qui s'appariaient avec les formules
+  // voisines. Hermes-safe : pas de lookbehind ; l'alternative `$$` passe en
+  // premier, donc un `$` simple n'est jamais le début d'un `$$`.
   const re =
-    /(\$\$[\s\S]*?\$\$)|(?:\[\s*)?\\begin\{([a-zA-Z*]+)\}([\s\S]*?)\\end\{\2\}(?:\s*\])?/g;
+    /(\$\$[\s\S]*?\$\$)|(?:\[\s*)?\\begin\{([a-zA-Z*]+)\}([\s\S]*?)\\end\{\2\}(?:\s*\])?|(\$(?!\$)[^$\n]*?\\begin\{([a-zA-Z*]+)\}[\s\S]*?\\end\{\5\}[^$\n]*?\$(?!\$))|(\$(?!\$)[^$\n]+?\$)/g;
 
-  return input.replace(re, (full, mathBlock, env, body) => {
+  return input.replace(re, (full, mathBlock, env, body, inlineEnv, _e, inline) => {
     if (mathBlock) return mathBlock;
+    if (inlineEnv) return inlineEnv;
+    if (inline) return inline;
     if (!env) return full;
     const cleanBody = stripInnerDollars(body);
     return `\n\n$$\\begin{${env}}${cleanBody}\\end{${env}}$$\n\n`;
@@ -368,18 +377,4 @@ function wrapInlineRuns(line: string): string {
     }
   }
   return out.join("");
-}
-
-/**
- * Nettoie à l'intérieur des blocs math : remplace `;` nu par une espace, en
- * PRÉSERVANT `\\;` (espace fine LaTeX).
- *
- * Hermes-safe : le web utilisait la lookbehind `(?<!\\\\);`. Ici une simple
- * capture `(\\\\?)` du backslash optionnel suffit : si le `;` était précédé
- * d'un `\\`, on garde `\\;` tel quel ; sinon on le remplace par une espace.
- */
-function cleanInsideMath(input: string): string {
-  return input.replace(/(\$\$[\s\S]+?\$\$|\$[^\$\n]+?\$)/g, (block) =>
-    block.replace(/(\\?);/g, (m, bs) => (bs ? m : " ")),
-  );
 }
