@@ -301,7 +301,7 @@ export default function Topup() {
           {error ? (
             <View className="flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(255,107,139,0.1)" }}>
               <WarningCircle size={18} weight="fill" color={colors.rose} />
-              <Text className="flex-1 text-sm font-medium text-rose-700">{error}</Text>
+              <Text className="flex-1 text-sm font-medium" style={{ color: "#be123c" }}>{error}</Text>
             </View>
           ) : null}
           {success ? (

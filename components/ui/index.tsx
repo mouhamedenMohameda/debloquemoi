@@ -219,7 +219,7 @@ export function FormError({ message }: { message: string }) {
   return (
     <View className="flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(255,107,139,0.1)" }}>
       <View className="mt-1.5 h-2 w-2 rounded-full bg-rose" />
-      <Text className="flex-1 text-sm font-medium text-rose-700">{message}</Text>
+      <Text className="flex-1 text-sm font-medium" style={{ color: "#be123c" }}>{message}</Text>
     </View>
   );
 }
