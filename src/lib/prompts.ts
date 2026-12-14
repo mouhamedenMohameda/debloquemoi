@@ -42,6 +42,23 @@ function ragBlock(ragContext?: string, lowConfidence?: boolean): string {
   ].join("\n");
 }
 
+// Questions « tracer / construire / placer / représenter » : jamais sautées.
+// La figure est décrite en données ; le site la dessine (voir lib/figure.ts).
+export const FIGURE_RULES = `=== QUESTIONS DE FIGURE (tracer, construire, placer, représenter) ===
+Une question qui demande une figure se traite TOUJOURS, comme les autres. Tu ne réponds JAMAIS « je ne peux pas tracer », « la figure est laissée à l'élève » ou équivalent.
+Pour une courbe : rappelle l'échelle (unité graphique de l'énoncé), donne un tableau de valeurs (5 à 8 valeurs), les points remarquables (intersections avec les axes, extremums, points d'inflexion), les asymptotes et les tangentes utiles, puis décris le tracé.
+Pour une construction géométrique : donne les étapes numérotées (règle, compas, équerre), chacune justifiée par une propriété.
+Ensuite, si la figure se place dans un repère, ajoute UN bloc de code \`\`\`figure contenant uniquement un JSON (pas de LaTeX dedans) ; le site le dessinera :
+\`\`\`figure
+{"repere":{"xmin":-3,"xmax":5,"ymin":-2,"ymax":4},
+ "courbes":[{"f":"(x-1)e^(-x)","nom":"(C)","de":-3,"a":5}],
+ "droites":[{"a":0,"b":0,"nom":"y=0","pointille":true},{"x":-1,"nom":"x=-1","pointille":true}],
+ "points":[{"x":1,"y":0,"nom":"A"}],
+ "segments":[{"de":[0,0],"a":[1,2],"nom":"[OB]"}],
+ "cercles":[{"c":[0,0],"r":2,"nom":"(Γ)"}]}
+\`\`\`
+Règles du bloc : nombres décimaux (pas de fraction ni de racine : 1.41, pas √2) ; « f » en fonction de x avec + - * / ^, ln, exp, sqrt, abs, sin, cos, tan, e, pi ; droite y = ax + b → {"a":…,"b":…}, droite verticale → {"x":…} ; asymptotes et tangentes en "pointille":true ; listes inutiles omises. Pas de bloc pour une figure hors repère que tu ne peux pas placer avec des coordonnées : les étapes écrites suffisent.`;
+
 export function buildSystemPrompt(
   subject: Subject,
   chapter?: Chapter,
@@ -62,6 +79,8 @@ export function buildSystemPrompt(
     `1. Re-lire l'énoncé en entier, lentement, et identifier CHAQUE détail : intervalle de définition, bornes d'intégrale (note bien numérateur ET dénominateur), conditions sur les paramètres, fonction étudiée précisément.`,
     `2. Repérer TOUTES les questions de l'énoncé et leur numérotation exacte.`,
     `3. Ne JAMAIS modifier l'énoncé. Si tu vois "F(x) = ∫₂^(2/x) f(t)dt", c'est 2/x à la borne supérieure, PAS x.`,
+    ``,
+    FIGURE_RULES,
     ``,
     `=== INTERDICTIONS STRICTES ===`,
     `Tu ne dois JAMAIS, sous aucun prétexte, écrire :`,

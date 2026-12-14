@@ -27,12 +27,15 @@ import {
   parseRepairResponse,
   type RepairFn,
 } from "@/lib/math-validate";
+import { refusesFigure, replaceFigureBlocks } from "@/lib/figure";
 import {
+  answerSections,
   coverage,
   extractCorrection,
   photoPart,
   questionTitle,
   reorderAnswer,
+  replaceSections,
   statementQuestions,
 } from "@/lib/sub-questions";
 import { logMatchEvent, resolveExercise, reuseMode } from "@/lib/exercise-match";
@@ -319,6 +322,11 @@ export async function POST(req: NextRequest) {
       await logMatchEvent("would_serve", same.id, `score=${same.score.toFixed(3)}`);
     }
   }
+  // Ancienne réponse qui refusait une figure : on ne la ressert pas.
+  if (cached && refusesFigure(cached.content)) {
+    cached = null;
+    reused = false;
+  }
   if (cached) {
     const refused = await takeCredit();
     if (refused) return refused;
@@ -498,6 +506,47 @@ export async function POST(req: NextRequest) {
         usage = addUsage(usage, more.usage);
         finishReason = more.finishReason;
       }
+    }
+
+    // ─── 5b'. Figures : une question « tracer / construire » refusée ou
+    // renvoyée à l'élève est refaite une fois, avec les étapes et la figure.
+    if (!isExplainMode) {
+      const refused = answerSections(content).filter((s) => s.key && refusesFigure(s.text));
+      const whole = !refused.length && refusesFigure(content);
+      if (refused.length || whole) {
+        const labelOf = new Map(statementQuestions(exercise).map((q) => [q.key, q.label]));
+        const label = (k: string) => labelOf.get(k) ?? k;
+        const titles = refused.map((s) => `\`${questionTitle(label(s.key!))}\``);
+        const ask =
+          (whole
+            ? "Tu as refusé de traiter la figure demandée ou tu l'as laissée à l'élève. "
+            : `Pour ${refused.map((s) => `la question « ${label(s.key!)} »`).join(", ")}, tu as refusé de traiter la figure ou tu l'as laissée à l'élève. `) +
+          "Une question de figure se traite toujours : réécris " +
+          (whole ? "ta réponse entière" : `uniquement ${refused.length > 1 ? "ces questions" : "cette question"}, chacune sous son titre exact (${titles.join(", ")})`) +
+          ", avec l'échelle, le tableau de valeurs, les points remarquables, les asymptotes et tangentes (ou les étapes de construction), puis le bloc ```figure. Ne dis jamais que tu ne peux pas tracer.";
+        const followUp = [
+          ...messages,
+          { role: "assistant" as const, content },
+          { role: "user" as const, content: ask },
+        ];
+        const redoMax = budget.maxOutputTokens(DEFAULT_MODEL, promptTokens(followUp), 8192);
+        if (redoMax >= 600) {
+          console.warn(`[hint] figure refusée : ${whole ? "réponse entière" : refused.map((s) => s.key).join(",")}`);
+          const redo = await chat(followUp, { maxTokens: redoMax });
+          budget.add(DEFAULT_MODEL, redo.usage.prompt, redo.usage.completion);
+          usage = addUsage(usage, redo.usage);
+          if (redo.content.trim() && !refusesFigure(redo.content) && redo.finishReason !== "length") {
+            content = whole ? redo.content.trim() : replaceSections(content, redo.content, refused.map((s) => s.key!));
+          }
+        }
+      }
+    }
+
+    // Blocs ```figure → image dessinée par le site (/api/plot).
+    {
+      const fig = replaceFigureBlocks(content);
+      if (fig.drawn || fig.dropped) console.warn(`[hint] figures : ${fig.drawn} dessinée(s), ${fig.dropped} illisible(s)`);
+      content = fig.text;
     }
 
     // Les sections remises dans l'ordre de l'énoncé ; ce qui manque encore est

@@ -118,11 +118,11 @@ export function MathText({ text, copie = false }: { text: string; copie?: boolea
               );
             },
             hr: () => <hr className="my-4 border-slate-200" />,
-            // Figures : uniquement nos propres images (static/ ou /api/figures/).
+            // Figures : uniquement nos propres images (static/, /api/figures/ ou /api/plot?…).
             // Markdown : ![légende FR](/api/figures/x.png "légende AR|texte alternatif")
             img: ({ src, alt, title }) => {
               const url = typeof src === "string" ? src : "";
-              if (!url.startsWith("/static/") && !url.startsWith("/api/figures/")) return null;
+              if (!url.startsWith("/static/") && !url.startsWith("/api/figures/") && !url.startsWith("/api/plot?")) return null;
               const [legAr = "", altText = ""] = (title ?? "").split("|");
               const caption = (ar && legAr.trim()) || alt || "";
               return (

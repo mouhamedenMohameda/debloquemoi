@@ -457,3 +457,24 @@ export function photoPart(statement: string, annale: string, correction: string 
   const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
   return words(statement) < 0.5 * words(annale) ? { kind: "unknown" } : { kind: "whole" };
 }
+
+/**
+ * Remplace dans `answer` les sections des questions `keys` par celles de
+ * `redo` (même titre). Une question absente de `redo` garde son ancienne
+ * section. Renvoie `answer` inchangée si le découpage n'est pas sûr.
+ */
+export function replaceSections(answer: string, redo: string, keys: string[]): string {
+  const old = answerSections(answer);
+  const fresh = new Map<string, string>();
+  for (const s of answerSections(redo)) if (s.key && keys.includes(s.key) && !fresh.has(s.key)) fresh.set(s.key, s.text);
+  const seen = new Set<string>();
+  for (const s of old) {
+    if (!s.key) continue;
+    if (seen.has(s.key)) return answer;
+    seen.add(s.key);
+  }
+  return old
+    .map((s) => (s.key && fresh.has(s.key) ? fresh.get(s.key)! : s.text).replace(/\s+$/, ""))
+    .filter((t, i) => i > 0 || t)
+    .join("\n\n");
+}
