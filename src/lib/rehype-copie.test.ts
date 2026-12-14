@@ -1,7 +1,10 @@
 // node --test src/lib/rehype-copie.test.ts  (Node >= 22.18)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import rehypeCopie, { labelLevel } from "./rehype-copie.ts";
+type Mod = typeof import("./rehype-copie");
+const mod: Mod = await import(new URL("./rehype-copie.ts", import.meta.url).href);
+const rehypeCopie = mod.default;
+const { labelLevel } = mod;
 
 const t = (value: string) => ({ type: "text", value });
 const el = (tagName: string, children: object[]) => ({ type: "element", tagName, properties: {}, children });
