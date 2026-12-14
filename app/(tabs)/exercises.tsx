@@ -36,23 +36,10 @@ type FullExercise = {
   ennonce_complet: string;
 };
 
-const MATIERE_TO_SUBJECT: Record<string, string> = {
-  math: "math",
-  pc: "physique",
-  svt: "svt",
-};
-
 export default function Exercises() {
   const router = useRouter();
   const { t, locale } = useTranslation();
   const ar = locale === "ar";
-
-  const MATIERE_FILTERS = [
-    { id: "", label: ar ? "الكل" : "Tout" },
-    { id: "math", label: ar ? "رياضيات" : "Maths" },
-    { id: "pc", label: ar ? "فيزياء-كيمياء" : "Physique-Chimie" },
-    { id: "svt", label: ar ? "علوم الحياة" : "SVT" },
-  ];
 
   const FILIERE_FILTERS = [
     { id: "", label: ar ? "كل" : "Toutes" },
@@ -66,13 +53,12 @@ export default function Exercises() {
   const [loadingId, setLoadingId] = useState<string | null>(null);
 
   const [q, setQ] = useState("");
-  const [matiere, setMatiere] = useState("");
   const [filiere, setFiliere] = useState("");
   const [annee, setAnnee] = useState("");
 
   const fetchList = useCallback(async () => {
-    const params = new URLSearchParams({ limit: "30" });
-    if (matiere) params.set("matiere", matiere);
+    // Maths seulement, comme le site (APP_SUBJECTS).
+    const params = new URLSearchParams({ limit: "30", matiere: "math" });
     if (filiere) params.set("filiere", filiere);
     if (annee) params.set("annee", annee);
     if (q.trim()) params.set("q", q.trim());
@@ -88,7 +74,7 @@ export default function Exercises() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [matiere, filiere, annee, q]);
+  }, [filiere, annee, q]);
 
   useEffect(() => {
     void fetchList();
@@ -102,7 +88,7 @@ export default function Exercises() {
       );
       setPending({
         exercise: full.ennonce_complet,
-        subjectId: MATIERE_TO_SUBJECT[full.matiere_id] ?? "math",
+        subjectId: "math",
         exerciseRefId: full.id,
       });
       router.push("/(tabs)/home");
@@ -148,24 +134,6 @@ export default function Exercises() {
           placeholderTextColor="#94a3b8"
           autoCapitalize="none"
         />
-
-        <Text className="text-xs uppercase tracking-wide text-slate-500 mb-1 px-1">
-          {ar ? "المادة" : "Matière"}
-        </Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2 mb-2 pr-2"
-        >
-          {MATIERE_FILTERS.map((m) => (
-            <Chip
-              key={m.id || "all-m"}
-              label={m.label}
-              active={m.id === matiere}
-              onPress={() => setMatiere(m.id)}
-            />
-          ))}
-        </ScrollView>
 
         <Text className="text-xs uppercase tracking-wide text-slate-500 mb-1 px-1 mt-2">
           {ar ? "الشعبة" : "Filière"}
