@@ -24,8 +24,9 @@ type ModelPrice = {
 };
 
 const PRICES: Record<string, ModelPrice> = {
-  // GPT-OSS-120B (open weights, raisonnement) — tarifs Groq
-  [DEFAULT_MODEL]: { inputPerMillion: 0.15, outputPerMillion: 0.6 },
+  // GPT-OSS-120B (open weights, raisonnement) — tarifs Groq relevés le
+  // 1er déc. 2026 (avant : 0,15 / 0,60)
+  [DEFAULT_MODEL]: { inputPerMillion: 0.33, outputPerMillion: 0.71 },
   // Qwen3.8-27B (vision OCR, preview Groq) — tarifs Groq nov. 2026
   "qwen/qwen3.8-27b": { inputPerMillion: 0.8, outputPerMillion: 4.0 },
   // Llama 4 Scout (ancien modèle vision, retiré le 17/07/2026)
