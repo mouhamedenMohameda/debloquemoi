@@ -81,7 +81,7 @@ export function TopupForm({ packs, channels }: { packs: CreditPack[]; channels: 
               aria-pressed={on}
               className={`press relative flex cursor-pointer flex-col items-center rounded-[1.4rem] px-2 pt-5 pb-4 text-center transition ${
                 on
-                  ? "bg-brand-grad text-white shadow-[0_18px_36px_-16px_rgba(91,77,255,0.9)]"
+                  ? "bg-brand-grad text-white shadow-[0_18px_36px_-16px_rgba(194, 65, 12,0.9)]"
                   : "surface text-ink"
               }`}
             >
@@ -99,7 +99,7 @@ export function TopupForm({ packs, channels }: { packs: CreditPack[]; channels: 
                 {p.price_mru} {t.common.mru}
               </span>
               {saving > 0 && (
-                <span className={`mt-1.5 text-[11px] font-bold ${on ? "text-white" : "text-teal-600"}`}>
+                <span className={`mt-1.5 text-[11px] font-bold ${on ? "text-white" : "text-green-700"}`}>
                   −{saving}%
                 </span>
               )}
@@ -124,7 +124,7 @@ export function TopupForm({ packs, channels }: { packs: CreditPack[]; channels: 
             <span className="text-xs font-bold text-muted">{c.label}</span>
             <span className="ms-auto font-mono text-base font-bold tracking-wider text-ink" dir="ltr">{c.value}</span>
             {copied === c.value ? (
-              <Check size={18} weight="bold" className="text-teal-600" />
+              <Check size={18} weight="bold" className="text-green-700" />
             ) : (
               <CopySimple size={18} className="text-muted" />
             )}
@@ -175,7 +175,7 @@ export function TopupForm({ packs, channels }: { packs: CreditPack[]; channels: 
         </div>
       )}
       {success && (
-        <div className="flex items-start gap-2 rounded-2xl bg-brand-2/12 px-4 py-3 text-sm font-medium text-teal-700">
+        <div className="flex items-start gap-2 rounded-2xl bg-brand-2/12 px-4 py-3 text-sm font-medium text-green-800">
           <CheckCircle size={18} weight="fill" className="mt-px shrink-0" />
           {success}
         </div>

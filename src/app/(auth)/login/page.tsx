@@ -6,7 +6,7 @@ import { AuthShell } from "@/components/ui/AuthShell";
 export async function generateMetadata() {
   const { t } = await getTranslationsServer();
   return {
-    title: `${t.auth.loginTitle} — Débloque-moi`,
+    title: `${t.auth.loginTitle} — BacUp`,
   };
 }
 

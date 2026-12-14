@@ -26,7 +26,7 @@ export function AuthShell({
 
       <div className="relative w-full max-w-[400px]">
         <div className="fade-up mb-7 text-center">
-          <div className="float-y bg-brand-grad mx-auto flex h-16 w-16 items-center justify-center rounded-[1.4rem] text-white shadow-[0_16px_32px_-12px_rgba(91,77,255,0.75)]">
+          <div className="float-y bg-brand-grad mx-auto flex h-16 w-16 items-center justify-center rounded-[1.4rem] text-white shadow-[0_16px_32px_-12px_rgba(194, 65, 12,0.75)]">
             {icon}
           </div>
           <h1 className="font-display mt-5 text-[1.75rem] font-extrabold leading-tight text-ink">

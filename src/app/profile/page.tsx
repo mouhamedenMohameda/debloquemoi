@@ -15,7 +15,7 @@ import { getTranslationsServer } from "@/lib/i18n";
 export async function generateMetadata() {
   const { t } = await getTranslationsServer();
   return {
-    title: `${t.profile.title.replace(/^[^\s]+\s+/, "")} — Débloque-moi`,
+    title: `${t.profile.title.replace(/^[^\s]+\s+/, "")} — BacUp`,
   };
 }
 
@@ -119,7 +119,7 @@ export default async function ProfilePage() {
         </dl>
       </section>
 
-      {/* Crédits Débloque-moi */}
+      {/* Crédits BacUp */}
       <section className="mt-5 rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-emerald-50 p-5 shadow-sm">
         <div className="flex items-start justify-between gap-3">
           <div>

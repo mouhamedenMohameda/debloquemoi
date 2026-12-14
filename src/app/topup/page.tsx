@@ -16,7 +16,7 @@ import { whatsappContactUrl } from "@/lib/contact";
 
 export async function generateMetadata() {
   const { locale } = await getTranslationsServer();
-  return { title: `${locale === "ar" ? "شحن الرصيد" : "Recharger"} — Débloque-moi` };
+  return { title: `${locale === "ar" ? "شحن الرصيد" : "Recharger"} — BacUp` };
 }
 
 // Numéros de paiement
@@ -45,7 +45,7 @@ function fmtDate(iso: string | null, locale: string): string {
 
 const STATUS = {
   pending: { Icon: ClockCountdown, cls: "bg-sun/20 text-amber-700" },
-  approved: { Icon: CheckCircle, cls: "bg-brand-2/15 text-teal-700" },
+  approved: { Icon: CheckCircle, cls: "bg-brand-2/15 text-green-800" },
   rejected: { Icon: XCircle, cls: "bg-rose/10 text-rose" },
 } as const;
 
@@ -79,7 +79,7 @@ export default async function TopupPage() {
   return (
     <main className="mx-auto max-w-2xl px-4 py-6 sm:py-10">
       {/* Solde */}
-      <section className="bg-brand-grad fade-up relative overflow-hidden rounded-[2rem] px-6 py-7 text-white shadow-[0_30px_60px_-30px_rgba(91,77,255,0.9)]">
+      <section className="bg-brand-grad fade-up relative overflow-hidden rounded-[2rem] px-6 py-7 text-white shadow-[0_30px_60px_-30px_rgba(194, 65, 12,0.9)]">
         <div aria-hidden className="absolute -top-16 -end-12 h-48 w-48 rounded-full bg-white/15 blur-2xl" />
         <div className="relative flex items-center gap-4">
           <span className="icon-tile h-14 w-14 bg-white/20">

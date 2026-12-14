@@ -8,7 +8,7 @@ import { ChangePasswordForm } from "./ChangePasswordForm";
 
 export async function generateMetadata() {
   const { locale } = await getTranslationsServer();
-  return { title: `${locale === "ar" ? "كلمة مرور جديدة" : "Nouveau mot de passe"} — Débloque-moi` };
+  return { title: `${locale === "ar" ? "كلمة مرور جديدة" : "Nouveau mot de passe"} — BacUp` };
 }
 
 export default async function ChangePasswordPage() {

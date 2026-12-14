@@ -12,7 +12,7 @@ import { GuestBar } from "@/components/GuestBar";
 import { BacClient } from "./BacClient";
 
 export const metadata = {
-  title: "Débloque-moi · Mes annales",
+  title: "BacUp · Mes annales",
 };
 
 export default async function BacPage() {

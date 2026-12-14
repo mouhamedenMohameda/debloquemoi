@@ -231,7 +231,7 @@ export function BacClient({
   if (!filiere || changingFiliere) {
     return (
       <main className="mx-auto max-w-md px-4 py-14 text-center">
-        <span className="float-y bg-brand-grad mx-auto flex h-16 w-16 items-center justify-center rounded-[1.4rem] text-white shadow-[0_16px_32px_-12px_rgba(91,77,255,0.75)]">
+        <span className="float-y bg-brand-grad mx-auto flex h-16 w-16 items-center justify-center rounded-[1.4rem] text-white shadow-[0_16px_32px_-12px_rgba(194, 65, 12,0.75)]">
           <GraduationCap size={32} weight="fill" />
         </span>
         <h1 className="font-display mt-5 text-[1.7rem] font-extrabold text-ink">
@@ -252,7 +252,7 @@ export function BacClient({
                 ].join(" ")}
               >
                 <span
-                  className={`icon-tile h-14 w-14 ${f === "C" ? "bg-brand/10 text-brand" : "bg-brand-2/15 text-teal-600"}`}
+                  className={`icon-tile h-14 w-14 ${f === "C" ? "bg-brand/10 text-brand" : "bg-brand-2/15 text-green-700"}`}
                 >
                   <Ico size={28} weight="duotone" />
                 </span>
@@ -314,7 +314,7 @@ export function BacClient({
           onClick={() => (guest ? setGuestCta("photo") : fileRef.current?.click())}
           className="press group relative flex w-full cursor-pointer flex-col items-center gap-3 overflow-hidden rounded-[1.4rem] border-2 border-dashed border-brand/25 bg-brand/[0.04] px-4 py-8 hover:border-brand/45 hover:bg-brand/[0.07] disabled:cursor-wait"
         >
-          <span className="bg-brand-grad flex h-16 w-16 items-center justify-center rounded-full text-white shadow-[0_14px_30px_-12px_rgba(91,77,255,0.85)] transition-transform duration-300 group-hover:scale-105">
+          <span className="bg-brand-grad flex h-16 w-16 items-center justify-center rounded-full text-white shadow-[0_14px_30px_-12px_rgba(194, 65, 12,0.85)] transition-transform duration-300 group-hover:scale-105">
             {busy === "ocr" ? (
               <span className="spinner h-7 w-7 rounded-full border-[3px] border-white/40 border-t-white" />
             ) : (
@@ -341,7 +341,7 @@ export function BacClient({
             rows={text ? 7 : 3}
             dir="auto"
             placeholder={ar ? "الصق نص التمرين هنا…" : "Colle l'énoncé ici…"}
-            className="w-full resize-none rounded-[1.1rem] border-[1.5px] border-transparent bg-[#f1f0f8] p-4 pb-16 text-[15px] text-ink outline-none transition focus:border-brand/50 focus:bg-white focus:shadow-[0_0_0_5px_rgba(91,77,255,0.1)]"
+            className="w-full resize-none rounded-[1.1rem] border-[1.5px] border-transparent bg-[#f6eee3] p-4 pb-16 text-[15px] text-ink outline-none transition focus:border-brand/50 focus:bg-white focus:shadow-[0_0_0_5px_rgba(194, 65, 12,0.1)]"
           />
           <button
             disabled={busy !== null || text.trim().length < 10}
@@ -398,7 +398,7 @@ export function BacClient({
                 {(result.notions?.length ?? 0) > 0 && (
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {result.notions!.map((n) => (
-                      <span key={n.notion_id} className="pill bg-[#f1f0f8] !font-semibold text-ink">
+                      <span key={n.notion_id} className="pill bg-[#f6eee3] !font-semibold text-ink">
                         <Tag size={13} weight="fill" className="text-brand" />
                         {n.label}
                       </span>
@@ -410,7 +410,7 @@ export function BacClient({
               {result.exercise && (
                 <div className="surface overflow-hidden !border-brand-2/30 p-5">
                   <div className="flex items-start gap-3">
-                    <span className="icon-tile h-11 w-11 bg-brand-2/15 text-teal-600">
+                    <span className="icon-tile h-11 w-11 bg-brand-2/15 text-green-700">
                       <SealCheck size={24} weight="fill" />
                     </span>
                     <div className="min-w-0">
@@ -426,7 +426,7 @@ export function BacClient({
                     <>
                       <button
                         onClick={() => setShowCorrection((v) => !v)}
-                        className="press mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full bg-brand-2 px-4 py-2.5 text-sm font-bold text-white shadow-[0_10px_22px_-10px_rgba(0,194,168,0.9)]"
+                        className="press mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full bg-brand-2 px-4 py-2.5 text-sm font-bold text-white shadow-[0_10px_22px_-10px_rgba(21, 127, 59,0.9)]"
                       >
                         {showCorrection ? <EyeSlash size={17} weight="bold" /> : <Eye size={17} weight="bold" />}
                         {showCorrection
@@ -434,7 +434,7 @@ export function BacClient({
                           : ar ? "عرض التصحيح" : "Voir la correction"}
                       </button>
                       {showCorrection && (
-                        <div className="animate-in mt-4 rounded-2xl bg-[#f6f5fb] p-4">
+                        <div className="animate-in mt-4 rounded-2xl bg-[#fff8ef] p-4">
                           <MathText text={result.exercise.correction} />
                         </div>
                       )}
@@ -476,7 +476,7 @@ export function BacClient({
           {/* Passer aux indices */}
           <button
             onClick={goToHints}
-            className="press group flex w-full cursor-pointer items-center gap-4 rounded-[1.75rem] bg-ink p-4 text-start text-white shadow-[0_20px_40px_-20px_rgba(20,19,43,0.7)]"
+            className="press group flex w-full cursor-pointer items-center gap-4 rounded-[1.75rem] bg-ink p-4 text-start text-white shadow-[0_20px_40px_-20px_rgba(27, 27, 31,0.7)]"
           >
             <span className="icon-tile h-12 w-12 bg-sun text-ink">
               <Lightbulb size={26} weight="fill" />
@@ -521,7 +521,7 @@ function StatusCard({
 /** Fonctions IA (photo, indices) réservées aux comptes : invitation à en demander un. */
 function GuestCta({ ar }: { ar: boolean }) {
   return (
-    <div className="animate-in mt-4 rounded-[1.4rem] bg-ink p-5 text-white shadow-[0_20px_40px_-20px_rgba(20,19,43,0.7)]">
+    <div className="animate-in mt-4 rounded-[1.4rem] bg-ink p-5 text-white shadow-[0_20px_40px_-20px_rgba(27, 27, 31,0.7)]">
       <p className="font-display text-lg font-bold">
         {ar ? "قراءة الصور والتصحيح بالذكاء الاصطناعي" : "Photo et correction par l'IA"}
       </p>

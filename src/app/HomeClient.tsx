@@ -41,7 +41,7 @@ const LEVEL_ICON: Record<HintLevel, { Icon: Icon; tint: string }> = {
   1: { Icon: Lightbulb, tint: "bg-sun/20 text-amber-600" },
   2: { Icon: MagnifyingGlass, tint: "bg-sky-500/10 text-sky-600" },
   3: { Icon: PencilSimple, tint: "bg-brand/10 text-brand" },
-  4: { Icon: BookOpen, tint: "bg-brand-2/15 text-teal-600" },
+  4: { Icon: BookOpen, tint: "bg-brand-2/15 text-green-700" },
 };
 
 // KaTeX + Markdown ne se chargent qu'au moment d'afficher un indice : l'accueil
@@ -140,7 +140,7 @@ function relativeTime(t: number, tHome: any, locale: string): string {
 
 type HomeClientProps = {
   userId: number;
-  /** Crédits Débloque-moi (1 crédit = 1 correction ou 1 photo). */
+  /** Crédits BacUp (1 crédit = 1 correction ou 1 photo). */
   credits: number;
 };
 
@@ -953,7 +953,7 @@ export default function HomeClient({
                   aria-selected={mode === "correct"}
                   className={`press flex cursor-pointer items-center justify-center gap-2 rounded-[0.95rem] px-2 py-2.5 text-[13px] font-bold ${
                     mode === "correct"
-                      ? "bg-white text-brand shadow-[0_2px_10px_-4px_rgba(20,19,43,0.25)]"
+                      ? "bg-white text-brand shadow-[0_2px_10px_-4px_rgba(27, 27, 31,0.25)]"
                       : "text-muted hover:text-ink"
                   }`}
                 >
@@ -975,7 +975,7 @@ export default function HomeClient({
                   aria-selected={mode === "explain"}
                   className={`press flex cursor-pointer items-center justify-center gap-2 rounded-[0.95rem] px-2 py-2.5 text-[13px] font-bold ${
                     mode === "explain"
-                      ? "bg-white text-amber-600 shadow-[0_2px_10px_-4px_rgba(20,19,43,0.25)]"
+                      ? "bg-white text-amber-600 shadow-[0_2px_10px_-4px_rgba(27, 27, 31,0.25)]"
                       : "text-muted hover:text-ink"
                   }`}
                 >
@@ -1012,7 +1012,7 @@ export default function HomeClient({
                     rows={4}
                     aria-label={t.home.fieldExercise}
                     placeholder={locale === "ar" ? "نص التمرين…" : "Énoncé de l'exercice…"}
-                    className="w-full resize-y rounded-[1.2rem] border-[1.5px] border-transparent bg-[#f1f0f8] p-4 ps-11 text-[15px] leading-relaxed text-ink outline-none transition focus:border-brand/50 focus:bg-white focus:shadow-[0_0_0_5px_rgba(91,77,255,0.1)]"
+                    className="w-full resize-y rounded-[1.2rem] border-[1.5px] border-transparent bg-[#f6eee3] p-4 ps-11 text-[15px] leading-relaxed text-ink outline-none transition focus:border-brand/50 focus:bg-white focus:shadow-[0_0_0_5px_rgba(194, 65, 12,0.1)]"
                   />
                 </div>
 
@@ -1218,7 +1218,7 @@ export default function HomeClient({
                         ? (locale === "ar" ? "أو اكتب تفصيلاً حراً" : "Ou tape une précision libre")
                         : t.home.focusPlaceholder
                     }
-                    className="w-full rounded-[0.9rem] border-[1.5px] border-transparent bg-[#f1f0f8] px-3.5 py-2.5 text-[13px] text-ink outline-none transition focus:border-brand/50 focus:bg-white"
+                    className="w-full rounded-[0.9rem] border-[1.5px] border-transparent bg-[#f6eee3] px-3.5 py-2.5 text-[13px] text-ink outline-none transition focus:border-brand/50 focus:bg-white"
                   />
                 </div>
               )}
@@ -1386,7 +1386,7 @@ export default function HomeClient({
             {/* Case A: Empty Workspace -> ShowGuided Visual Onboarding */}
             {groups.length === 0 && (
               <div className="surface flex flex-col items-center px-5 py-10 text-center sm:py-14">
-                <span className="float-y bg-brand-grad flex h-20 w-20 items-center justify-center rounded-[1.6rem] text-white shadow-[0_20px_40px_-16px_rgba(91,77,255,0.8)]">
+                <span className="float-y bg-brand-grad flex h-20 w-20 items-center justify-center rounded-[1.6rem] text-white shadow-[0_20px_40px_-16px_rgba(194, 65, 12,0.8)]">
                   <Lightbulb size={40} weight="fill" />
                 </span>
                 <h2 className="font-display mt-6 text-2xl font-extrabold text-ink">
@@ -1397,7 +1397,7 @@ export default function HomeClient({
                     [
                       { Icon: BookBookmark, fr: "Chapitre", ar: "الدرس", tint: "bg-brand/10 text-brand" },
                       { Icon: Camera, fr: "Photo ou texte", ar: "صورة أو نص", tint: "bg-sky-500/10 text-sky-600" },
-                      { Icon: Sparkle, fr: "Correction", ar: "التصحيح", tint: "bg-brand-2/15 text-teal-600" },
+                      { Icon: Sparkle, fr: "Correction", ar: "التصحيح", tint: "bg-brand-2/15 text-green-700" },
                     ] as const
                   ).map(({ Icon: StepIcon, fr, ar, tint }, i) => (
                     <li key={fr} className="flex flex-col items-center gap-2.5">
@@ -1487,7 +1487,7 @@ export default function HomeClient({
                                         ? "سبق توليد هذا الجواب: لم يُستدعَ الذكاء الاصطناعي ولم يُخصم شيء."
                                         : "Réponse déjà générée : aucun appel à l'IA, rien n'a été débité."
                                     }
-                                    className="pill shrink-0 bg-brand-2/15 !text-[11px] text-teal-700"
+                                    className="pill shrink-0 bg-brand-2/15 !text-[11px] text-green-800"
                                   >
                                     <Recycle size={13} weight="bold" /> {locale === "ar" ? "مجاني" : "Gratuite"}
                                   </span>
@@ -1635,8 +1635,8 @@ function Chip({
       onClick={onClick}
       className={`press inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${
         active
-          ? "bg-ink text-white shadow-[0_6px_14px_-6px_rgba(20,19,43,0.6)]"
-          : "bg-[#f1f0f8] text-ink hover:bg-ink/10"
+          ? "bg-ink text-white shadow-[0_6px_14px_-6px_rgba(27, 27, 31,0.6)]"
+          : "bg-[#f6eee3] text-ink hover:bg-ink/10"
       }`}
     >
       {children}
@@ -1836,7 +1836,7 @@ function ImagePreviewList({
         </div>
       )}
       {!ocrLoading && ocrUsage && count > 0 && (
-        <div className="flex items-center justify-between gap-2 rounded-[1rem] bg-brand-2/10 px-3 py-2 text-xs text-teal-700">
+        <div className="flex items-center justify-between gap-2 rounded-[1rem] bg-brand-2/10 px-3 py-2 text-xs text-green-800">
           <span className="flex items-center gap-1.5 font-bold">
             <CheckCircle size={16} weight="fill" />
             {count}

@@ -1,4 +1,4 @@
-# Débloque-moi — Bac Mauritanie
+# BacUp — Bac Mauritanie
 
 MVP d'une app qui aide les bacheliers mauritaniens en leur donnant des **indices progressifs** sur leurs exercices, sans donner la réponse trop vite.
 

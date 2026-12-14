@@ -134,7 +134,7 @@ export function UserRow({ user }: { user: AdminUserSummary }) {
           <div className="flex items-end gap-2">
             <label className="block flex-1">
               <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                Crédits Débloque-moi (signé)
+                Crédits BacUp (signé)
               </span>
               <input
                 type="number"
