@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 
-import { AuthApiError, creditsMe, me } from "@/lib/auth-api";
+import { AuthApiError, creditsMe } from "@/lib/auth-api";
 import { betaMode, hasBetaAccess } from "@/lib/guided-chat";
-import { betaMode as bacBlancMode, hasBetaAccess as bacBlancAccess } from "@/lib/bac-blanc";
+import { betaMode as bacBlancMode } from "@/lib/bac-blanc";
+import { accesBacBlanc, chapitresVisibles, profilBacBlanc, resumeChapitre } from "@/lib/bac-blanc-acces";
 import { getJwt, getSession } from "@/lib/session";
 import HomeClient from "./HomeClient";
 
@@ -24,30 +25,19 @@ export default async function Page() {
       })
     : null;
 
-  // Bêtas « Réponse guidée » et « Bac blanc quotidien » : coupées par défaut ;
-  // en mode « admin », on lit le profil (une seule fois pour les deux).
-  let isAdminCache: boolean | null = null;
-  const estAdmin = async () => {
-    if (isAdminCache === null) {
-      isAdminCache = jwt
-        ? await me(jwt)
-            .then((r) => !!r.user.is_admin)
-            .catch(() => false)
-        : false;
-    }
-    return isAdminCache;
-  };
+  // Bêta « Réponse guidée » : coupée par défaut ; en mode « admin », on lit le profil.
+  // Bac blanc du jour : on lit aussi la série pour proposer les bons chapitres.
+  // Le profil n'est lu qu'une fois, et seulement si l'une des deux le demande.
+  const besoinProfil = betaMode() === "admin" || bacBlancMode() !== "off";
+  const profil = besoinProfil ? await profilBacBlanc(jwt) : null;
+  const isAdmin = profil?.isAdmin ?? false;
 
-  let guidedBeta = false;
-  if (betaMode() !== "off") {
-    const isAdmin = betaMode() === "admin" ? await estAdmin() : false;
-    guidedBeta = hasBetaAccess({ userId: session.user_id, isAdmin });
-  }
+  const guidedBeta = betaMode() !== "off" && hasBetaAccess({ userId: session.user_id, isAdmin });
 
-  let bacBlancBeta = false;
-  if (bacBlancMode() !== "off") {
-    const isAdmin = bacBlancMode() === "admin" ? await estAdmin() : false;
-    bacBlancBeta = bacBlancAccess({ userId: session.user_id, isAdmin });
+  let bacBlanc: { chapitres: ReturnType<typeof resumeChapitre>[]; filiere: string | null } | null = null;
+  if (accesBacBlanc(session.user_id, isAdmin)) {
+    const filiere = profil?.filiere ?? null;
+    bacBlanc = { chapitres: (await chapitresVisibles(filiere)).map(resumeChapitre), filiere };
   }
 
   return (
@@ -55,7 +45,7 @@ export default async function Page() {
       userId={session.user_id}
       credits={creditsRes?.dm_credits ?? 0}
       guidedBeta={guidedBeta}
-      bacBlancBeta={bacBlancBeta}
+      bacBlanc={bacBlanc}
     />
   );
 }

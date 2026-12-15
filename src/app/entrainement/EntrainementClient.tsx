@@ -19,17 +19,21 @@ import { useEffect, useMemo, useState } from "react";
 import { MathText } from "@/components/MathText";
 import {
   ajouterJours,
+  chapitreConseille,
   ecritsDus,
   enregistrerAutocorrection,
   erreursQuiReviennent,
   etatInitial,
   jourDe,
   melanger,
+  questionEntretien,
   repondre,
+  repondreEntretien,
   resumeSemaine,
   rngDepuis,
   scoreMaitrise,
   seanceDuJour,
+  serieDeJours,
   serieEcriteDuJour,
   texteResumeParent,
   totalBareme,
@@ -39,28 +43,9 @@ import {
   type Qcm,
   type ReponseQcm,
 } from "@/lib/bac-blanc";
+import { chargerChapitre, chargerEtats, sauverChapitre, sauverEtats, type Etats } from "@/lib/bac-blanc-stockage";
 
-type Etats = Record<string, EtatChapitre>;
-type Vue = "accueil" | "seance" | "ecrits" | "progres";
-
-const cle = (userId: number) => `bacup.bacblanc.v1.${userId}`;
-
-function charger(userId: number): Etats {
-  try {
-    const brut = window.localStorage.getItem(cle(userId));
-    return brut ? (JSON.parse(brut) as Etats) : {};
-  } catch {
-    return {};
-  }
-}
-
-function sauver(userId: number, etats: Etats) {
-  try {
-    window.localStorage.setItem(cle(userId), JSON.stringify(etats));
-  } catch {
-    /* stockage plein ou indisponible : la séance reste en mémoire */
-  }
-}
+type Vue = "accueil" | "seance" | "ecrits" | "progres" | "entretien";
 
 export default function EntrainementClient({
   userId,
@@ -73,16 +58,16 @@ export default function EntrainementClient({
   apercu: boolean;
 }) {
   const [etats, setEtats] = useState<Etats | null>(null);
-  const [chapitreId, setChapitreId] = useState(chapitres[0]?.id ?? "");
+  const [chapitreId, setChapitreId] = useState<string | null>(null);
   const [vue, setVue] = useState<Vue>("accueil");
   const jour = useMemo(() => jourDe(new Date()), []);
 
   useEffect(() => {
-    setEtats(charger(userId));
+    setEtats(chargerEtats(userId));
+    setChapitreId(chargerChapitre(userId));
   }, [userId]);
 
-  const ch = chapitres.find((c) => c.id === chapitreId) ?? chapitres[0];
-  if (!ch) {
+  if (chapitres.length === 0) {
     return (
       <main className="mx-auto max-w-xl px-4 py-16 text-center text-slate-600">
         Aucune question n&apos;est encore prête.
@@ -93,12 +78,18 @@ export default function EntrainementClient({
     return <main className="mx-auto max-w-xl px-4 py-16 text-center text-slate-500">Chargement…</main>;
   }
 
-  const etat = etats[ch.id] ?? etatInitial(ch.id);
-  const maj = (e: EtatChapitre) => {
-    const suivants = { ...etats, [ch.id]: e };
+  const ch = chapitres.find((c) => c.id === chapitreId);
+  const majChapitre = (id: string, e: EtatChapitre) => {
+    const suivants = { ...etats, [id]: e };
     setEtats(suivants);
-    sauver(userId, suivants);
+    sauverEtats(userId, suivants);
   };
+  const choisir = (id: string) => {
+    sauverChapitre(userId, id);
+    setChapitreId(id);
+    setVue("accueil");
+  };
+  const entretien = ch ? questionEntretien(etats, chapitres, ch.id, jour) : null;
 
   return (
     <main className="mx-auto max-w-xl px-4 pb-16 pt-6">
@@ -115,92 +106,255 @@ export default function EntrainementClient({
         </p>
       )}
 
-      {vue === "accueil" && (
-        <Accueil
-          chapitres={chapitres}
-          etats={etats}
-          jour={jour}
-          choisir={(id, v) => {
-            setChapitreId(id);
-            setVue(v);
-          }}
-        />
+      {!ch ? (
+        <ChoixChapitre chapitres={chapitres} etats={etats} choisir={choisir} />
+      ) : (
+        <>
+          {vue === "accueil" && (
+            <Accueil
+              ch={ch}
+              chapitres={chapitres}
+              etats={etats}
+              jour={jour}
+              entretien={entretien}
+              ouvrir={setVue}
+              choisir={choisir}
+            />
+          )}
+          {vue === "seance" && (
+            <SeanceVue
+              ch={ch}
+              etat={etats[ch.id] ?? etatInitial(ch.id)}
+              jour={jour}
+              maj={(e) => majChapitre(ch.id, e)}
+              retour={() => setVue("accueil")}
+            />
+          )}
+          {vue === "ecrits" && (
+            <EcritsVue
+              ch={ch}
+              etat={etats[ch.id] ?? etatInitial(ch.id)}
+              jour={jour}
+              maj={(e) => majChapitre(ch.id, e)}
+              retour={() => setVue("accueil")}
+            />
+          )}
+          {vue === "progres" && (
+            <ProgresVue ch={ch} etat={etats[ch.id] ?? etatInitial(ch.id)} jour={jour} retour={() => setVue("accueil")} />
+          )}
+          {vue === "entretien" && entretien && (
+            <EntretienVue
+              entretien={entretien}
+              chapitres={chapitres}
+              etats={etats}
+              jour={jour}
+              majChapitre={majChapitre}
+              retour={() => setVue("accueil")}
+            />
+          )}
+        </>
       )}
-      {vue === "seance" && <SeanceVue ch={ch} etat={etat} jour={jour} maj={maj} retour={() => setVue("accueil")} />}
-      {vue === "ecrits" && <EcritsVue ch={ch} etat={etat} jour={jour} maj={maj} retour={() => setVue("accueil")} />}
-      {vue === "progres" && <ProgresVue ch={ch} etat={etat} jour={jour} retour={() => setVue("accueil")} />}
     </main>
   );
 }
 
-// ─── Accueil : un bloc par chapitre ─────────────────────────────────────
+// ─── Choix du chapitre (premier passage) ────────────────────────────────
 
-function Accueil({
+function ChoixChapitre({
   chapitres,
   etats,
-  jour,
   choisir,
 }: {
   chapitres: ChapitreBanque[];
   etats: Etats;
-  jour: string;
-  choisir: (id: string, v: Vue) => void;
+  choisir: (id: string) => void;
 }) {
+  const conseille = chapitreConseille(chapitres);
+  return (
+    <div className="mt-5">
+      <p className="text-sm text-slate-600">
+        Chaque jour : 3 questions sur ton chapitre, du cours jusqu&apos;aux vraies questions du bac. Tous les 2 jours :
+        3 exercices à faire sur papier, que tu corriges toi-même avec le barème.
+      </p>
+      <p className="mt-4 text-sm font-bold text-slate-900">Sur quel chapitre veux-tu t&apos;entraîner ?</p>
+      <p className="text-xs text-slate-500">Tu pourras changer à tout moment, ta progression est gardée.</p>
+      <div className="mt-3 grid gap-2">
+        {chapitres.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => choisir(c.id)}
+            className="press rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm hover:border-indigo-300"
+          >
+            <span className="block text-base font-bold text-slate-900">{c.nom}</span>
+            <span className="text-xs font-semibold text-slate-500">
+              {etats[c.id]
+                ? `Niveau ${etats[c.id].niveau} sur 5`
+                : c.id === conseille?.id
+                  ? `Conseillé en ce moment · bac ${c.series}`
+                  : `Bac ${c.series}`}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Accueil du chapitre choisi ─────────────────────────────────────────
+
+function Accueil({
+  ch,
+  chapitres,
+  etats,
+  jour,
+  entretien,
+  ouvrir,
+  choisir,
+}: {
+  ch: ChapitreBanque;
+  chapitres: ChapitreBanque[];
+  etats: Etats;
+  jour: string;
+  entretien: ReturnType<typeof questionEntretien>;
+  ouvrir: (v: Vue) => void;
+  choisir: (id: string) => void;
+}) {
+  const e = etats[ch.id] ?? etatInitial(ch.id);
+  const seance = e.seances.find((s) => s.jour === jour);
+  const faite = !!seance?.terminee && seance.reponses.length >= seance.qcmIds.length + seance.rappelIds.length;
+  const serie = e.ecrits.find((s) => s.jour === jour);
+  const papierDu = ecritsDus(e, jour) || (!!serie && serie.note === undefined);
+  const jours = serieDeJours(etats, jour);
+  const autres = chapitres.filter((c) => c.id !== ch.id);
+  const chEntretien = entretien ? chapitres.find((c) => c.id === entretien.chapitre) : undefined;
+
   return (
     <div className="mt-5 space-y-4">
-      <p className="text-sm text-slate-600">
-        Chaque jour : 3 questions par chapitre, de plus en plus difficiles. Tous les 2 jours : 3 exercices à faire sur
-        papier, que tu corriges toi-même avec le barème.
-      </p>
-      {chapitres.map((ch) => {
-        const e = etats[ch.id] ?? etatInitial(ch.id);
-        const seance = e.seances.find((s) => s.jour === jour);
-        const faite = !!seance?.terminee && seance.reponses.length >= seance.qcmIds.length + seance.rappelIds.length;
-        const serie = e.ecrits.find((s) => s.jour === jour);
-        const papierDu = ecritsDus(e, jour) || (!!serie && serie.note === undefined);
-        return (
-          <section key={ch.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="text-lg font-bold text-slate-900">{ch.nom}</h2>
-              <span className="text-xs font-semibold text-slate-500">Maîtrise {scoreMaitrise(e)}/100</span>
-            </div>
-            <p className="text-sm text-slate-600">
-              {e.niveau5Valide
-                ? "Chapitre validé jusqu'au niveau 5. On continue pour l'entretenir."
-                : `Niveau ${e.niveau} sur 5 : ${ch.niveaux[e.niveau].titre}`}
-            </p>
-            <Barre niveau={e.niveau} valide={e.niveau5Valide} />
-            <div className="mt-3 grid gap-2">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold text-slate-900">{ch.nom}</h2>
+          <span className="text-xs font-semibold text-slate-500">Maîtrise {scoreMaitrise(e)}/100</span>
+        </div>
+        <p className="text-sm text-slate-600">
+          {e.niveau5Valide
+            ? "Chapitre validé jusqu'au niveau 5. On continue pour l'entretenir."
+            : `Niveau ${e.niveau} sur 5 : ${ch.niveaux[e.niveau].titre}`}
+          {jours > 0 && ` · ${jours} jour${jours > 1 ? "s" : ""} d'affilée`}
+        </p>
+        <Barre niveau={e.niveau} valide={e.niveau5Valide} />
+        <div className="mt-3 grid gap-2">
+          <button
+            type="button"
+            onClick={() => ouvrir("seance")}
+            className="press rounded-xl bg-indigo-600 px-3 py-2.5 text-sm font-bold text-white"
+          >
+            {faite ? "Revoir la séance du jour ✓" : seance ? "Reprendre la séance du jour" : "Commencer les 3 questions du jour"}
+          </button>
+          {ch.exercices.length > 0 && (
+            <button
+              type="button"
+              onClick={() => ouvrir("ecrits")}
+              className={`press rounded-xl border px-3 py-2.5 text-sm font-bold ${
+                papierDu ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-200 text-slate-700"
+              }`}
+            >
+              {papierDu ? "3 exercices sur papier à faire" : "Exercices sur papier (prochains dans 2 jours)"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => ouvrir("progres")}
+            className="press rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold text-slate-700"
+          >
+            Ma progression et le résumé pour les parents
+          </button>
+        </div>
+      </section>
+
+      {entretien && chEntretien && (
+        <section className="rounded-2xl border border-violet-200 bg-violet-50 p-4">
+          <p className="text-sm font-bold text-violet-900">Pour ne pas oublier : {chEntretien.nom}</p>
+          <p className="text-xs text-violet-800">
+            {entretien.reponse
+              ? entretien.reponse.juste
+                ? "Question du jour faite, bonne réponse."
+                : "Question du jour faite. Elle reviendra dans 2 jours."
+              : "Une question d'un chapitre déjà travaillé, pour garder la main."}
+          </p>
+          <button
+            type="button"
+            onClick={() => ouvrir("entretien")}
+            className="press mt-2 w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-sm font-bold text-violet-900"
+          >
+            {entretien.reponse ? "Revoir la question" : "Répondre à 1 question"}
+          </button>
+        </section>
+      )}
+
+      {autres.length > 0 && (
+        <section>
+          <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Changer de chapitre</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {autres.map((c) => (
               <button
+                key={c.id}
                 type="button"
-                onClick={() => choisir(ch.id, "seance")}
-                className="press rounded-xl bg-indigo-600 px-3 py-2.5 text-sm font-bold text-white"
+                onClick={() => choisir(c.id)}
+                className="press rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm font-bold text-slate-800"
               >
-                {faite ? "Revoir la séance du jour ✓" : seance ? "Reprendre la séance du jour" : "Commencer les 3 questions du jour"}
+                {c.nom}
+                <span className="block text-[11px] font-semibold text-slate-500">
+                  {etats[c.id] ? `Niveau ${etats[c.id].niveau} sur 5, progression gardée` : "Pas encore commencé"}
+                </span>
               </button>
-              {ch.exercices.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => choisir(ch.id, "ecrits")}
-                  className={`press rounded-xl border px-3 py-2.5 text-sm font-bold ${
-                    papierDu ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-200 text-slate-700"
-                  }`}
-                >
-                  {papierDu ? "3 exercices sur papier à faire" : "Exercices sur papier (prochains dans 2 jours)"}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => choisir(ch.id, "progres")}
-                className="press rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold text-slate-700"
-              >
-                Ma progression et le résumé pour les parents
-              </button>
-            </div>
-          </section>
-        );
-      })}
+            ))}
+          </div>
+        </section>
+      )}
       <p className="text-xs text-slate-500">Ta progression est gardée sur cet appareil.</p>
+    </div>
+  );
+}
+
+// ─── Question d'entretien (autre chapitre) ──────────────────────────────
+
+function EntretienVue({
+  entretien,
+  chapitres,
+  etats,
+  jour,
+  majChapitre,
+  retour,
+}: {
+  entretien: NonNullable<ReturnType<typeof questionEntretien>>;
+  chapitres: ChapitreBanque[];
+  etats: Etats;
+  jour: string;
+  majChapitre: (id: string, e: EtatChapitre) => void;
+  retour: () => void;
+}) {
+  const ch = chapitres.find((c) => c.id === entretien.chapitre);
+  const q = ch?.qcm.find((x) => x.id === entretien.qcmId);
+  if (!ch || !q) return null;
+  const etat = etats[ch.id] ?? etatInitial(ch.id);
+  return (
+    <div className="mt-4">
+      <button type="button" onClick={retour} className="text-sm font-semibold text-indigo-600 hover:underline">
+        ← Retour
+      </button>
+      <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Pour ne pas oublier : {ch.nom}</p>
+      <Question
+        q={q}
+        ch={ch}
+        jour={jour}
+        numero={1}
+        total={1}
+        rappel
+        reponse={entretien.reponse}
+        repondre={(texte) => majChapitre(ch.id, repondreEntretien(etat, ch, jour, q.id, texte).etat)}
+        suivant={retour}
+      />
     </div>
   );
 }

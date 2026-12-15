@@ -1,9 +1,9 @@
 /**
  * Banque « bac blanc quotidien » : Nombres complexes (bac C et D).
  *
- * À RELIRE avant de montrer aux élèves : passer `relu: true` sur chaque QCM
- * et chaque exercice vérifié. La page /admin/qcm affiche tout avec le rendu
- * des formules. Le premier choix de chaque QCM est le bon (l'ordre est
+ * Banque DE DÉPART : recopiée sur le serveur (BAC_BLANC_DIR) au premier
+ * enregistrement dans /admin/qcm, puis relue et modifiée depuis l'admin.
+ * Modifier ce fichier ne change plus rien une fois la banque recopiée. Le premier choix de chaque QCM est le bon (l'ordre est
  * mélangé à l'affichage) ; chaque mauvais choix nomme l'erreur qu'il piège.
  *
  * Niveau 4 : questions des annales de bac D ; niveau 5 : annales de bac C.
@@ -16,6 +16,7 @@ export const COMPLEXES: ChapitreBanque = {
   id: "complexes",
   nom: "Nombres complexes",
   series: "C et D",
+  filieres: ["C", "D"],
   niveaux: {
     1: { titre: "Cours", description: "Forme algébrique, module, argument, forme exponentielle, Moivre." },
     2: { titre: "Méthode", description: "Choisir la bonne méthode avant de calculer." },

@@ -11,6 +11,7 @@ import {
   Gift,
   UserCircle,
   ShieldCheck,
+  Target,
   type Icon,
 } from "@phosphor-icons/react";
 
@@ -30,10 +31,13 @@ export function NavBar({
   labels,
   isAdmin,
   adminLabel,
+  entrainementLabel = null,
 }: {
   labels: Record<string, string>;
   isAdmin: boolean;
   adminLabel: string;
+  /** Libellé de l'onglet « Entraînement » (bac blanc du jour), ou null s'il est caché. */
+  entrainementLabel?: string | null;
 }) {
   const pathname = usePathname() ?? "/";
   // Le dock mobile est rendu dans <body> : à l'intérieur du header, le
@@ -44,6 +48,7 @@ export function NavBar({
 
   const items: NavItem[] = [
     { href: "/", label: labels["/"], icon: House },
+    ...(entrainementLabel ? [{ href: "/entrainement", label: entrainementLabel, icon: Target }] : []),
     { href: "/bac", label: labels["/bac"], icon: BookOpenText },
     { href: "/topup", label: labels["/topup"], icon: Wallet },
     { href: "/referrals", label: labels["/referrals"], icon: Gift },

@@ -51,9 +51,23 @@ if [ -f "$ENV_FILE" ]; then
   echo "[backup] .env.local → $ENV_DEST"
 fi
 
+# ── Banque du bac blanc du jour (chapitres et questions modifiés dans l'admin) ─
+BAC_BLANC_DIR_CONF=""
+if [ -f "$ENV_FILE" ]; then
+  BAC_BLANC_DIR_CONF=$(grep -E '^BAC_BLANC_DIR=' "$ENV_FILE" | tail -n 1 | cut -d= -f2- | tr -d '"' || true)
+fi
+BAC_BLANC_DIR="${BAC_BLANC_DIR_CONF:-/opt/debloquemoi-data/bac-blanc}"
+if [ -d "$BAC_BLANC_DIR" ]; then
+  BB_DEST="$BACKUP_DIR/bac-blanc-$TS.tar.gz"
+  tar -czf "$BB_DEST" -C "$BAC_BLANC_DIR" .
+  chmod 600 "$BB_DEST"
+  echo "[backup] banque bac blanc → $BB_DEST"
+fi
+
 # ── Rotation : garde les N plus récents ────────────────────────────────────
 ls -1t "$BACKUP_DIR"/debloquemoi-*.db  2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
 ls -1t "$BACKUP_DIR"/env-*.txt         2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
+ls -1t "$BACKUP_DIR"/bac-blanc-*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
 
 SIZE=$(du -h "$DB_DEST" | cut -f1)
 COUNT=$(ls -1 "$BACKUP_DIR"/debloquemoi-*.db 2>/dev/null | wc -l | tr -d ' ')

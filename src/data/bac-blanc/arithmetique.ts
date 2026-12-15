@@ -1,9 +1,9 @@
 /**
  * Banque « bac blanc quotidien » : Arithmétique (bac C).
  *
- * À RELIRE avant de montrer aux élèves : passer `relu: true` sur chaque QCM
- * et chaque exercice vérifié. La page /admin/qcm affiche tout avec le rendu
- * des formules. Le premier choix de chaque QCM est le bon (l'ordre est
+ * Banque DE DÉPART : recopiée sur le serveur (BAC_BLANC_DIR) au premier
+ * enregistrement dans /admin/qcm, puis relue et modifiée depuis l'admin.
+ * Modifier ce fichier ne change plus rien une fois la banque recopiée. Le premier choix de chaque QCM est le bon (l'ordre est
  * mélangé à l'affichage) ; chaque mauvais choix nomme l'erreur qu'il piège.
  *
  * Les niveaux 4 et 5 sont pris dans les annales de la base (champ source).
@@ -18,6 +18,7 @@ export const ARITHMETIQUE: ChapitreBanque = {
   id: "arithmetique",
   nom: "Arithmétique",
   series: "C",
+  filieres: ["C"],
   niveaux: {
     1: { titre: "Cours", description: "Définitions et théorèmes : division euclidienne, Bézout, Gauss, congruences." },
     2: { titre: "Méthode", description: "Choisir la bonne méthode avant de calculer." },
