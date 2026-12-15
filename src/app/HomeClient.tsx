@@ -163,6 +163,8 @@ type HomeClientProps = {
   credits: number;
   /** Bêta « Réponse guidée » ouverte pour ce compte (GUIDED_CHAT_BETA). */
   guidedBeta?: boolean;
+  /** Bêta « Bac blanc quotidien » ouverte pour ce compte (BAC_BLANC_BETA). */
+  bacBlancBeta?: boolean;
 };
 
 /** Une réponse IA réellement générée coûte 1 crédit (cache et corrigé vérifié : 0). */
@@ -179,6 +181,7 @@ export default function HomeClient({
   userId,
   credits,
   guidedBeta = false,
+  bacBlancBeta = false,
 }: HomeClientProps) {
   const router = useRouter();
   const { t, locale } = useTranslation();
@@ -1033,6 +1036,16 @@ export default function HomeClient({
                   {locale === "ar" ? "ورقتي" : "Ma copie"}
                 </button>
               </div>
+
+              {/* Bêta : bac blanc quotidien (QCM par niveau + exercices sur papier) */}
+              {bacBlancBeta && (
+                <Link
+                  href="/entrainement"
+                  className="press mb-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-[1.2rem] border border-indigo-300 bg-indigo-50 px-3 py-2.5 text-[13px] font-bold text-indigo-800"
+                >
+                  {locale === "ar" ? "بكالوريا تجريبية يومية (تجريبي)" : "Bac blanc du jour (bêta)"}
+                </Link>
+              )}
 
               {/* Bêta : réponse guidée (discussion courte) au lieu de la correction complète */}
               {guidedBeta && (

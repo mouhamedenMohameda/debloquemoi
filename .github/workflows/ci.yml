@@ -21,6 +21,25 @@ jobs:
           # modules lisent l'env à l'import.
           GROQ_API_KEY: ci-dummy-key
 
+  bac-blanc:
+    # Bac blanc quotidien : logique de tirage et de progression, forme de la
+    # banque de QCM, rendu KaTeX de chaque formule, et recalcul des bonnes
+    # réponses avec sympy.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test src/lib/bac-blanc.test.ts src/lib/bac-blanc-banque.test.ts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python3 -m pip install sympy
+      - run: python3 scripts/verifier-qcm.py
+
   latex:
     # Test « rendu fidèle » : chaque formule des annales (rag-service) doit
     # sortir du nettoyeur LaTeX exactement comme elle y est entrée.
