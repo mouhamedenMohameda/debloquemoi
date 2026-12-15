@@ -268,7 +268,7 @@ function Accueil({
             {entretien.reponse
               ? entretien.reponse.juste
                 ? "Question du jour faite, bonne réponse."
-                : "Question du jour faite. Elle reviendra dans 2 jours."
+                : "Question du jour faite."
               : "Une question d'un chapitre déjà travaillé, pour garder la main."}
           </p>
           <button
@@ -533,9 +533,6 @@ function Question({
                   <MathText text={erreur.conseil} />
                 </div>
               )}
-              <p className="mt-1 text-xs text-rose-700">
-                Cette question reviendra le {dateCourte(ajouterJours(jour, 2))} puis le {dateCourte(ajouterJours(jour, 7))}.
-              </p>
             </div>
           )}
           <div className="rounded-xl bg-slate-50 px-3 py-2 text-sm">
