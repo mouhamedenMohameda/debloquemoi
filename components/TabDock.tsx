@@ -1,5 +1,5 @@
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
-import { BookOpenText, Gift, House, UserCircle, Wallet } from "phosphor-react-native";
+import { BookOpenText, Books, Gift, House, UserCircle, Wallet } from "phosphor-react-native";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -8,10 +8,10 @@ import { useTranslation } from "@/lib/i18n";
 import { useCanBuyCredits } from "@/lib/storePolicy";
 import { colors } from "@/lib/theme";
 
-const ICONS = { home: House, annales: BookOpenText, topup: Wallet, referrals: Gift, profile: UserCircle } as const;
+const ICONS = { home: House, annales: BookOpenText, library: Books, topup: Wallet, referrals: Gift, profile: UserCircle } as const;
 type TabName = keyof typeof ICONS;
 /** L'onglet Recharger n'apparaît que pour un admin (et jamais sur iPhone). */
-const ALL_TABS: TabName[] = ["home", "annales", "topup", "referrals", "profile"];
+const ALL_TABS: TabName[] = ["home", "annales", "library", "topup", "referrals", "profile"];
 
 /** Hauteur réservée en bas des écrans pour ne pas passer sous le dock. */
 export const DOCK_SPACE = 104;
@@ -25,6 +25,7 @@ export function TabDock({ state, navigation }: BottomTabBarProps) {
   const labels: Record<TabName, string> = {
     home: t.nav.home,
     annales: t.nav.annales,
+    library: t.nav.library,
     topup: t.nav.topup,
     referrals: t.nav.referrals,
     profile: t.nav.profile,
@@ -72,6 +73,8 @@ export function TabDock({ state, navigation }: BottomTabBarProps) {
               </View>
               <Text
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
                 className="px-0.5 text-[10px] font-semibold"
                 style={{ color: active ? colors.brand : colors.muted }}
               >
