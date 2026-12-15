@@ -33,7 +33,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test src/lib/bac-blanc.test.ts src/lib/bac-blanc-banque.test.ts
+      - run: node --test src/lib/bac-blanc.test.ts src/lib/bac-blanc-banque.test.ts src/lib/bac-blanc-admin.test.ts
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"

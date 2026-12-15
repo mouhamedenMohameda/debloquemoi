@@ -37,7 +37,7 @@ export default async function Page() {
   let bacBlanc: { chapitres: ReturnType<typeof resumeChapitre>[]; filiere: string | null } | null = null;
   if (accesBacBlanc(session.user_id, isAdmin)) {
     const filiere = profil?.filiere ?? null;
-    bacBlanc = { chapitres: chapitresVisibles(filiere).map(resumeChapitre), filiere };
+    bacBlanc = { chapitres: (await chapitresVisibles(filiere)).map(resumeChapitre), filiere };
   }
 
   return (

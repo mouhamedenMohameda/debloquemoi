@@ -24,6 +24,6 @@ export default async function EntrainementPage() {
 
   // Seuls les chapitres du programme de la série, et (bêta ouverte à tous)
   // seulement les questions relues.
-  const chapitres = chapitresVisibles(profil.filiere);
+  const chapitres = await chapitresVisibles(profil.filiere);
   return <EntrainementClient userId={session.user_id} chapitres={chapitres} apercu={!seulementRelus()} />;
 }

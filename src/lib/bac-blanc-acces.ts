@@ -1,7 +1,10 @@
 /**
  * Accès serveur au « bac blanc du jour » : qui le voit, et quels chapitres.
- * Partagé par l'Accueil, le menu et la page /entrainement.
+ * Partagé par l'Accueil, le menu, la page /entrainement et l'admin.
  */
+import "server-only";
+import katex from "katex";
+
 import { me, AuthApiError } from "@/lib/auth-api";
 import {
   banquePrete,
@@ -12,15 +15,40 @@ import {
   seulementRelus,
   type ChapitreBanque,
 } from "@/lib/bac-blanc";
+import { lireBanque, type Banque } from "@/lib/bac-blanc-store";
+import type { VerifFormule } from "@/lib/bac-blanc-validation";
+import { KATEX_MACROS } from "@/lib/latex-sanitize";
 import { CHAPITRES } from "@/data/bac-blanc";
 
-/** Chapitres jouables pour une série, filtrés selon le mode de la bêta. */
-export function chapitresVisibles(filiere: string | null | undefined): ChapitreBanque[] {
+/** Chapitres livrés avec l'app, recopiés sur le serveur au premier enregistrement admin. */
+export const CHAPITRES_DE_DEPART = CHAPITRES;
+
+/** Toute la banque, brouillons compris (pour l'admin). */
+export function banqueComplete(): Promise<Banque> {
+  return lireBanque(CHAPITRES_DE_DEPART);
+}
+
+/** Chapitres publiés et jouables pour une série, filtrés selon le mode de la bêta. */
+export async function chapitresVisibles(filiere: string | null | undefined): Promise<ChapitreBanque[]> {
   const relus = seulementRelus();
-  return chapitresPourFiliere(CHAPITRES, filiere)
-    .map((ch) => banqueVisible(ch, relus))
+  const { chapitres } = await banqueComplete();
+  return chapitresPourFiliere(
+    chapitres.filter((c) => c.publie),
+    filiere,
+  )
+    .map(({ publie: _p, ordre: _o, ...ch }) => banqueVisible(ch, relus))
     .filter(banquePrete);
 }
+
+/** Vérifie qu'une formule s'affiche, avec les mêmes réglages que MathText. */
+export const verifierFormule: VerifFormule = (tex, bloc) => {
+  try {
+    katex.renderToString(tex, { displayMode: bloc, throwOnError: true, strict: false, macros: { ...KATEX_MACROS } });
+    return null;
+  } catch (e) {
+    return (e as Error).message.replace(/^KaTeX parse error: /, "");
+  }
+};
 
 /** Version légère pour l'Accueil (sans les énoncés). */
 export type ChapitreResume = {
