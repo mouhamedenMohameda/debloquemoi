@@ -54,6 +54,12 @@ eas build --profile preview --platform android
 
 ## 5. Build "production" (App Store / Play Store)
 
+**Avant chaque publication : monte `version` dans `app.json`** (1.0.0 →
+1.0.1 …). Une version déjà en vente ou déjà envoyée à Apple est refusée. Le
+numéro de build monte tout seul (`autoIncrement`). Vérifie avec
+`npm run check-version` ; le build iOS production s'arrête de lui-même si la
+version n'a pas monté.
+
 ```bash
 eas build --profile production --platform all
 ```

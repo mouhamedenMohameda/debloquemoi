@@ -1,5 +1,10 @@
 # Publier BacUp sur l'App Store
 
+> **Règle : à chaque publication, nouvelle version.** Avant tout build pour
+> l'App Store, monte `version` dans `app.json` (1.0.0 → 1.0.1 …). Une version
+> déjà en vente ou déjà envoyée à Apple est refusée. `npm run check-version`
+> le vérifie, et le build iOS production s'arrête s'il manque.
+
 Ce qui est prêt dans le code, ce qui bloque encore la revue d'Apple, la fiche
 App Store (FR + AR), les réponses « confidentialité » et les étapes qui te
 reviennent. Complète `BUILD.md` (build EAS).
