@@ -161,6 +161,8 @@ type HomeClientProps = {
   userId: number;
   /** Crédits BacUp (1 crédit = 1 correction ou 1 photo). */
   credits: number;
+  /** Bêta « Réponse guidée » ouverte pour ce compte (GUIDED_CHAT_BETA). */
+  guidedBeta?: boolean;
 };
 
 /** Une réponse IA réellement générée coûte 1 crédit (cache et corrigé vérifié : 0). */
@@ -176,6 +178,7 @@ function creditLabel(n: number, locale: string): string {
 export default function HomeClient({
   userId,
   credits,
+  guidedBeta = false,
 }: HomeClientProps) {
   const router = useRouter();
   const { t, locale } = useTranslation();
@@ -1030,6 +1033,27 @@ export default function HomeClient({
                   {locale === "ar" ? "ورقتي" : "Ma copie"}
                 </button>
               </div>
+
+              {/* Bêta : réponse guidée (discussion courte) au lieu de la correction complète */}
+              {guidedBeta && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      window.sessionStorage.setItem(
+                        "bacup:guide-prefill",
+                        JSON.stringify({ exercise, subjectId }),
+                      );
+                    } catch {
+                      /* stockage indisponible : l'élève recollera l'énoncé */
+                    }
+                    router.push("/guide");
+                  }}
+                  className="press mb-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-[1.2rem] border border-amber-300 bg-amber-50 px-3 py-2.5 text-[13px] font-bold text-amber-800"
+                >
+                  {locale === "ar" ? "الإجابة الموجهة (تجريبي)" : "Réponse guidée (bêta)"}
+                </button>
+              )}
 
               {/* Subject & Chapter Selects */}
               <div className="mb-3">
