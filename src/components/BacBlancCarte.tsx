@@ -7,11 +7,11 @@
  * chaque chapitre est gardée.
  */
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { chapitreConseille, etatInitial, jourDe, serieDeJours, type Niveau } from "@/lib/bac-blanc";
 import type { ChapitreResume } from "@/lib/bac-blanc-acces";
-import { chargerChapitre, chargerEtats, sauverChapitre, type Etats } from "@/lib/bac-blanc-stockage";
+import { useProgresBacBlanc, type Etats } from "@/lib/bac-blanc-stockage";
 
 export function BacBlancCarte({
   userId,
@@ -22,23 +22,16 @@ export function BacBlancCarte({
   chapitres: ChapitreResume[];
   filiere: string | null;
 }) {
-  const [etats, setEtats] = useState<Etats | null>(null);
-  const [choisi, setChoisi] = useState<string | null>(null);
+  const { etats, chapitre: choisi, choisirChapitre } = useProgresBacBlanc(userId);
   const [changer, setChanger] = useState(false);
   const jour = useMemo(() => jourDe(new Date()), []);
-
-  useEffect(() => {
-    setEtats(chargerEtats(userId));
-    setChoisi(chargerChapitre(userId));
-  }, [userId]);
 
   if (chapitres.length === 0) return null;
   const conseille = chapitreConseille(chapitres);
   const ch = chapitres.find((c) => c.id === choisi);
   const bac = filiere === "C" || filiere === "D" ? `bac ${filiere}` : "bac";
   const choisir = (id: string) => {
-    sauverChapitre(userId, id);
-    setChoisi(id);
+    choisirChapitre(id);
     setChanger(false);
   };
 

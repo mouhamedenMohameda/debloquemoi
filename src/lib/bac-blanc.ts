@@ -660,3 +660,63 @@ export function texteResumeParent(r: ResumeSemaine, ch: ChapitreBanque, prenom?:
   }
   return lignes.join("\n");
 }
+
+// ─── Progression partagée entre le site et l'appli ──────────────────────
+
+export type Progres = {
+  etats: Record<string, EtatChapitre>;
+  /** Chapitre choisi par l'élève. */
+  chapitre: string | null;
+};
+
+/** Quantité de travail enregistrée dans un état (réponses, entretiens, autocorrections, niveaux passés). */
+export function poidsEtat(e: EtatChapitre): number {
+  return (
+    e.seances.reduce((s, x) => s + x.reponses.length, 0) +
+    (e.entretiens?.length ?? 0) +
+    e.ecrits.filter((x) => x.note !== undefined).length * 3 +
+    e.passages.length * 10 +
+    (e.niveau5Valide ? 10 : 0)
+  );
+}
+
+function estEtat(x: unknown): x is EtatChapitre {
+  const e = x as EtatChapitre | null;
+  return (
+    !!e &&
+    typeof e === "object" &&
+    typeof e.chapitre === "string" &&
+    typeof e.niveau === "number" &&
+    Array.isArray(e.seances) &&
+    Array.isArray(e.rappels) &&
+    Array.isArray(e.ecrits) &&
+    Array.isArray(e.passages)
+  );
+}
+
+/** Ne garde que les états de chapitre bien formés (données venues d'un appareil ou du réseau). */
+export function nettoyerEtats(x: unknown): Record<string, EtatChapitre> {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return {};
+  const out: Record<string, EtatChapitre> = {};
+  for (const [id, e] of Object.entries(x as Record<string, unknown>)) if (estEtat(e) && e.chapitre === id) out[id] = e;
+  return out;
+}
+
+/**
+ * Fusionne deux progressions (celle du serveur et celle d'un appareil) :
+ * pour chaque chapitre, on garde l'état qui contient le plus de travail, à
+ * égalité celui de l'appareil (le plus récent). Rien n'est perdu quand un
+ * élève passe du téléphone au site ; seul un même chapitre joué sur deux
+ * appareils sans connexion garde la version la plus avancée.
+ */
+export function fusionnerEtats(
+  serveur: Record<string, EtatChapitre>,
+  appareil: Record<string, EtatChapitre>,
+): Record<string, EtatChapitre> {
+  const out: Record<string, EtatChapitre> = { ...serveur };
+  for (const [id, e] of Object.entries(appareil)) {
+    const s = serveur[id];
+    if (!s || poidsEtat(e) >= poidsEtat(s)) out[id] = e;
+  }
+  return out;
+}
