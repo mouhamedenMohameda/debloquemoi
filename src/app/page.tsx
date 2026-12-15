@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
-import { AuthApiError, creditsMe } from "@/lib/auth-api";
+import { AuthApiError, creditsMe, me } from "@/lib/auth-api";
+import { betaMode, hasBetaAccess } from "@/lib/guided-chat";
 import { getJwt, getSession } from "@/lib/session";
 import HomeClient from "./HomeClient";
 
@@ -22,5 +23,19 @@ export default async function Page() {
       })
     : null;
 
-  return <HomeClient userId={session.user_id} credits={creditsRes?.dm_credits ?? 0} />;
+  // Bêta « Réponse guidée » : coupée par défaut ; en mode « admin », on lit le profil.
+  let guidedBeta = false;
+  if (betaMode() !== "off") {
+    let isAdmin = false;
+    if (betaMode() === "admin" && jwt) {
+      isAdmin = await me(jwt)
+        .then((r) => !!r.user.is_admin)
+        .catch(() => false);
+    }
+    guidedBeta = hasBetaAccess({ userId: session.user_id, isAdmin });
+  }
+
+  return (
+    <HomeClient userId={session.user_id} credits={creditsRes?.dm_credits ?? 0} guidedBeta={guidedBeta} />
+  );
 }
