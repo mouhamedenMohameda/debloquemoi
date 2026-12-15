@@ -2,9 +2,11 @@
 
 /**
  * Formulaires de l'admin du « bac blanc du jour » : chaque champ montre
- * l'aperçu de ses formules, et les erreurs du contrôle s'affichent en haut.
+ * l'aperçu de ses formules, les erreurs du contrôle restent affichées au
+ * formulaire et les confirmations passent par un seul message en bas de
+ * l'écran (Toast.tsx), qui disparaît tout seul.
  */
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 
 import { MathText } from "@/components/MathText";
 import type { ErreurFrequente, ExerciceEcrit, Filiere, Niveau, Qcm } from "@/lib/bac-blanc";
@@ -18,23 +20,74 @@ import {
   supprimerErreurAction,
   type EtatAction,
 } from "./actions";
+import { montrerToast } from "./Toast";
 
 const VIDE: EtatAction = { ok: false, erreurs: [] };
 
-const champ = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none";
+const champ =
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:border-indigo-500 focus:outline-none";
 const bouton = "rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-50";
+const etiquette = "text-xs font-bold text-slate-700";
 
+/** Erreurs du contrôle, gardées au formulaire ; la réussite part dans le message du bas. */
 function Retour({ etat }: { etat: EtatAction }) {
-  if (etat.erreurs.length)
-    return (
-      <ul className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
-        {etat.erreurs.map((e, i) => (
-          <li key={i}>{e}</li>
-        ))}
-      </ul>
-    );
-  if (etat.message) return <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{etat.message}</p>;
-  return null;
+  const dernier = useRef(etat);
+  useEffect(() => {
+    if (etat !== dernier.current && etat.ok && etat.message) montrerToast(etat.message);
+    dernier.current = etat;
+  }, [etat]);
+  if (!etat.erreurs.length) return null;
+  return (
+    <ul className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+      {etat.erreurs.map((e, i) => (
+        <li key={i}>{e}</li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Bouton qui lance une action du serveur (marquer relu, publier, supprimer…)
+ * et dit le résultat dans le message du bas. `confirmer` : question posée
+ * avant, pour ce qui ne se rattrape pas.
+ */
+export function ActionBouton({
+  action,
+  champs,
+  label,
+  className,
+  confirmer,
+}: {
+  action: (fd: FormData) => Promise<EtatAction>;
+  champs: Record<string, string | number>;
+  label: string;
+  className: string;
+  confirmer?: string;
+}) {
+  const [enCours, demarrer] = useTransition();
+  return (
+    <button
+      type="button"
+      disabled={enCours}
+      className={`${className} disabled:opacity-50`}
+      onClick={() => {
+        if (confirmer && !window.confirm(confirmer)) return;
+        demarrer(async () => {
+          const fd = new FormData();
+          for (const [k, v] of Object.entries(champs)) fd.set(k, String(v));
+          try {
+            const r = await action(fd);
+            if (r.ok) montrerToast(r.message ?? "Enregistré.");
+            else montrerToast(r.erreurs.join(" ") || "Échec.", "erreur");
+          } catch {
+            montrerToast("Le serveur n'a pas répondu. Réessaie.", "erreur");
+          }
+        });
+      }}
+    >
+      {enCours ? "…" : label}
+    </button>
+  );
 }
 
 function Series({ filieres }: { filieres: Filiere[] }) {
@@ -108,28 +161,38 @@ export function ChapitreForm({
     <form action={action} className="space-y-3">
       <input type="hidden" name="chapitre" value={chapitre.id} />
       <Retour etat={etat} />
-      <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+      <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
         <div>
-          <label className="text-xs font-bold text-slate-700">Nom</label>
+          <label className={etiquette}>Nom du chapitre</label>
           <input name="nom" defaultValue={chapitre.nom} className={champ} />
         </div>
         <div>
-          <label className="text-xs font-bold text-slate-700">Ordre</label>
-          <input name="ordre" type="number" defaultValue={chapitre.ordre} className={`${champ} w-24`} />
+          <label className={etiquette}>Place dans la liste</label>
+          <input name="ordre" type="number" defaultValue={chapitre.ordre} className={champ} />
         </div>
       </div>
-      <Series filieres={chapitre.filieres} />
-      <div className="space-y-2">
+      <div>
+        <p className={etiquette}>Au programme de</p>
+        <Series filieres={chapitre.filieres} />
+      </div>
+      <div className="space-y-3">
         {([1, 2, 3, 4, 5] as Niveau[]).map((n) => (
-          <div key={n} className="grid gap-2 sm:grid-cols-[2rem_12rem_1fr]">
-            <span className="pt-2 text-sm font-bold text-slate-600">N{n}</span>
+          <fieldset key={n} className="rounded-xl border border-slate-200 p-3">
+            <legend className="px-1 text-xs font-bold text-slate-600">Niveau {n}</legend>
+            <label className={etiquette}>Titre court</label>
             <input name={`niveau_${n}_titre`} defaultValue={chapitre.niveaux[n].titre} className={champ} />
-            <input name={`niveau_${n}_description`} defaultValue={chapitre.niveaux[n].description} className={champ} />
-          </div>
+            <label className={`${etiquette} mt-2 block`}>Ce que l&apos;élève travaille à ce niveau</label>
+            <textarea
+              name={`niveau_${n}_description`}
+              defaultValue={chapitre.niveaux[n].description}
+              rows={2}
+              className={champ}
+            />
+          </fieldset>
         ))}
       </div>
       <button disabled={enCours} className={bouton}>
-        Enregistrer
+        Enregistrer les réglages
       </button>
     </form>
   );
@@ -159,31 +222,50 @@ export function SupprimerChapitreForm({ id }: { id: string }) {
 
 export function ErreurForm({ chapitre, erreur }: { chapitre: string; erreur?: ErreurFrequente }) {
   const [etat, action, enCours] = useActionState(enregistrerErreurAction, VIDE);
-  const [etatSup, actionSup, enCoursSup] = useActionState(supprimerErreurAction, VIDE);
+  // Après un ajout, les champs se vident pour la suivante.
+  const [cle, setCle] = useState(0);
+  const vu = useRef(etat);
+  useEffect(() => {
+    if (etat !== vu.current && etat.ok && !erreur) setCle((k) => k + 1);
+    vu.current = etat;
+  }, [etat, erreur]);
   return (
-    <div className="space-y-2">
-      <form action={action} className="grid gap-2 sm:grid-cols-[9rem_1fr_1fr_auto]">
-        <input type="hidden" name="chapitre" value={chapitre} />
-        <input type="hidden" name="id" value={erreur?.id ?? ""} />
-        <code className="pt-2 font-mono text-xs text-slate-600">{erreur?.id ?? "nouvelle"}</code>
-        <input name="nom" defaultValue={erreur?.nom} placeholder="Ce que l'élève a fait" className={champ} />
-        <input name="conseil" defaultValue={erreur?.conseil} placeholder="Ce qu'il faut retenir" className={champ} />
-        <button disabled={enCours} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700">
-          {erreur ? "Enregistrer" : "Ajouter"}
-        </button>
-      </form>
-      {erreur && (
-        <form action={actionSup} className="text-right">
-          <input type="hidden" name="chapitre" value={chapitre} />
-          <input type="hidden" name="id" value={erreur.id} />
-          <button disabled={enCoursSup} className="text-xs font-semibold text-rose-600 hover:underline">
-            Supprimer cette erreur
-          </button>
-        </form>
-      )}
+    <form action={action} className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+      <input type="hidden" name="chapitre" value={chapitre} />
+      <input type="hidden" name="id" value={erreur?.id ?? ""} />
       <Retour etat={etat} />
-      <Retour etat={etatSup} />
-    </div>
+      <div key={cle} className="space-y-2">
+        <div>
+          <label className={etiquette}>L&apos;erreur, en une ligne</label>
+          <input name="nom" defaultValue={erreur?.nom} placeholder="ex. Oublier que le reste est positif" className={champ} />
+        </div>
+        <TexteMaths
+          name="conseil"
+          label="Le conseil montré à l'élève"
+          defaut={erreur?.conseil}
+          lignes={3}
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-3 pt-1">
+        <button disabled={enCours} className={bouton}>
+          {erreur ? "Enregistrer" : "Ajouter l'erreur"}
+        </button>
+        {erreur && (
+          <>
+            <ActionBouton
+              action={supprimerErreurAction}
+              champs={{ chapitre, id: erreur.id }}
+              label="Supprimer"
+              confirmer={`Supprimer l'erreur « ${erreur.nom} » ?`}
+              className="text-sm font-semibold text-rose-600 hover:underline"
+            />
+            <code className="ml-auto font-mono text-[11px] text-slate-400" title="Code utilisé dans les questions">
+              {erreur.id}
+            </code>
+          </>
+        )}
+      </div>
+    </form>
   );
 }
 
@@ -247,7 +329,7 @@ export function QcmForm({
         <input name="source" defaultValue={qcm?.source} placeholder="ex. bac-c-2019-sn-math-ex2, question 3" className={champ} />
       </div>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="relu" defaultChecked={qcm?.relu} /> Relue et vérifiée
+        <input type="checkbox" name="relu" defaultChecked={qcm?.relu} /> Relue : je l&apos;ai vérifiée, les élèves peuvent la voir
       </label>
       <button disabled={enCours} className={bouton}>
         Enregistrer la question
@@ -318,7 +400,7 @@ export function ExerciceForm({ chapitre, exercice }: { chapitre: string; exercic
         <input name="source" defaultValue={exercice?.source} className={champ} />
       </div>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="relu" defaultChecked={exercice?.relu} /> Relu et vérifié
+        <input type="checkbox" name="relu" defaultChecked={exercice?.relu} /> Relu : je l&apos;ai vérifié, les élèves peuvent le voir
       </label>
       <button disabled={enCours} className={bouton}>
         Enregistrer l&apos;exercice

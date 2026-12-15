@@ -21,7 +21,7 @@ export default async function AdminQcmPage() {
   const banque = await banqueComplete();
   return (
     <AdminOnly next="/admin/qcm">
-      <main className="mx-auto max-w-3xl px-4 py-8">
+      <main className="mx-auto max-w-3xl px-3 pb-28 pt-6 sm:px-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="text-2xl font-extrabold text-slate-900">Bac blanc du jour · chapitres et questions</h1>
           <Link href="/admin" className="text-sm font-semibold text-indigo-600 hover:underline">
@@ -46,55 +46,55 @@ export default async function AdminQcmPage() {
           </p>
         )}
 
-        <table className="mt-6 w-full rounded-xl bg-white text-left text-sm shadow-sm">
-          <thead>
-            <tr className="text-xs text-slate-500">
-              <th className="px-3 py-2">Chapitre</th>
-              <th className="px-2 py-2">État</th>
-              {NIVEAUX.map((n) => (
-                <th key={n} className="px-2 py-2 text-center">
-                  N{n}
-                </th>
-              ))}
-              <th className="px-2 py-2 text-center">Papier</th>
-            </tr>
-          </thead>
-          <tbody>
-            {banque.chapitres.map((ch) => {
-              const manque = manquesPourJouer(ch, relus);
-              return (
-                <tr key={ch.id} className="border-t border-slate-100 align-top">
-                  <td className="px-3 py-2 font-semibold">
-                    <Link href={`/admin/qcm/${ch.id}`} className="text-indigo-700 hover:underline">
-                      {ch.nom}
-                    </Link>
-                    <span className="block text-xs font-normal text-slate-500">bac {ch.series}</span>
-                  </td>
-                  <td className="px-2 py-2 text-xs">
+        <ul className="mt-6 space-y-3">
+          {banque.chapitres.map((ch) => {
+            const manque = manquesPourJouer(ch, relus);
+            const relues = ch.qcm.filter((q) => q.relu).length;
+            const aRelire = ch.qcm.length - relues + ch.exercices.filter((e) => !e.relu).length;
+            return (
+              <li key={ch.id}>
+                <Link
+                  href={`/admin/qcm/${ch.id}`}
+                  className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-indigo-300"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-base font-bold text-slate-900">{ch.nom}</span>
+                    <span className="text-xs text-slate-500">bac {ch.series}</span>
                     {ch.publie ? (
-                      <span className="font-bold text-emerald-700">Publié</span>
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">Publié</span>
                     ) : (
-                      <span className="font-bold text-slate-500">Brouillon</span>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">Brouillon</span>
                     )}
-                    {manque.length > 0 && <span className="block text-amber-700">Pas encore jouable</span>}
-                  </td>
-                  {NIVEAUX.map((n) => {
-                    const qs = ch.qcm.filter((q) => q.niveau === n);
-                    return (
-                      <td key={n} className="px-2 py-2 text-center">
-                        {qs.filter((q) => q.relu).length}/{qs.length}
-                      </td>
-                    );
-                  })}
-                  <td className="px-2 py-2 text-center">
-                    {ch.exercices.filter((e) => e.relu).length}/{ch.exercices.length}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        <p className="mt-1 text-xs text-slate-500">Questions relues / total, par niveau.</p>
+                    {manque.length > 0 && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                        Pas encore jouable
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-sm text-slate-600">
+                    {relues}/{ch.qcm.length} questions relues
+                    {aRelire > 0 ? ` · ${aRelire} élément${aRelire > 1 ? "s" : ""} à relire` : " · tout est relu"}
+                  </p>
+                  <div className="mt-2 grid grid-cols-3 gap-1 sm:grid-cols-6 text-center text-[11px] text-slate-500">
+                    {NIVEAUX.map((n) => {
+                      const qs = ch.qcm.filter((q) => q.niveau === n);
+                      const ok = qs.filter((q) => q.relu).length;
+                      return (
+                        <span key={n} className={`rounded-md py-1 ${ok === qs.length && qs.length ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
+                          N{n} {ok}/{qs.length}
+                        </span>
+                      );
+                    })}
+                    <span className="rounded-md bg-slate-50 py-1">
+                      Papier {ch.exercices.filter((e) => e.relu).length}/{ch.exercices.length}
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-1 text-xs text-slate-500">N1 à N5 : questions relues sur le total, à chaque niveau.</p>
 
         <div className="mt-8">
           <NouveauChapitreForm />

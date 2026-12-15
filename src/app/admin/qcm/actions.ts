@@ -126,11 +126,13 @@ export async function majChapitreAction(_prev: EtatAction, fd: FormData): Promis
   return err ? KO(err) : OK("Chapitre enregistré.");
 }
 
-export async function publierChapitreAction(fd: FormData): Promise<void> {
-  if (!(await estAdmin())) return;
+export async function publierChapitreAction(fd: FormData): Promise<EtatAction> {
+  if (!(await estAdmin())) return KO("Action réservée aux admins.");
   const ch = await chapitre(texte(fd, "chapitre"));
-  if (!ch) return;
-  await sauver({ ...ch, publie: texte(fd, "publie") === "1" });
+  if (!ch) return KO("Chapitre introuvable.");
+  const publie = texte(fd, "publie") === "1";
+  const err = await sauver({ ...ch, publie });
+  return err ? KO(err) : OK(publie ? "Chapitre publié." : "Chapitre repassé en brouillon.");
 }
 
 export async function supprimerChapitreAction(_prev: EtatAction, fd: FormData): Promise<EtatAction> {
@@ -176,7 +178,7 @@ export async function enregistrerErreurAction(_prev: EtatAction, fd: FormData): 
   return err ? KO(err) : OK(existant ? "Erreur modifiée." : `Erreur ajoutée (${id}).`);
 }
 
-export async function supprimerErreurAction(_prev: EtatAction, fd: FormData): Promise<EtatAction> {
+export async function supprimerErreurAction(fd: FormData): Promise<EtatAction> {
   if (!(await estAdmin())) return KO("Action réservée aux admins.");
   const ch = await chapitre(texte(fd, "chapitre"));
   if (!ch) return KO("Chapitre introuvable.");
@@ -221,38 +223,43 @@ export async function enregistrerQcmAction(_prev: EtatAction, fd: FormData): Pro
   const qcm = existant ? ch.qcm.map((x) => (x.id === id ? q : x)) : [...ch.qcm, q];
   const err = await sauver({ ...ch, qcm });
   if (err) return KO(err);
-  redirect(`/admin/qcm/${ch.id}#${id}`);
+  // Retour au chapitre, section du niveau ouverte sur la question, avec un message.
+  redirect(`/admin/qcm/${ch.id}?ouvert=n${niveau}&fait=${existant ? "question" : "nouvelle-question"}#${id}`);
 }
 
-export async function supprimerQcmAction(fd: FormData): Promise<void> {
-  if (!(await estAdmin())) return;
+export async function supprimerQcmAction(fd: FormData): Promise<EtatAction> {
+  if (!(await estAdmin())) return KO("Action réservée aux admins.");
   const ch = await chapitre(texte(fd, "chapitre"));
-  if (!ch) return;
+  if (!ch) return KO("Chapitre introuvable.");
   const id = texte(fd, "id");
-  await sauver({ ...ch, qcm: ch.qcm.filter((q) => q.id !== id) });
+  const err = await sauver({ ...ch, qcm: ch.qcm.filter((q) => q.id !== id) });
+  return err ? KO(err) : OK("Question supprimée.");
 }
 
 /** Coche ou décoche « relu » sur un QCM ou un exercice. */
-export async function basculerReluAction(fd: FormData): Promise<void> {
-  if (!(await estAdmin())) return;
+export async function basculerReluAction(fd: FormData): Promise<EtatAction> {
+  if (!(await estAdmin())) return KO("Action réservée aux admins.");
   const ch = await chapitre(texte(fd, "chapitre"));
-  if (!ch) return;
+  if (!ch) return KO("Chapitre introuvable.");
   const id = texte(fd, "id");
   const relu = texte(fd, "relu") === "1";
-  await sauver({
+  const err = await sauver({
     ...ch,
     qcm: ch.qcm.map((q) => (q.id === id ? { ...q, relu } : q)),
     exercices: ch.exercices.map((e) => (e.id === id ? { ...e, relu } : e)),
   });
+  return err ? KO(err) : OK(relu ? "Marquée relue." : "Remise à relire.");
 }
 
 /** Marque relues toutes les questions d'un niveau (après les avoir lues sur la page). */
-export async function relireNiveauAction(fd: FormData): Promise<void> {
-  if (!(await estAdmin())) return;
+export async function relireNiveauAction(fd: FormData): Promise<EtatAction> {
+  if (!(await estAdmin())) return KO("Action réservée aux admins.");
   const ch = await chapitre(texte(fd, "chapitre"));
-  if (!ch) return;
+  if (!ch) return KO("Chapitre introuvable.");
   const niveau = Number(texte(fd, "niveau"));
-  await sauver({ ...ch, qcm: ch.qcm.map((q) => (q.niveau === niveau ? { ...q, relu: true } : q)) });
+  const n = ch.qcm.filter((q) => q.niveau === niveau && !q.relu).length;
+  const err = await sauver({ ...ch, qcm: ch.qcm.map((q) => (q.niveau === niveau ? { ...q, relu: true } : q)) });
+  return err ? KO(err) : OK(`${n} question${n > 1 ? "s" : ""} marquée${n > 1 ? "s" : ""} relue${n > 1 ? "s" : ""}.`);
 }
 
 // ─── Exercices sur papier ────────────────────────────────────────────────
@@ -286,13 +293,14 @@ export async function enregistrerExerciceAction(_prev: EtatAction, fd: FormData)
   const exercices = existant ? ch.exercices.map((x) => (x.id === id ? e : x)) : [...ch.exercices, e];
   const err = await sauver({ ...ch, exercices });
   if (err) return KO(err);
-  redirect(`/admin/qcm/${ch.id}#${id}`);
+  redirect(`/admin/qcm/${ch.id}?ouvert=papier&fait=${existant ? "exercice" : "nouvel-exercice"}#${id}`);
 }
 
-export async function supprimerExerciceAction(fd: FormData): Promise<void> {
-  if (!(await estAdmin())) return;
+export async function supprimerExerciceAction(fd: FormData): Promise<EtatAction> {
+  if (!(await estAdmin())) return KO("Action réservée aux admins.");
   const ch = await chapitre(texte(fd, "chapitre"));
-  if (!ch) return;
+  if (!ch) return KO("Chapitre introuvable.");
   const id = texte(fd, "id");
-  await sauver({ ...ch, exercices: ch.exercices.filter((e) => e.id !== id) });
+  const err = await sauver({ ...ch, exercices: ch.exercices.filter((e) => e.id !== id) });
+  return err ? KO(err) : OK("Exercice supprimé.");
 }
