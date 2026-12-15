@@ -215,8 +215,11 @@ body {
   color: var(--foreground);
   font-family: "Thmanyah Sans", var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   /* Empêche un scroll horizontal global causé par une équation math trop large.
-     Les blocs .katex-display ci-dessous gardent un scroll local au besoin. */
+     Les blocs .katex-display ci-dessous gardent un scroll local au besoin.
+     « clip » plutôt que « hidden » : ne crée pas de zone de défilement, donc
+     l'en-tête collant (position: sticky) reste en haut sur tous les navigateurs. */
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Animation d'apparition pour les cartes d'indices */
@@ -525,5 +528,17 @@ body {
     content: attr(data-label) " : ";
     font-weight: 600;
     color: #64748b;
+  }
+}
+
+/* ── Téléphone : champs de saisie ─────────────────────────────────────────
+   Sous 16 px, Safari sur iPhone zoome sur la page dès qu'on touche un champ,
+   et la mise en page sort de l'écran. Hors couche Tailwind : cette règle
+   passe avant les tailles text-[13px], text-sm… des champs. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
   }
 }

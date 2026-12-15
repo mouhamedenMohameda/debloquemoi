@@ -67,15 +67,28 @@ export async function Header() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--background)]/75 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
-        <div className="flex min-w-0 items-center gap-4 lg:gap-6">
-          <Link href="/" className="press flex min-w-0 items-center gap-2.5" aria-label="BacUp">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5">
+        <div className="flex min-w-0 items-center gap-3 lg:gap-5">
+          <Link href="/" className="press flex shrink-0 items-center gap-2.5" aria-label="BacUp">
             <span className="bg-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.9rem] shadow-[0_6px_16px_-6px_rgba(194,65,12,0.8)]">
               <BrandMark size={20} />
             </span>
-            <BrandName className="font-display hidden truncate text-[17px] font-extrabold text-ink md:block" />
+            {/* Le nom s'affiche quand il y a la place : téléphone large (le menu est en bas),
+                puis à partir de lg à côté des onglets. */}
+            <BrandName className="font-display hidden whitespace-nowrap text-[17px] font-extrabold text-ink min-[400px]:block md:hidden lg:block" />
           </Link>
-          <NavBar labels={navLabels} isAdmin={isAdmin} adminLabel={t.nav.admin} entrainementLabel={entrainementLabel} />
+          <NavBar
+            labels={navLabels}
+            isAdmin={isAdmin}
+            adminLabel={t.nav.admin}
+            moreLabel={locale === "ar" ? "المزيد" : "Plus"}
+            dockLabels={
+              locale === "ar"
+                ? { "/topup": "شحن" }
+                : { "/entrainement": "Bac blanc", "/bac": "Annales" }
+            }
+            entrainementLabel={entrainementLabel}
+          />
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">

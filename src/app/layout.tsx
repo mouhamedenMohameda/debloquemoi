@@ -54,7 +54,8 @@ export default async function RootLayout({
       <body className="app-bg min-h-full flex flex-col text-ink">
         <LanguageProvider initialLocale={locale}>
           <Header />
-          <div className="flex-1 pb-24 sm:pb-0">
+          {/* Place pour la barre de navigation du bas sur téléphone. */}
+          <div className="flex-1 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0">
             {children}
           </div>
         </LanguageProvider>

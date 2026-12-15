@@ -83,11 +83,6 @@ export function ChapitresGrid() {
     <main className="mx-auto max-w-5xl px-4 py-8">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-extrabold text-slate-900">📚 Chapitres publiés</h1>
-        <div className="flex items-center gap-3 text-xs font-semibold">
-          <Link href="/admin" className="text-indigo-600 hover:underline">← Admin</Link>
-          <Link href="/admin/exercices" className="text-indigo-600 hover:underline">Exercices →</Link>
-          <Link href="/admin/cours" className="text-indigo-600 hover:underline">Cours →</Link>
-        </div>
       </div>
       <p className="mt-1 text-sm text-slate-600">
         Un chapitre en <b>brouillon</b> n&apos;est jamais montré aux élèves : ils voient
@@ -131,8 +126,8 @@ export function ChapitresGrid() {
       {loading && !data && <p className="mt-6 text-sm text-slate-500">Chargement…</p>}
 
       {data && (
-        <div className="mt-4 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-          <table className="w-full text-left text-sm">
+        <div className="mt-4 overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
+          <table className="w-full min-w-[560px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-2">Chapitre</th>

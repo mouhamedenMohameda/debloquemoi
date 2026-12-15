@@ -34,89 +34,74 @@ export default async function ReferralsPage() {
       : "";
 
     return (
-      <main className="mx-auto max-w-2xl px-4 py-8">
-        <h1 className="text-2xl font-extrabold text-slate-900">{t.referrals.title}</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          {t.referrals.subtitle}
-        </p>
+      <main className="mx-auto max-w-2xl px-4 py-6 sm:py-10">
+        <h1 className="font-display text-[1.75rem] font-extrabold leading-tight text-ink sm:text-3xl">{t.referrals.title}</h1>
+        <p className="mt-1 text-[15px] text-muted">{t.referrals.subtitle}</p>
 
         {/* Code */}
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-gradient-to-br from-indigo-50 via-white to-emerald-50 p-5 shadow-sm">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {t.referrals.yourCode}
-          </div>
-          {code ? (
-            <>
-              <div className="mt-1 flex items-center gap-3">
-                <span className="font-mono text-3xl font-extrabold tracking-widest text-slate-900">
-                  {code}
-                </span>
-                <CopyButton text={code} label={t.referrals.btnCopyCode} />
-              </div>
-              {shareUrl && (
-                <div className="mt-3">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    {t.referrals.yourLink}
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <span className="break-all rounded-lg bg-white px-3 py-1.5 font-mono text-xs text-slate-700 ring-1 ring-slate-200">
-                      {shareUrl}
-                    </span>
-                    <CopyButton text={shareUrl} label={t.referrals.btnCopyLink} />
-                  </div>
+        <section className="bg-brand-grad fade-up relative mt-5 overflow-hidden rounded-[2rem] px-5 py-6 text-white shadow-[0_30px_60px_-30px_rgba(194,65,12,0.9)] sm:px-7">
+          <div aria-hidden className="absolute -top-16 -end-12 h-48 w-48 rounded-full bg-white/15 blur-2xl" />
+          <div className="relative">
+            <div className="text-xs font-bold uppercase tracking-wide text-white/75">{t.referrals.yourCode}</div>
+            {code ? (
+              <>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+                  <span className="font-mono text-3xl font-extrabold tracking-widest" dir="ltr">
+                    {code}
+                  </span>
+                  <CopyButton text={code} label={t.referrals.btnCopyCode} tone="light" />
                 </div>
-              )}
-              <div className="mt-4">
-                <ShareWhatsAppButton text={shareMessage} label={t.referrals.whatsappShareBtn} />
-              </div>
-            </>
-          ) : (
-            <p className="mt-2 text-sm text-slate-600">
-              {t.referrals.codeUnavailable}
-            </p>
-          )}
+                {shareUrl && (
+                  <div className="mt-4">
+                    <div className="text-xs font-bold uppercase tracking-wide text-white/75">{t.referrals.yourLink}</div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      <span dir="ltr" className="w-full break-all rounded-xl bg-white/15 px-3 py-2 font-mono text-xs">
+                        {shareUrl}
+                      </span>
+                      <CopyButton text={shareUrl} label={t.referrals.btnCopyLink} tone="light" />
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-white/85">{t.referrals.codeUnavailable}</p>
+            )}
+          </div>
         </section>
+        {code && (
+          <div className="mt-3">
+            <ShareWhatsAppButton text={shareMessage} label={t.referrals.whatsappShareBtn} />
+          </div>
+        )}
 
         {/* Stats */}
-        <section className="mt-6 grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              {t.referrals.statReferredCount}
-            </div>
-            <div className="mt-1 text-3xl font-extrabold text-slate-900">
-              {info.referred_count}
-            </div>
+        <section className="mt-5 grid grid-cols-2 gap-3">
+          <div className="surface p-4">
+            <div className="text-xs font-semibold text-muted">{t.referrals.statReferredCount}</div>
+            <div className="font-display mt-1 text-3xl font-extrabold tabular-nums text-ink">{info.referred_count}</div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              {t.referrals.statPaidCount}
-            </div>
-            <div className="mt-1 text-3xl font-extrabold text-emerald-700">
-              {info.paid_referred_count}
-            </div>
+          <div className="surface p-4">
+            <div className="text-xs font-semibold text-muted">{t.referrals.statPaidCount}</div>
+            <div className="font-display mt-1 text-3xl font-extrabold tabular-nums text-brand-2">{info.paid_referred_count}</div>
           </div>
         </section>
 
         {/* Comment ça marche */}
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-bold text-slate-900">{t.referrals.howItWorksTitle}</h2>
-          <ol className="mt-3 space-y-2.5 text-sm text-slate-700">
-            <li className="flex gap-1.5">
-              <span>{t.referrals.howItWorksStep1}</span>
-            </li>
-            <li className="flex gap-1.5">
-              <span>
-                {t.referrals.howItWorksStep2.replace(
-                  "{bonusText}",
-                  info.bonus_signup_credits > 0
-                    ? t.referrals.bonusTextBoth.replace("{amount}", String(info.bonus_signup_credits))
-                    : ""
-                )}
-              </span>
+        <section className="surface mt-5 p-5 sm:p-6">
+          <h2 className="text-base font-bold text-ink">{t.referrals.howItWorksTitle}</h2>
+          <ol className="mt-3 space-y-2.5 text-[15px] leading-relaxed text-ink/85">
+            <li>{t.referrals.howItWorksStep1}</li>
+            <li>
+              {t.referrals.howItWorksStep2.replace(
+                "{bonusText}",
+                info.bonus_signup_credits > 0
+                  ? t.referrals.bonusTextBoth.replace("{amount}", String(info.bonus_signup_credits))
+                  : ""
+              )}
             </li>
             <li className="space-y-1">
               <div>{t.referrals.howItWorksStep3}</div>
-              <ul className={`${locale === "ar" ? "mr-5" : "ml-5"} list-disc text-xs text-slate-600 space-y-1`}>
+              <ul className="list-disc space-y-1 ps-5 text-sm text-muted">
                 <li>
                   {t.referrals.howItWorksBonusReferrer.replace("{amount}", String(info.bonus_paid_credits_referrer))}
                 </li>

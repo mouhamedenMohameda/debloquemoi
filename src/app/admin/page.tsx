@@ -79,39 +79,7 @@ export default async function AdminPage({
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-extrabold text-slate-900">🛡️ Admin — recharges</h1>
-        <div className="flex items-center gap-3">
-          <Link
-            href="/admin/chapitres"
-            className="text-xs font-semibold text-indigo-600 underline-offset-2 hover:underline"
-          >
-            Chapitres →
-          </Link>
-          <Link
-            href="/admin/exercices"
-            className="text-xs font-semibold text-indigo-600 underline-offset-2 hover:underline"
-          >
-            Exercices →
-          </Link>
-          <Link
-            href="/admin/cours"
-            className="text-xs font-semibold text-indigo-600 underline-offset-2 hover:underline"
-          >
-            Cours →
-          </Link>
-          <Link
-            href="/admin/qcm"
-            className="text-xs font-semibold text-indigo-600 underline-offset-2 hover:underline"
-          >
-            QCM bac blanc →
-          </Link>
-          <Link
-            href="/admin/users"
-            className="text-xs font-semibold text-indigo-600 underline-offset-2 hover:underline"
-          >
-            Utilisateurs →
-          </Link>
-        </div>
+        <h1 className="text-2xl font-extrabold text-slate-900">🛡️ Recharges</h1>
       </div>
       <p className="mt-1 text-sm text-slate-600">
         Valide ou rejette les demandes de top-up en attente.

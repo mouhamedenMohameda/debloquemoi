@@ -33,7 +33,7 @@ export const translations = {
       contactWhatsappMsg: "Bonjour, j'ai une question sur BacUp.",
     },
     home: {
-      heroTitle: "Bloqué sur un exercice ?",
+      heroTitle: "Bloqué sur un exercice\u00a0?",
       heroSubtitle: "La correction complète, claire et rédigée.",
       heroDesc: "Un clic, la correction complète : méthode, calculs détaillés et résultat. Le corrigé officiel vérifié passe en premier quand il existe.",
       modeCorrect: "✏️ Corriger un exercice",
@@ -284,7 +284,7 @@ export const translations = {
       contactWhatsappMsg: "مرحباً، لدي سؤال حول تطبيق BacUp.",
     },
     home: {
-      heroTitle: "هل أنت عالق في تمرين ؟",
+      heroTitle: "هل أنت عالق في تمرين\u00a0؟",
       heroSubtitle: "التصحيح الكامل، واضح ومحرَّر.",
       heroDesc: "بنقرة واحدة، التصحيح الكامل: الطريقة والحسابات المفصّلة والنتيجة. ويظهر التصحيح الرسمي المُراجَع أولاً عندما يوجد.",
       modeCorrect: "✏️ تصحيح تمرين",

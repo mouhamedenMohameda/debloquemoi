@@ -948,9 +948,9 @@ export default function HomeClient({
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
         {/* En-tête compact : titre + coût + historique */}
-        <div className="mb-6 flex items-start justify-between gap-4 sm:mb-8">
+        <div className="mb-6 flex items-start justify-between gap-3 sm:mb-8">
           <div className="min-w-0">
-            <h1 className="font-display text-[1.9rem] font-extrabold leading-[1.05] text-ink sm:text-5xl">
+            <h1 className="font-display text-balance text-[1.9rem] font-extrabold leading-[1.05] text-ink sm:text-5xl">
               {t.home.heroTitle}
             </h1>
             <p className="text-gradient mt-1.5 text-[15px] font-semibold sm:text-lg">
@@ -958,9 +958,10 @@ export default function HomeClient({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            {/* Sur téléphone, le solde est déjà dans l'en-tête : on laisse la place au titre. */}
             <Link
               href="/topup"
-              className={`press pill font-bold ${credits > 0 ? "bg-brand/10 text-brand" : "bg-rose/10 text-rose"}`}
+              className={`press pill hidden font-bold sm:inline-flex ${credits > 0 ? "bg-brand/10 text-brand" : "bg-rose/10 text-rose"}`}
               title={locale === "ar" ? "رصيدك" : "Tes crédits"}
             >
               <Coins size={15} weight="fill" />

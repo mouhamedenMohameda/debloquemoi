@@ -244,7 +244,7 @@ export function CoursEditor() {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-6">
       <div className="mx-auto max-w-[1600px]">
-        <header className="mb-4 flex items-center justify-between">
+        <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-2xl font-extrabold text-slate-900">Cours par notion</h1>
             <p className="mt-1 text-sm text-slate-600">
@@ -322,7 +322,7 @@ export function CoursEditor() {
             placeholder="Rechercher…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="ml-auto w-72 rounded border-slate-300 px-3 py-1 text-sm"
+            className="w-full rounded border-slate-300 px-3 py-1 text-sm sm:ml-auto sm:w-72"
           />
           <span className="text-xs text-slate-500">{total} notions affichées</span>
         </div>
