@@ -3,6 +3,9 @@
 //   bun run lib/library.test.ts
 
 import {
+  bacPapersFor,
+  BAC_PAPERS,
+  chaptersWithCourses,
   CHAPTERS,
   COMPETITIONS,
   coursesFor,
@@ -53,16 +56,11 @@ test("catalogue : ids uniques, champs remplis, adresses https", () => {
   }
 });
 
-test("catalogue : 16 fiches, Mathraining absent", () => {
-  assert.equal(LIBRARY.length, 16);
-  assert.ok(!LIBRARY.some((r) => /mathraining/i.test(r.url + r.source)), "Mathraining présent");
-});
-
-test("chaque rubrique a au moins une fiche", () => {
-  for (const track of ["bac", "olympiades"] as const) {
-    for (const section of SECTION_ORDER[track]) {
-      assert.ok(resourcesFor(track, { section }).length > 0, `${track}/${section} vide`);
-    }
+test("catalogue : uniquement des PDF, pas de site ni de prépa", () => {
+  assert.equal(show(ids(LIBRARY)), show(["sigmaths-bac-c", "sigmaths-bac-d"]));
+  for (const r of LIBRARY) {
+    assert.equal(r.format, "pdf", `pas un PDF : ${r.id}`);
+    assert.ok(/\.pdf$/i.test(r.url), `adresse non PDF : ${r.id}`);
   }
 });
 
@@ -73,81 +71,92 @@ test("série D : les annales C sont cachées", () => {
   assert.equal(all.length, 2);
 });
 
-test("ordre : rubriques dans l'ordre, puis par intérêt", () => {
-  const list = resourcesFor("bac");
-  const sections = list.map((r) => SECTION_ORDER.bac.indexOf(r.section));
-  assert.equal(show(sections), show([...sections].sort((a, b) => a - b)));
-  assert.equal(list[0].id, "maths-et-tiques");
-});
-
 test("recherche : accents, majuscules, plusieurs mots", () => {
   assert.equal(normalize("  Équations   FONCTIONNELLES "), "equations fonctionnelles");
-  assert.ok(ids(searchLibrary("intégrale")).includes("maths-et-tiques"));
-  assert.ok(ids(searchLibrary("integrale")).includes("maths-et-tiques"));
-  assert.ok(ids(searchLibrary("PAMO")).includes("aops-pamo"));
-  assert.equal(show(ids(searchLibrary("PAMO 2015"))), show(["aops-pamo"]));
-  assert.equal(searchLibrary("PAMO 2022").length, 0);
   assert.equal(show(ids(searchLibrary("bac 2011 mauritanie"))), show(["sigmaths-bac-c", "sigmaths-bac-d"]));
   assert.ok(ids(searchLibrary("mauritanie série d")).includes("sigmaths-bac-d"));
+  assert.ok(ids(searchLibrary("ANNALES")).includes("sigmaths-bac-c"));
   assert.equal(searchLibrary("zzzz introuvable").length, 0);
   assert.equal(searchLibrary("   ").length, LIBRARY.length);
 });
 
-test("recherche en arabe, avec ou sans hamza", () => {
-  assert.ok(ids(searchLibrary("الأولمبياد الإفريقية")).includes("aops-pamo"));
-  assert.ok(ids(searchLibrary("الاولمبياد")).length > 0);
+test("recherche en arabe", () => {
   assert.ok(ids(searchLibrary("حوليات")).includes("sigmaths-bac-c"));
 });
 
-test("après une correction : comprendre, s'entraîner, sujet de sa série", () => {
-  assert.equal(show(ids(suggestionsAfterCorrection("C"))), show(["maths-et-tiques", "reviserbac", "sigmaths-bac-c"]));
-  assert.equal(show(ids(suggestionsAfterCorrection("D"))), show(["maths-et-tiques", "reviserbac", "sigmaths-bac-d"]));
+test("après une correction : le recueil d'annales de sa série", () => {
+  assert.equal(show(ids(suggestionsAfterCorrection("C"))), show(["sigmaths-bac-c"]));
+  assert.equal(show(ids(suggestionsAfterCorrection("D"))), show(["sigmaths-bac-d"]));
   // Série inconnue : pas d'annales d'une série au hasard.
-  assert.equal(show(ids(suggestionsAfterCorrection(null))), show(["maths-et-tiques", "reviserbac"]));
+  assert.equal(show(ids(suggestionsAfterCorrection(null))), show([]));
 });
 
-test("poids : vidéos et gros PDF signalés", () => {
+test("poids : gros PDF signalés", () => {
   const byId = (id: string) => LIBRARY.find((r) => r.id === id)!;
   assert.equal(formatLine(byId("sigmaths-bac-c"), "fr"), "PDF · 195 p.");
-  assert.equal(formatLine(byId("aops-pamo"), "fr"), "Site web");
-  assert.ok(isHeavy(byId("exo7")));
-  assert.ok(isHeavy(byId("animath-valbonne")));
-  assert.ok(!isHeavy(byId("olympiades-mauritanie-2021")));
+  assert.ok(isHeavy(byId("sigmaths-bac-c")));
+});
+
+// ── Sujets du bac ───────────────────────────────────────────────────────────
+
+test("sujets du bac : 32 PDF maurimath.net, du plus récent au plus ancien", () => {
+  assert.equal(BAC_PAPERS.length, 32);
+  const seen = new Set<string>();
+  for (const p of BAC_PAPERS) {
+    assert.ok(!seen.has(p.id), `id en double : ${p.id}`);
+    seen.add(p.id);
+    assert.ok(p.series === "C" || p.series === "D", `série : ${p.id}`);
+    assert.ok(/[؀-ۿ]/.test(p.title.ar), `titre arabe sans arabe : ${p.id}`);
+    for (const f of p.files) {
+      assert.ok(isViewablePdfUrl(f.url) && /^https:\/\/maurimath\.net\/documents\/sbac\/[^\s]+\.pdf$/.test(f.url), `adresse : ${f.url}`);
+    }
+  }
+  const all = bacPapersFor(null);
+  assert.equal(all[0].year, 2025);
+  const years = all.map((p) => p.year);
+  assert.equal(show(years), show([...years].sort((a, b) => b - a)));
+  assert.ok(bacPapersFor("D").every((p) => p.series === "D"));
+  assert.equal(bacPapersFor("C").length + bacPapersFor("D").length, 32);
+  assert.equal(BAC_PAPERS.find((p) => p.id === "bac-d-2012-sn")!.files[0].url, "https://maurimath.net/documents/sbac/ahid12%20%281%29.pdf");
+});
+
+test("sujets du bac : recherche « bac C 2024 », en arabe", () => {
+  assert.equal(show(ids(searchPapers("bac C 2024"))), show(["bac-c-2024-sn"]));
+  assert.equal(show(ids(searchPapers("bac D 2022")).sort()), show(["bac-d-2022-sc", "bac-d-2022-sn"]));
+  assert.ok(ids(searchPapers("باك 2016")).includes("bac-c-2016-sc"));
 });
 
 // ── Cours libres ────────────────────────────────────────────────────────────
 
-test("cours libres : chaque chapitre a un cours, auteur et licence partout", () => {
+test("cours libres : PDF ouverts de niveau lycée, auteur et licence partout", () => {
   assert.equal(CHAPTERS.length, 12);
-  for (const ch of CHAPTERS) assert.ok(coursesFor(ch.id).length > 0, `chapitre vide : ${ch.id}`);
   const seen = new Set<string>();
   for (const c of OPEN_COURSES) {
     assert.ok(!seen.has(c.id), `id en double : ${c.id}`);
     seen.add(c.id);
-    assert.ok(/^https:\/\/[^\s]+$/.test(c.url), `adresse non https : ${c.id}`);
+    assert.equal(c.format, "pdf", `pas un PDF : ${c.id}`);
+    assert.equal(c.level, "lycee", `pas niveau lycée : ${c.id}`);
+    assert.ok(/^https:\/\/[^\s]+\.pdf$/.test(c.url), `adresse non PDF : ${c.id}`);
     assert.ok(c.author.trim() && c.source.trim(), `crédit manquant : ${c.id}`);
     assert.ok(c.licence === "CC BY 4.0" || c.licence === "CC BY-SA 4.0", `licence : ${c.id}`);
     assert.ok(c.chapters.length > 0, `sans chapitre : ${c.id}`);
-    // Pas de sources non commerciales ou sans licence.
-    assert.ok(!/exo7|khanacademy|maths-et-tiques|skyost|calculus/i.test(c.url), `source exclue : ${c.id}`);
+    // Les PDF de frederic-junier.org sont protégés par un mot de passe ; ni site web ni prépa.
+    assert.ok(!/frederic-junier\.org|wikiversity|libretexts|immae\.eu/i.test(c.url), `source exclue : ${c.id}`);
   }
 });
 
-test("cours libres : lycée avant prépa, rangés par chapitre", () => {
-  const coniques = coursesFor("coniques");
-  assert.equal(coniques[0].id, "openstax-geometrie-analytique");
+test("cours libres : chapitres couverts et chapitres vides", () => {
+  assert.equal(show(chaptersWithCourses()), show(["fonctions", "suites"]));
   const all = coursesFor(null);
   const ranks = all.map((c) => CHAPTERS.findIndex((x) => x.id === c.chapters[0]));
   assert.equal(show(ranks), show([...ranks].sort((a, b) => a - b)));
-  assert.equal(creditLine(OPEN_COURSES.find((c) => c.id === "bouya-coniques")!), "Ismaël Bouya · CC BY-SA 4.0");
-  assert.ok(coursesFor("equadiff").some((c) => c.id === "junier-primitives-equadiff"));
+  assert.equal(creditLine(OPEN_COURSES[0]), "Frédéric Junier · CC BY-SA 4.0");
 });
 
 test("cours libres : recherche par chapitre, auteur, en arabe", () => {
-  assert.ok(ids(searchCourses("coniques")).includes("bouya-coniques"));
   assert.ok(ids(searchCourses("junier suites")).includes("junier-suites-recurrence"));
-  assert.ok(ids(searchCourses("المخروطيات")).includes("bouya-coniques"));
-  assert.ok(ids(searchCourses("similitudes")).includes("wikiv-similitude"));
+  assert.ok(ids(searchCourses("المتتاليات")).includes("junier-suites-recurrence"));
+  assert.ok(ids(searchCourses("convexité")).includes("junier-derivation"));
   assert.equal(searchCourses("zzzz").length, 0);
 });
 
@@ -162,6 +171,7 @@ test("sujets PDF : adresses https en .pdf, ids uniques, chaque concours rempli",
     assert.ok(/[؀-ۿ]/.test(p.title.ar), `titre arabe sans arabe : ${p.id}`);
     for (const f of p.files) {
       assert.ok(isViewablePdfUrl(f.url), `adresse non https : ${f.url}`);
+      assert.ok(!/frederic-junier\.org|artofproblemsolving|eddirasa|euler\.ac/i.test(f.url), `source exclue : ${f.url}`);
       assert.ok(/\.pdf$/i.test(f.url), `pas un PDF : ${f.url}`);
       assert.ok(!/\s/.test(f.url), `espace non encodé : ${f.url}`);
     }
@@ -202,7 +212,10 @@ test("sujets PDF : Mauritanie 7C, noms de fichiers encodés", () => {
 test("sujets PDF : recherche « OIM 2015 », « Mauritanie 2019 », année scolaire", () => {
   assert.equal(show(ids(searchPapers("OIM 2015"))), show(["imo-2015"]));
   assert.ok(ids(searchPapers("IMO 2015")).includes("imo-2015"));
-  assert.equal(show(ids(searchPapers("mauritanie 2019")).sort()), show(["amimaths-recueils-7c", "mrt-2019-t1", "mrt-2019-t2", "mrt-2019-t3"]));
+  assert.equal(
+    show(ids(searchPapers("olympiades mauritanie 2019")).sort()),
+    show(["amimaths-recueils-7c", "mrt-2019-t1", "mrt-2019-t2", "mrt-2019-t3"]),
+  );
   assert.ok(ids(searchPapers("موريتانيا 2018")).includes("mrt-2018-t3"));
   assert.ok(ids(searchPapers("PAMO 2024")).includes("pamo-2024"));
   // Les tests 2024-2025 se trouvent avec 2024 comme avec 2025.

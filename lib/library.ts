@@ -12,6 +12,7 @@ import {
   type LibraryTrack,
 } from "./libraryCatalog";
 import { COMPETITIONS, OLYMPIAD_PAPERS, PAPER_KIND_LABEL, type OlympiadPaper } from "./olympiadPapers";
+import { BAC_PAPERS } from "./bacPapers";
 import { CHAPTERS, OPEN_COURSES, type OpenCourse } from "./openCourses";
 
 export * from "./libraryCatalog";
@@ -146,6 +147,7 @@ export function suggestionsAfterCorrection(
 
 export * from "./openCourses";
 export * from "./olympiadPapers";
+export * from "./bacPapers";
 
 function matchWords(query: string, text: string, yearOk: (y: number) => boolean | null): boolean {
   const words = normalize(query).split(" ").filter((w) => w.length > 0);
@@ -156,6 +158,8 @@ function matchWords(query: string, text: string, yearOk: (y: number) => boolean 
       const ok = yearOk(Number(w));
       if (ok !== null) return ok;
     }
+    // Une lettre seule (« bac C ») doit être un mot entier, pas un bout de mot.
+    if (w.length === 1) return ` ${h} `.includes(` ${w} `);
     return h.includes(w);
   });
 }
@@ -183,8 +187,8 @@ export function searchCourses(query: string, items: OpenCourse[] = OPEN_COURSES)
   );
 }
 
-/** Recherche dans les sujets PDF : « OIM 2015 », « Mauritanie 2019 corrigé »… */
-export function searchPapers(query: string, items: OlympiadPaper[] = OLYMPIAD_PAPERS): OlympiadPaper[] {
+/** Recherche dans les sujets PDF : « OIM 2015 », « Mauritanie 2019 corrigé », « bac C 2024 »… */
+export function searchPapers(query: string, items: OlympiadPaper[] = [...BAC_PAPERS, ...OLYMPIAD_PAPERS]): OlympiadPaper[] {
   if (normalize(query).length === 0) return items;
   return items.filter((p) => {
     const comp = COMPETITIONS.find((c) => c.id === p.competition);
@@ -197,7 +201,10 @@ export function searchPapers(query: string, items: OlympiadPaper[] = OLYMPIAD_PA
       comp?.label.ar ?? "",
       p.competition === "imo" ? "imo oim internationale" : "",
       p.competition === "mauritanie" ? "mauritanie موريتانيا nationales 7c" : "",
-      "olympiades olympiade الأولمبياد pdf",
+      p.competition === "bac"
+        ? `bac baccalaureat باك annales mauritanie موريتانيا serie ${p.series ?? ""} شعبة ${p.series ?? ""}`
+        : "olympiades olympiade الأولمبياد",
+      "pdf",
       ...p.files.flatMap((f) => [PAPER_KIND_LABEL[f.kind].fr, PAPER_KIND_LABEL[f.kind].ar, f.lang]),
     ].join(" ");
     return matchWords(query, text, (y) => (p.years ? y >= p.years[0] && y <= p.years[1] : y === p.year || y === p.year - (p.yearLabel?.includes("-") ? 1 : 0)));

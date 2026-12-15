@@ -14,8 +14,15 @@
  * - PAMO 2024 : sujets publiés par maurimath.net (le PAMO n'a pas de PDF officiel).
  * - Préparation olympique française : maths-olympiques.fr (tests et polycopiés).
  *
- * Sans PDF direct (restent des sites dans la Bibliothèque) : le PAMO de 2000 à
- * 2019 (AoPS Wiki), eddirasa (PDF derrière son propre lecteur), Euler.
+ * - Bac C et D mauritanien : page « Sujets bac » de maurimath.net (voir BAC_PAPERS).
+ *
+ * Vérification du 15 décembre 2026, par échantillon pour chaque source : les
+ * fichiers ouverts se lisent sans mot de passe, sauf un corrigé maurimath, retiré.
+ *
+ * Règle (demande de l'élève, 15 décembre 2026) : uniquement des fichiers PDF
+ * en lien direct, qui s'ouvrent sans mot de passe, de niveau lycée. Pas de
+ * site web, pas de livre de prépa. Les sources sans PDF direct (PAMO 2000 à
+ * 2019 sur AoPS Wiki, eddirasa, Euler) ne sont donc pas dans la Bibliothèque.
  */
 
 import type { Bilingual } from "./libraryCatalog";
@@ -23,7 +30,8 @@ import type { Bilingual } from "./libraryCatalog";
 type Loc = "fr" | "ar";
 export type PaperLang = "FR" | "AR" | "EN";
 
-export type CompetitionId = "mauritanie" | "imo" | "pamo" | "ofm" | "autres";
+/** « bac » : sujets du bac C/D, affichés dans l'onglet Bac C/D et pas parmi les concours. */
+export type CompetitionId = "mauritanie" | "imo" | "pamo" | "ofm" | "autres" | "bac";
 
 export const COMPETITIONS: { id: CompetitionId; label: Bilingual; source: string }[] = [
   { id: "mauritanie", label: { fr: "Olympiades de Mauritanie", ar: "أولمبياد موريتانيا" }, source: "maurimath.net (AMIMATHS)" },
@@ -64,6 +72,8 @@ export type OlympiadPaper = {
   title: Bilingual;
   source: string;
   files: PaperFile[];
+  /** Sujets du bac : la série, pour n'afficher que celle de l'élève. */
+  series?: "C" | "D";
 };
 
 // ── Adresses ────────────────────────────────────────────────────────────────
@@ -115,6 +125,14 @@ function mauritanie(year: number, tour: 1 | 2 | 3, files: PaperFile[]): Olympiad
 }
 
 const MAURITANIE: OlympiadPaper[] = [
+  {
+    id: "mrt-2021-4as",
+    competition: "mauritanie",
+    year: 2021,
+    title: { fr: "1er tour, niveau 4AS", ar: "الدور الأول، مستوى 4AS" },
+    source: "Sigmaths · corrigé AMIMATHS",
+    files: [{ kind: "sujet_corrige", lang: "FR", url: "https://www.sigmaths.net/docEtranger/mauritanie/2641_1672778661.pdf" }],
+  },
   {
     id: "amimaths-recueils-7c",
     competition: "mauritanie",
@@ -175,7 +193,9 @@ const MAURITANIE: OlympiadPaper[] = [
   mauritanie(2018, 1, [sujet("Olympiades7CT1M2018.pdf"), corrige("CorrectionOlympiades7C2018T1.pdf")]),
   mauritanie(2017, 3, [sujet("Olympiades7cT3 .pdf"), corrige("CorrOlympiades7cT3.pdf")]),
   mauritanie(2017, 2, [sujet("Olympiades7cT2.pdf"), corrige("CorrOlympiades7cT2 .pdf")]),
-  mauritanie(2017, 1, [sujet("Olympiades7cT1.pdf"), { kind: "corrige", lang: "FR", url: "https://maurimath.net/CorrOlympiades7cT1Amimath.pdf" }]),
+  // Le corrigé 2017 du 1er tour (maurimath.net/CorrOlympiades7cT1Amimath.pdf)
+  // ne se lit pas : retiré. Il est dans le recueil AMIMATHS, tome 1.
+  mauritanie(2017, 1, [sujet("Olympiades7cT1.pdf")]),
   {
     id: "mrt-2008-national",
     competition: "mauritanie",
@@ -314,6 +334,14 @@ const OFM: OlympiadPaper[] = [
   ofmPoly(2026, "2026/12/Saint-Cheron-Junior-2026.pdf", true),
   ofmPoly(2024, "2025/01/Poly_StCheron_2024.pdf", true),
   ofmPoly(2021, "2022/02/Polycopie-mini.pdf", true),
+  {
+    id: "valbonne-2015",
+    competition: "ofm",
+    year: 2015,
+    title: { fr: "Polycopié du stage d'été de Valbonne (cours et exercices corrigés)", ar: "مطبوعة تربص الصيف في فالبون (دروس وتمارين مصححة)" },
+    source: "Animath (page d'Igor Kortchemski, CNRS)",
+    files: [{ kind: "poly", lang: "FR", url: "https://igor-kortchemski.perso.math.cnrs.fr/polys/2015_valbonne.pdf" }],
+  },
 ];
 
 // ── Autres concours publiés par maurimath.net ───────────────────────────────

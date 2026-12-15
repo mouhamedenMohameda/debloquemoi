@@ -1,7 +1,6 @@
 /**
- * « Pour aller plus loin » sous une correction : une ressource de chaque
- * rubrique de la Bibliothèque (comprendre, s'entraîner, sujet de bac de la
- * série), puis un lien vers la Bibliothèque entière.
+ * « Pour aller plus loin » sous une correction : le recueil d'annales corrigées
+ * de la série de l'élève (PDF), puis un lien vers la Bibliothèque entière.
  */
 import { useRouter } from "expo-router";
 import { ArrowRight, Books } from "phosphor-react-native";
@@ -25,7 +24,9 @@ export function FurtherReading({ filiere }: { filiere: "C" | "D" | null }) {
       <View className="flex-row items-center gap-2 px-1">
         <Books size={18} weight="duotone" color={colors.brand} />
         <Text className="flex-1 text-[15px] font-bold text-ink">
-          {ar ? `للتعمّق أكثر: ${picks.length} مراجع مختارة` : `Pour aller plus loin : ${picks.length} ressources choisies`}
+          {picks.length === 1
+            ? ar ? "للتعمّق أكثر: مرجع مختار" : "Pour aller plus loin : une ressource choisie"
+            : ar ? `للتعمّق أكثر: ${picks.length} مراجع مختارة` : `Pour aller plus loin : ${picks.length} ressources choisies`}
         </Text>
       </View>
       {picks.map((r) => (
