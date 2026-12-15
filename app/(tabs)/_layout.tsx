@@ -1,4 +1,5 @@
-import { Redirect, Tabs } from "expo-router";
+import { Redirect } from "expo-router";
+import { Tabs } from "expo-router/js-tabs";
 import { ActivityIndicator, View } from "react-native";
 import { useSession } from "@/lib/useSession";
 import { useTranslation } from "@/lib/i18n";
