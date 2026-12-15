@@ -11,6 +11,8 @@ import {
   type LibrarySection,
   type LibraryTrack,
 } from "./libraryCatalog";
+import { COMPETITIONS, OLYMPIAD_PAPERS, PAPER_KIND_LABEL, type OlympiadPaper } from "./olympiadPapers";
+import { CHAPTERS, OPEN_COURSES, type OpenCourse } from "./openCourses";
 
 export * from "./libraryCatalog";
 
@@ -138,4 +140,66 @@ export function suggestionsAfterCorrection(
     if (best) out.push(best);
   }
   return out;
+}
+
+// ── Cours libres et sujets d'olympiades en PDF ──────────────────────────────
+
+export * from "./openCourses";
+export * from "./olympiadPapers";
+
+function matchWords(query: string, text: string, yearOk: (y: number) => boolean | null): boolean {
+  const words = normalize(query).split(" ").filter((w) => w.length > 0);
+  if (words.length === 0) return true;
+  const h = normalize(text);
+  return words.every((w) => {
+    if (/^(19|20)\d\d$/.test(w)) {
+      const ok = yearOk(Number(w));
+      if (ok !== null) return ok;
+    }
+    return h.includes(w);
+  });
+}
+
+/** Recherche dans les cours libres : titre, auteur, source, chapitre. */
+export function searchCourses(query: string, items: OpenCourse[] = OPEN_COURSES): OpenCourse[] {
+  if (normalize(query).length === 0) return items;
+  return items.filter((c) =>
+    matchWords(
+      query,
+      [
+        c.title,
+        c.author,
+        c.source,
+        c.licence,
+        "cours",
+        "درس",
+        ...c.chapters.flatMap((id) => {
+          const ch = CHAPTERS.find((x) => x.id === id);
+          return ch ? [ch.label.fr, ch.label.ar] : [];
+        }),
+      ].join(" "),
+      () => false,
+    ),
+  );
+}
+
+/** Recherche dans les sujets PDF : « OIM 2015 », « Mauritanie 2019 corrigé »… */
+export function searchPapers(query: string, items: OlympiadPaper[] = OLYMPIAD_PAPERS): OlympiadPaper[] {
+  if (normalize(query).length === 0) return items;
+  return items.filter((p) => {
+    const comp = COMPETITIONS.find((c) => c.id === p.competition);
+    const text = [
+      p.title.fr,
+      p.title.ar,
+      p.source,
+      p.yearLabel ?? "",
+      comp?.label.fr ?? "",
+      comp?.label.ar ?? "",
+      p.competition === "imo" ? "imo oim internationale" : "",
+      p.competition === "mauritanie" ? "mauritanie موريتانيا nationales 7c" : "",
+      "olympiades olympiade الأولمبياد pdf",
+      ...p.files.flatMap((f) => [PAPER_KIND_LABEL[f.kind].fr, PAPER_KIND_LABEL[f.kind].ar, f.lang]),
+    ].join(" ");
+    return matchWords(query, text, (y) => (p.years ? y >= p.years[0] && y <= p.years[1] : y === p.year || y === p.year - (p.yearLabel?.includes("-") ? 1 : 0)));
+  });
 }

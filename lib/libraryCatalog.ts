@@ -321,8 +321,8 @@ export const LIBRARY: LibraryResource[] = [
     section: "concours",
     title: { fr: "Olympiades nationales de Mauritanie 2021, 1er tour, corrigé", ar: "الأولمبياد الوطنية الموريتانية 2021، الدور الأول، مع التصحيح" },
     advice: {
-      fr: "Le sujet officiel (niveau 4AS) avec son corrigé et son barème : c'est ce que tu passeras.",
-      ar: "الموضوع الرسمي (مستوى 4AS) مع التصحيح وسلّم التنقيط: هذا ما ستجتازه.",
+      fr: "Le sujet officiel du niveau 4AS avec son corrigé et son barème. Les sujets 7C sont dans « Sujets PDF ».",
+      ar: "الموضوع الرسمي لمستوى 4AS مع التصحيح وسلّم التنقيط. مواضيع 7C موجودة في «مواضيع PDF».",
     },
     source: "Sigmaths · corrigé AMIMATHS",
     url: "https://www.sigmaths.net/docEtranger/mauritanie/2641_1672778661.pdf",
@@ -359,8 +359,8 @@ export const LIBRARY: LibraryResource[] = [
     section: "concours",
     title: { fr: "Tous les sujets de l'IMO, en français et en arabe", ar: "كل مواضيع الأولمبياد العالمية، بالفرنسية والعربية" },
     advice: {
-      fr: "Le site officiel : énoncés depuis 1959, à télécharger dans ta langue. Pas de solutions.",
-      ar: "الموقع الرسمي: النصوص منذ 1959، للتحميل بلغتك. بدون حلول.",
+      fr: "Le site officiel : énoncés depuis 1959. Ceux de 2006 à 2026 sont aussi dans « Sujets PDF », en français et en arabe.",
+      ar: "الموقع الرسمي: النصوص منذ 1959. مواضيع 2006 إلى 2026 موجودة أيضاً في «مواضيع PDF» بالفرنسية والعربية.",
     },
     source: "IMO officiel",
     url: "https://www.imo-official.org/problems.aspx",

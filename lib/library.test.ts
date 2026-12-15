@@ -3,7 +3,17 @@
 //   bun run lib/library.test.ts
 
 import {
+  CHAPTERS,
+  COMPETITIONS,
+  coursesFor,
+  creditLine,
+  fileLabel,
   LIBRARY,
+  OLYMPIAD_PAPERS,
+  OPEN_COURSES,
+  papersFor,
+  searchCourses,
+  searchPapers,
   SECTION_ORDER,
   formatLine,
   isHeavy,
@@ -12,6 +22,7 @@ import {
   searchLibrary,
   suggestionsAfterCorrection,
 } from "./library";
+import { isViewablePdfUrl, parsePdfViewerMessage, pdfOrigin, pdfViewerHtml } from "./pdfViewer";
 
 const tests: Array<[string, () => void]> = [];
 function test(name: string, fn: () => void): void {
@@ -102,6 +113,117 @@ test("poids : vidéos et gros PDF signalés", () => {
   assert.ok(isHeavy(byId("exo7")));
   assert.ok(isHeavy(byId("animath-valbonne")));
   assert.ok(!isHeavy(byId("olympiades-mauritanie-2021")));
+});
+
+// ── Cours libres ────────────────────────────────────────────────────────────
+
+test("cours libres : chaque chapitre a un cours, auteur et licence partout", () => {
+  assert.equal(CHAPTERS.length, 12);
+  for (const ch of CHAPTERS) assert.ok(coursesFor(ch.id).length > 0, `chapitre vide : ${ch.id}`);
+  const seen = new Set<string>();
+  for (const c of OPEN_COURSES) {
+    assert.ok(!seen.has(c.id), `id en double : ${c.id}`);
+    seen.add(c.id);
+    assert.ok(/^https:\/\/[^\s]+$/.test(c.url), `adresse non https : ${c.id}`);
+    assert.ok(c.author.trim() && c.source.trim(), `crédit manquant : ${c.id}`);
+    assert.ok(c.licence === "CC BY 4.0" || c.licence === "CC BY-SA 4.0", `licence : ${c.id}`);
+    assert.ok(c.chapters.length > 0, `sans chapitre : ${c.id}`);
+    // Pas de sources non commerciales ou sans licence.
+    assert.ok(!/exo7|khanacademy|maths-et-tiques|skyost|calculus/i.test(c.url), `source exclue : ${c.id}`);
+  }
+});
+
+test("cours libres : lycée avant prépa, rangés par chapitre", () => {
+  const coniques = coursesFor("coniques");
+  assert.equal(coniques[0].id, "openstax-geometrie-analytique");
+  const all = coursesFor(null);
+  const ranks = all.map((c) => CHAPTERS.findIndex((x) => x.id === c.chapters[0]));
+  assert.equal(show(ranks), show([...ranks].sort((a, b) => a - b)));
+  assert.equal(creditLine(OPEN_COURSES.find((c) => c.id === "bouya-coniques")!), "Ismaël Bouya · CC BY-SA 4.0");
+  assert.ok(coursesFor("equadiff").some((c) => c.id === "junier-primitives-equadiff"));
+});
+
+test("cours libres : recherche par chapitre, auteur, en arabe", () => {
+  assert.ok(ids(searchCourses("coniques")).includes("bouya-coniques"));
+  assert.ok(ids(searchCourses("junier suites")).includes("junier-suites-recurrence"));
+  assert.ok(ids(searchCourses("المخروطيات")).includes("bouya-coniques"));
+  assert.ok(ids(searchCourses("similitudes")).includes("wikiv-similitude"));
+  assert.equal(searchCourses("zzzz").length, 0);
+});
+
+// ── Sujets d'olympiades en PDF ──────────────────────────────────────────────
+
+test("sujets PDF : adresses https en .pdf, ids uniques, chaque concours rempli", () => {
+  const seen = new Set<string>();
+  for (const p of OLYMPIAD_PAPERS) {
+    assert.ok(!seen.has(p.id), `id en double : ${p.id}`);
+    seen.add(p.id);
+    assert.ok(p.files.length > 0, `sans fichier : ${p.id}`);
+    assert.ok(/[؀-ۿ]/.test(p.title.ar), `titre arabe sans arabe : ${p.id}`);
+    for (const f of p.files) {
+      assert.ok(isViewablePdfUrl(f.url), `adresse non https : ${f.url}`);
+      assert.ok(/\.pdf$/i.test(f.url), `pas un PDF : ${f.url}`);
+      assert.ok(!/\s/.test(f.url), `espace non encodé : ${f.url}`);
+    }
+  }
+  for (const c of COMPETITIONS) assert.ok(papersFor(c.id).length > 0, `concours vide : ${c.id}`);
+});
+
+test("sujets PDF : OIM 2006 à 2026 en français et en arabe, shortlist jusqu'à 2025", () => {
+  const imo = papersFor("imo");
+  assert.equal(imo.length, 21);
+  assert.equal(imo[0].year, 2026);
+  const y2018 = imo.find((p) => p.year === 2018)!;
+  assert.equal(
+    show(y2018.files.map((f) => f.url)),
+    show([
+      "https://www.imo-official.org/assets/documents/problems/2018/2018_fre.pdf",
+      "https://www.imo-official.org/assets/documents/problems/2018/2018_ara.pdf",
+      "https://www.imo-official.org/assets/documents/problems/2018/2018_eng.pdf",
+      "https://www.imo-official.org/assets/documents/problems/2018/IMO2018SL.pdf",
+    ]),
+  );
+  assert.ok(!imo[0].files.some((f) => f.kind === "shortlist"), "pas de shortlist 2026");
+  assert.equal(fileLabel(y2018.files[1], "fr"), "Sujet · AR");
+});
+
+test("sujets PDF : Mauritanie 7C, noms de fichiers encodés", () => {
+  const mrt = papersFor("mauritanie");
+  assert.ok(mrt.length >= 20);
+  const t1 = mrt.find((p) => p.id === "mrt-2020-t1")!;
+  assert.equal(t1.files[1].url, "https://maurimath.net/documents/Olympiades/Corrig%C3%A9Olympiades7cT1M2020%20.pdf");
+  const y2024 = mrt.find((p) => p.id === "mrt-2024-t1")!;
+  assert.equal(y2024.files[0].url, "https://maurimath.net/documents/Olympiades/Corrig%C3%A9%26Bar%C3%A8meT1OlympMaths7C2024.pdf");
+  // Du plus récent au plus ancien.
+  const years = mrt.map((p) => p.year);
+  assert.equal(show(years), show([...years].sort((a, b) => b - a)));
+});
+
+test("sujets PDF : recherche « OIM 2015 », « Mauritanie 2019 », année scolaire", () => {
+  assert.equal(show(ids(searchPapers("OIM 2015"))), show(["imo-2015"]));
+  assert.ok(ids(searchPapers("IMO 2015")).includes("imo-2015"));
+  assert.equal(show(ids(searchPapers("mauritanie 2019")).sort()), show(["amimaths-recueils-7c", "mrt-2019-t1", "mrt-2019-t2", "mrt-2019-t3"]));
+  assert.ok(ids(searchPapers("موريتانيا 2018")).includes("mrt-2018-t3"));
+  assert.ok(ids(searchPapers("PAMO 2024")).includes("pamo-2024"));
+  // Les tests 2024-2025 se trouvent avec 2024 comme avec 2025.
+  assert.ok(ids(searchPapers("tests 2024")).includes("ofm-tests-2025"));
+  assert.ok(ids(searchPapers("tests 2025")).includes("ofm-tests-2025"));
+});
+
+// ── Lecteur PDF ─────────────────────────────────────────────────────────────
+
+test("lecteur PDF : adresses acceptées, origine, page Android sûre", () => {
+  assert.ok(isViewablePdfUrl("https://maurimath.net/documents/Olympiades/Olymp7C19T1.pdf"));
+  assert.ok(!isViewablePdfUrl("http://maurimath.net/a.pdf"));
+  assert.ok(!isViewablePdfUrl("javascript:alert(1)"));
+  assert.ok(!isViewablePdfUrl(undefined));
+  assert.equal(pdfOrigin("https://www.IMO-official.org/assets/x.pdf"), "https://www.imo-official.org/");
+  const html = pdfViewerHtml('https://example.org/a.pdf?x="</script><script>alert(1)</script>');
+  assert.ok(!html.includes("</script><script>alert(1)"), "adresse non échappée");
+  assert.ok(html.includes("isEvalSupported: false"), "polices sans eval");
+  assert.equal(show(parsePdfViewerMessage('{"type":"loaded","pages":3}')), show({ type: "loaded", pages: 3 }));
+  assert.equal(parsePdfViewerMessage("n'importe quoi"), null);
+  assert.equal(parsePdfViewerMessage('{"type":"autre"}'), null);
 });
 
 let failed = 0;
