@@ -11,7 +11,8 @@
  * - Progression : score de maîtrise, erreurs qui reviennent, résumé de la
  *   semaine à copier pour un parent.
  *
- * La progression est gardée sur l'appareil (localStorage), par compte.
+ * La progression est gardée sur le compte (partagée avec l'appli), avec une
+ * copie locale pour l'affichage immédiat (voir bac-blanc-stockage.ts).
  */
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -300,7 +301,7 @@ function Accueil({
           </div>
         </section>
       )}
-      <p className="text-xs text-slate-500">Ta progression est gardée sur cet appareil.</p>
+      <p className="text-xs text-slate-500">Ta progression est gardée sur ton compte, sur le site comme dans l&apos;appli.</p>
     </div>
   );
 }
