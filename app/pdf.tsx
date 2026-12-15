@@ -116,7 +116,13 @@ export default function PdfScreen() {
                 shown.current = true;
                 setState((s) => (s.status === "error" ? s : { status: "ready" }));
               }}
-              onLoadProgress={(e) => setState((s) => (s.status === "loading" ? { status: "loading", percent: Math.round(100 * e.nativeEvent.progress) } : s))}
+              onLoadProgress={(e) => {
+                // L'événement est recyclé par React Native : on lit la valeur tout de suite,
+                // pas dans l'updater de setState qui s'exécute plus tard (nativeEvent vaut alors null).
+                const progress = e.nativeEvent?.progress;
+                if (typeof progress !== "number") return;
+                setState((s) => (s.status === "loading" ? { status: "loading", percent: Math.round(100 * progress) } : s));
+              }}
               onError={() => setState({ status: "error" })}
               onHttpError={() => setState({ status: "error" })}
               onShouldStartLoadWithRequest={(req) => {
