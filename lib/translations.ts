@@ -4,6 +4,7 @@ export const translations = {
   fr: {
     nav: {
       home: "Accueil",
+      entrainement: "Entraînement",
       topup: "Recharger",
       referrals: "Parrainage",
       profile: "Compte",
@@ -256,6 +257,7 @@ export const translations = {
   ar: {
     nav: {
       home: "الرئيسية",
+      entrainement: "تدريب",
       topup: "شحن الرصيد",
       referrals: "الإحالة",
       profile: "الحساب",

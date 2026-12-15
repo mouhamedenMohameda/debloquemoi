@@ -159,4 +159,6 @@ export const api = {
   get: <T>(path: string) => request<T>(API_URL, "GET", path),
   post: <T>(path: string, body?: unknown) =>
     request<T>(API_URL, "POST", path, body),
+  put: <T>(path: string, body?: unknown) =>
+    request<T>(API_URL, "PUT", path, body),
 };
