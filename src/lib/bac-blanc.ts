@@ -65,11 +65,15 @@ export type ExerciceEcrit = {
   relu: boolean;
 };
 
+export type Filiere = "C" | "D";
+
 export type ChapitreBanque = {
   id: string;
   nom: string;
   /** Séries concernées, pour l'affichage (ex. « C » ou « C et D »). */
   series: string;
+  /** Séries dont le programme contient ce chapitre. */
+  filieres: Filiere[];
   niveaux: Record<Niveau, { titre: string; description: string }>;
   erreurs: ErreurFrequente[];
   qcm: Qcm[];
@@ -106,6 +110,37 @@ export function hasBetaAccess(
   if (mode === "off") return false;
   if (mode === "on") return true;
   return who.isAdmin || betaUsers(env).has(who.userId);
+}
+
+/**
+ * Questions montrées aux élèves quand la bêta est ouverte à tous : seulement
+ * les relues, sauf si BAC_BLANC_RELUS_SEULEMENT=non. En mode admin, tout est
+ * montré pour pouvoir essayer.
+ */
+export function seulementRelus(env: Record<string, string | undefined> = process.env): boolean {
+  if (betaMode(env) !== "on") return false;
+  return (env.BAC_BLANC_RELUS_SEULEMENT ?? "").trim().toLowerCase() !== "non";
+}
+
+/** Un chapitre est jouable s'il a au moins 3 QCM à chaque niveau. */
+export function banquePrete(ch: ChapitreBanque): boolean {
+  return NIVEAUX.every((n) => ch.qcm.filter((q) => q.niveau === n).length >= QCM_PAR_SEANCE);
+}
+
+/** Chapitres du programme de la série de l'élève (tous si la série est inconnue). */
+export function chapitresPourFiliere<T extends { filieres: Filiere[] }>(chs: T[], filiere: string | null | undefined): T[] {
+  if (filiere !== "C" && filiere !== "D") return chs;
+  return chs.filter((c) => c.filieres.includes(filiere));
+}
+
+/**
+ * Chapitre proposé par défaut au premier passage : les nombres complexes,
+ * au programme des séries C et D et vus en début d'année de terminale.
+ */
+export const CHAPITRE_PAR_DEFAUT = "complexes";
+
+export function chapitreConseille<T extends { id: string }>(chs: T[]): T | undefined {
+  return chs.find((c) => c.id === CHAPITRE_PAR_DEFAUT) ?? chs[0];
 }
 
 /**
@@ -226,6 +261,8 @@ export type EtatChapitre = {
   ecrits: SerieEcrite[];
   /** Jour du passage à chaque niveau, pour le résumé de la semaine. */
   passages: { niveau: Niveau; jour: Jour }[];
+  /** Questions « pour ne pas oublier », posées depuis un autre chapitre. */
+  entretiens?: { jour: Jour; reponse: ReponseQcm }[];
 };
 
 export function etatInitial(chapitre: string): EtatChapitre {
@@ -299,11 +336,7 @@ export function repondre(
   const reponse: ReponseQcm = { qcmId, choix: c.texte, juste: !!c.juste, erreur: c.juste ? undefined : c.erreur, rappel };
 
   // Rappels : on retire ceux qui étaient dus pour cette question, puis on reprogramme si erreur.
-  let rappels = etat.rappels.filter((r) => !(r.qcmId === qcmId && r.du <= jour));
-  if (!reponse.juste) {
-    rappels = rappels.filter((r) => r.qcmId !== qcmId);
-    for (const n of RAPPELS_JOURS) rappels.push({ qcmId, du: ajouterJours(jour, n), ratee: jour });
-  }
+  const rappels = rappelsApres(etat.rappels, qcmId, jour, reponse.juste);
 
   const reponses = [...seance.reponses, reponse];
   const duNiveau = reponses.filter((r) => !r.rappel);
@@ -336,6 +369,92 @@ export function repondre(
     }
   }
   return { etat: suivant, reponse, passage };
+}
+
+// ─── Entretien : une question d'un autre chapitre ───────────────────────
+
+/** Toutes les 3 journées, une question pour ne pas oublier un chapitre déjà travaillé. */
+export const JOURS_ENTRE_ENTRETIENS = 3;
+
+function rappelsApres(rappels: Rappel[], qcmId: string, jour: Jour, juste: boolean): Rappel[] {
+  let r = rappels.filter((x) => !(x.qcmId === qcmId && x.du <= jour));
+  if (!juste) {
+    r = r.filter((x) => x.qcmId !== qcmId);
+    for (const n of RAPPELS_JOURS) r.push({ qcmId, du: ajouterJours(jour, n), ratee: jour });
+  }
+  return r;
+}
+
+export type Entretien = { chapitre: string; qcmId: string; reponse?: ReponseQcm };
+
+/**
+ * Question d'entretien du jour, tirée d'un autre chapitre que celui en cours
+ * (et déjà commencé) : d'abord une question ratée qui doit revenir, sinon,
+ * une journée sur 3, une question d'un niveau déjà atteint. Une seule par jour.
+ */
+export function questionEntretien(
+  etats: Record<string, EtatChapitre>,
+  chapitres: ChapitreBanque[],
+  actif: string,
+  jour: Jour,
+): Entretien | null {
+  const autres = chapitres.filter((c) => c.id !== actif && (etats[c.id]?.seances.length ?? 0) > 0);
+  for (const c of autres) {
+    const fait = etats[c.id].entretiens?.find((e) => e.jour === jour);
+    if (fait) return { chapitre: c.id, qcmId: fait.reponse.qcmId, reponse: fait.reponse };
+  }
+  const existants = (c: ChapitreBanque) => new Set(c.qcm.map((q) => q.id));
+  for (const c of autres) {
+    const ids = existants(c);
+    const du = etats[c.id].rappels.find((r) => r.du <= jour && ids.has(r.qcmId));
+    if (du) return { chapitre: c.id, qcmId: du.qcmId };
+  }
+  if (autres.length === 0 || ecartJours("2026-01-01", jour) % JOURS_ENTRE_ENTRETIENS !== 0) return null;
+  const rng = rngDepuis(`entretien|${actif}|${jour}`);
+  const c = autres[Math.floor(rng() * autres.length)];
+  const candidats = c.qcm.filter((q) => q.niveau <= etats[c.id].niveau);
+  if (candidats.length === 0) return null;
+  return { chapitre: c.id, qcmId: candidats[Math.floor(rng() * candidats.length)].id };
+}
+
+/** Enregistre la réponse à la question d'entretien (elle ne compte pas pour le passage de niveau). */
+export function repondreEntretien(
+  etat: EtatChapitre,
+  ch: ChapitreBanque,
+  jour: Jour,
+  qcmId: string,
+  texteChoisi: string,
+): { etat: EtatChapitre; reponse: ReponseQcm } {
+  const deja = etat.entretiens?.find((e) => e.jour === jour);
+  if (deja) return { etat, reponse: deja.reponse };
+  const q = ch.qcm.find((x) => x.id === qcmId);
+  const c = q?.choix.find((x) => x.texte === texteChoisi);
+  if (!q || !c) throw new Error("Choix inconnu.");
+  const reponse: ReponseQcm = { qcmId, choix: c.texte, juste: !!c.juste, erreur: c.juste ? undefined : c.erreur, rappel: true };
+  return {
+    etat: {
+      ...etat,
+      rappels: rappelsApres(etat.rappels, qcmId, jour, reponse.juste),
+      entretiens: [...(etat.entretiens ?? []), { jour, reponse }],
+    },
+    reponse,
+  };
+}
+
+/**
+ * Jours d'affilée avec au moins une séance terminée (tous chapitres). Si
+ * rien n'est encore fait aujourd'hui, la série d'hier compte encore.
+ */
+export function serieDeJours(etats: Record<string, EtatChapitre>, jour: Jour): number {
+  const jours = new Set<Jour>();
+  for (const e of Object.values(etats)) for (const s of e.seances) if (s.terminee) jours.add(s.jour);
+  let j = jours.has(jour) ? jour : ajouterJours(jour, -1);
+  let n = 0;
+  while (jours.has(j)) {
+    n++;
+    j = ajouterJours(j, -1);
+  }
+  return n;
 }
 
 // ─── Exercices sur papier ────────────────────────────────────────────────
@@ -454,6 +573,10 @@ export function erreursQuiReviennent(
   for (const s of etat.seances) {
     if (s.jour < depuis || s.jour > jusqua) continue;
     for (const r of s.reponses) if (r.erreur) compte.set(r.erreur, (compte.get(r.erreur) ?? 0) + 1);
+  }
+  for (const e of etat.entretiens ?? []) {
+    if (e.jour < depuis || e.jour > jusqua || !e.reponse.erreur) continue;
+    compte.set(e.reponse.erreur, (compte.get(e.reponse.erreur) ?? 0) + 1);
   }
   return [...compte.entries()]
     .filter(([, n]) => n >= minimum)

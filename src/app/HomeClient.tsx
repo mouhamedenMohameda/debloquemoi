@@ -11,6 +11,8 @@ import { loadExercisePass, saveExercisePass } from "@/lib/exercise-pass-client";
 import { createWebHistorySync } from "@/lib/history-client";
 import { archivePreview, questionsLabel } from "@/lib/archive-preview";
 import { useTranslation } from "@/components/LanguageProvider";
+import { BacBlancCarte } from "@/components/BacBlancCarte";
+import type { ChapitreResume } from "@/lib/bac-blanc-acces";
 import {
   ArrowCounterClockwise,
   BookBookmark,
@@ -163,8 +165,8 @@ type HomeClientProps = {
   credits: number;
   /** Bêta « Réponse guidée » ouverte pour ce compte (GUIDED_CHAT_BETA). */
   guidedBeta?: boolean;
-  /** Bêta « Bac blanc quotidien » ouverte pour ce compte (BAC_BLANC_BETA). */
-  bacBlancBeta?: boolean;
+  /** « Bac blanc du jour » ouvert pour ce compte (BAC_BLANC_BETA) : chapitres et série. */
+  bacBlanc?: { chapitres: ChapitreResume[]; filiere: string | null } | null;
 };
 
 /** Une réponse IA réellement générée coûte 1 crédit (cache et corrigé vérifié : 0). */
@@ -181,7 +183,7 @@ export default function HomeClient({
   userId,
   credits,
   guidedBeta = false,
-  bacBlancBeta = false,
+  bacBlanc = null,
 }: HomeClientProps) {
   const router = useRouter();
   const { t, locale } = useTranslation();
@@ -981,6 +983,9 @@ export default function HomeClient({
           </div>
         </div>
 
+        {/* Bac blanc du jour : rendez-vous quotidien, au-dessus de la photo */}
+        {bacBlanc && <BacBlancCarte userId={userId} chapitres={bacBlanc.chapitres} filiere={bacBlanc.filiere} />}
+
         {/* 2-Column Split Workspace Grid */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
           
@@ -1036,16 +1041,6 @@ export default function HomeClient({
                   {locale === "ar" ? "ورقتي" : "Ma copie"}
                 </button>
               </div>
-
-              {/* Bêta : bac blanc quotidien (QCM par niveau + exercices sur papier) */}
-              {bacBlancBeta && (
-                <Link
-                  href="/entrainement"
-                  className="press mb-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-[1.2rem] border border-indigo-300 bg-indigo-50 px-3 py-2.5 text-[13px] font-bold text-indigo-800"
-                >
-                  {locale === "ar" ? "بكالوريا تجريبية يومية (تجريبي)" : "Bac blanc du jour (bêta)"}
-                </Link>
-              )}
 
               {/* Bêta : réponse guidée (discussion courte) au lieu de la correction complète */}
               {guidedBeta && (

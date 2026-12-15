@@ -6,12 +6,12 @@ const b: Mod = await import(new URL("./bac-blanc.ts", import.meta.url).href);
 type Banque = import("./bac-blanc").ChapitreBanque;
 
 // Petite banque de test : 4 QCM par niveau, le choix "bon" est juste.
-function banque(): Banque {
+function banque(id = "test"): Banque {
   const qcm: Banque["qcm"] = [];
   for (const niveau of b.NIVEAUX) {
     for (let i = 1; i <= 4; i++) {
       qcm.push({
-        id: `q${niveau}-${i}`,
+        id: `${id}-q${niveau}-${i}`,
         niveau,
         enonce: `Question ${niveau}-${i}`,
         choix: [
@@ -26,7 +26,7 @@ function banque(): Banque {
     }
   }
   const exercices: Banque["exercices"] = [1, 2, 3, 4, 5].map((i) => ({
-    id: `ex${i}`,
+    id: `${id}-ex${i}`,
     titre: `Exercice ${i}`,
     difficulte: (((i - 1) % 3) + 1) as 1 | 2 | 3,
     enonce: "",
@@ -39,9 +39,10 @@ function banque(): Banque {
   }));
   const niveaux = Object.fromEntries(b.NIVEAUX.map((n) => [n, { titre: `T${n}`, description: "" }])) as Banque["niveaux"];
   return {
-    id: "test",
-    nom: "Chapitre test",
+    id,
+    nom: `Chapitre ${id}`,
     series: "C",
+    filieres: ["C"],
     niveaux,
     erreurs: [
       { id: "E1", nom: "Erreur un", conseil: "Conseil un." },
@@ -98,7 +99,7 @@ test("tirage : 3 QCM du niveau, stable dans la journée", () => {
   const ch = banque();
   const { etat, seance } = b.seanceDuJour(b.etatInitial("test"), ch, "2026-12-15");
   assert.equal(seance.qcmIds.length, 3);
-  assert.ok(seance.qcmIds.every((id) => id.startsWith("q1-")));
+  assert.ok(seance.qcmIds.every((id) => id.startsWith("test-q1-")));
   assert.equal(new Set(seance.qcmIds).size, 3);
   const encore = b.seanceDuJour(etat, ch, "2026-12-15");
   assert.deepEqual(encore.seance.qcmIds, seance.qcmIds);
@@ -256,7 +257,77 @@ test("résumé de la semaine pour un parent", () => {
   const texte = b.texteResumeParent(res, ch, "Aïcha");
   assert.match(texte, /Aïcha s'est entraîné\(e\) 3 jours sur 7/);
   assert.match(texte, /Progression : du niveau 1 \(T1\) au niveau 2 \(T2\)/);
+  assert.match(texte, /Chapitre test/);
   assert.match(texte, /Erreur un \(\d+ fois\)/);
   const vide = b.texteResumeParent(b.resumeSemaine(b.etatInitial("test"), ch, "2026-12-21"), ch);
   assert.match(vide, /ne s'est pas entraîné/);
+});
+
+test("ouverture à tous : seulement les QCM relus, sauf si on le coupe", () => {
+  assert.equal(b.seulementRelus({ BAC_BLANC_BETA: "admin" }), false);
+  assert.equal(b.seulementRelus({ BAC_BLANC_BETA: "on" }), true);
+  assert.equal(b.seulementRelus({ BAC_BLANC_BETA: "on", BAC_BLANC_RELUS_SEULEMENT: "non" }), false);
+  const ch = banque();
+  assert.equal(b.banquePrete(b.banqueVisible(ch, true)), true); // 3 relus par niveau
+  assert.equal(b.banquePrete({ ...ch, qcm: ch.qcm.filter((q) => q.niveau !== 4) }), false);
+});
+
+test("chapitres selon la série et chapitre conseillé", () => {
+  const chs = [
+    { id: "arithmetique", filieres: ["C"] as ("C" | "D")[] },
+    { id: "complexes", filieres: ["C", "D"] as ("C" | "D")[] },
+  ];
+  assert.deepEqual(b.chapitresPourFiliere(chs, "D").map((c) => c.id), ["complexes"]);
+  assert.equal(b.chapitresPourFiliere(chs, "C").length, 2);
+  assert.equal(b.chapitresPourFiliere(chs, null).length, 2);
+  assert.equal(b.chapitreConseille(chs)?.id, "complexes");
+});
+
+test("jours d'affilée, tous chapitres confondus", () => {
+  const a = banque("a");
+  const c = banque("c");
+  let ea = jouer(b.etatInitial("a"), a, "2026-12-13", 1).etat;
+  const ec = jouer(b.etatInitial("c"), c, "2026-12-14", 3).etat;
+  ea = jouer(ea, a, "2026-12-15", 0).etat;
+  assert.equal(b.serieDeJours({ a: ea, c: ec }, "2026-12-15"), 3);
+  assert.equal(b.serieDeJours({ a: ea, c: ec }, "2026-12-16"), 3, "aujourd'hui pas encore fait : la série tient");
+  assert.equal(b.serieDeJours({ a: ea, c: ec }, "2026-12-17"), 0);
+});
+
+test("entretien : une question ratée d'un autre chapitre revient d'abord", () => {
+  const a = banque("a");
+  const c = banque("c");
+  const ea = jouer(b.etatInitial("a"), a, "2026-12-15", 0).etat; // 3 erreurs, rappels à J+2
+  const etats = { a: ea, c: b.etatInitial("c") };
+  // Le 16 n'est pas un jour d'entretien et aucun rappel n'est dû.
+  assert.equal(b.questionEntretien(etats, [a, c], "c", "2026-12-16"), null);
+  const q = b.questionEntretien(etats, [a, c], "c", "2026-12-17");
+  assert.equal(q?.chapitre, "a");
+  assert.ok(ea.seances[0].qcmIds.includes(q!.qcmId));
+  // Pas d'entretien depuis un chapitre jamais commencé, ni sur le chapitre en cours.
+  assert.equal(b.questionEntretien(etats, [a, c], "a", "2026-12-17"), null);
+
+  const r = b.repondreEntretien(ea, a, "2026-12-17", q!.qcmId, "bon");
+  assert.equal(r.reponse.juste, true);
+  assert.deepEqual(
+    r.etat.rappels.filter((x) => x.qcmId === q!.qcmId).map((x) => x.du),
+    ["2026-12-22"],
+  );
+  assert.equal(r.etat.niveau, ea.niveau);
+  const fait = b.questionEntretien({ a: r.etat, c: b.etatInitial("c") }, [a, c], "c", "2026-12-17");
+  assert.equal(fait?.reponse?.juste, true, "une seule question par jour, gardée une fois répondue");
+});
+
+test("entretien : un jour sur 3, une question d'un niveau déjà atteint", () => {
+  const a = banque("a");
+  const c = banque("c");
+  const ea = jouer(b.etatInitial("a"), a, "2026-12-01", 3).etat;
+  const etats = { a: ea };
+  const jours = Array.from({ length: 9 }, (_, i) => b.ajouterJours("2026-12-03", i));
+  const avec = jours.filter((j) => b.questionEntretien(etats, [a, c], "c", j));
+  assert.equal(avec.length, 3);
+  for (const j of avec) {
+    const q = b.questionEntretien(etats, [a, c], "c", j)!;
+    assert.equal(a.qcm.find((x) => x.id === q.qcmId)?.niveau, 1);
+  }
 });

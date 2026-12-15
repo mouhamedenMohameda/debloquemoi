@@ -16,6 +16,7 @@ export const COMPLEXES: ChapitreBanque = {
   id: "complexes",
   nom: "Nombres complexes",
   series: "C et D",
+  filieres: ["C", "D"],
   niveaux: {
     1: { titre: "Cours", description: "Forme algébrique, module, argument, forme exponentielle, Moivre." },
     2: { titre: "Méthode", description: "Choisir la bonne méthode avant de calculer." },

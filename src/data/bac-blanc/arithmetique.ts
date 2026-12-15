@@ -18,6 +18,7 @@ export const ARITHMETIQUE: ChapitreBanque = {
   id: "arithmetique",
   nom: "Arithmétique",
   series: "C",
+  filieres: ["C"],
   niveaux: {
     1: { titre: "Cours", description: "Définitions et théorèmes : division euclidienne, Bézout, Gauss, congruences." },
     2: { titre: "Méthode", description: "Choisir la bonne méthode avant de calculer." },

@@ -142,7 +142,7 @@ export default async function AdminQcmPage() {
           Bêta : <strong>{mode === "off" ? "coupée" : mode === "admin" ? "admins seulement" : "ouverte à tous"}</strong>{" "}
           (variable BAC_BLANC_BETA). Pour valider une question, passer <code>relu: true</code> dans{" "}
           <code>src/data/bac-blanc/&lt;chapitre&gt;.ts</code>. Quand la bêta est ouverte à tous, seules les questions
-          relues sont tirées. Les bonnes réponses calculables se revérifient avec{" "}
+          relues sont tirées, sauf si BAC_BLANC_RELUS_SEULEMENT=non. Les bonnes réponses calculables se revérifient avec{" "}
           <code>python3 scripts/verifier-qcm.py</code>.
         </p>
 

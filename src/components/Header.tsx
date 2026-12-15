@@ -19,6 +19,7 @@ import { whatsappContactUrl } from "@/lib/contact";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { LogoutButton } from "@/components/LogoutButton";
 import { NavBar } from "@/components/NavBar";
+import { accesBacBlanc } from "@/lib/bac-blanc-acces";
 import { BrandMark, BrandName } from "@/components/BrandMark";
 import {
   Coins,
@@ -44,6 +45,12 @@ export async function Header() {
 
   const credits = creditsRes?.dm_credits ?? null;
   const isAdmin = !!creditsRes?.is_admin;
+  // Onglet « Entraînement » (bac blanc du jour) quand la bêta est ouverte à ce compte.
+  const entrainementLabel = accesBacBlanc(session.user_id, isAdmin)
+    ? locale === "ar"
+      ? "تدريب"
+      : "Entraînement"
+    : null;
   const lowCredits = credits !== null && credits < 3;
 
   const navLabels: Record<string, string> = {
@@ -68,7 +75,7 @@ export async function Header() {
             </span>
             <BrandName className="font-display hidden truncate text-[17px] font-extrabold text-ink md:block" />
           </Link>
-          <NavBar labels={navLabels} isAdmin={isAdmin} adminLabel={t.nav.admin} />
+          <NavBar labels={navLabels} isAdmin={isAdmin} adminLabel={t.nav.admin} entrainementLabel={entrainementLabel} />
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
