@@ -1,7 +1,7 @@
 /**
  * Fiche d'une ressource de la Bibliothèque : titre BacUp, conseil, source
  * visible, étiquettes (langue, type, corrigé, format) et ouverture dans le
- * navigateur intégré.
+ * navigateur intégré (ou le lecteur PDF de l'appli pour un PDF).
  */
 import {
   ArrowSquareOut,
@@ -21,6 +21,7 @@ import { Pressable, View } from "react-native";
 import { Surface, Text } from "@/components/ui";
 import { useTranslation } from "@/lib/i18n";
 import { formatLine, isHeavy, KIND_LABEL, type LibraryResource } from "@/lib/library";
+import { openPdf } from "@/lib/openPdf";
 import { openResource } from "@/lib/openResource";
 import { colors } from "@/lib/theme";
 
@@ -51,7 +52,7 @@ export function LibraryCard({ resource: r, compact = false }: { resource: Librar
 
   return (
     <Pressable
-      onPress={() => void openResource(r.url)}
+      onPress={() => (r.format === "pdf" ? openPdf({ url: r.url, title: r.title[locale], source: r.source }) : void openResource(r.url))}
       accessibilityRole="link"
       accessibilityLabel={`${r.title[locale]}, ${ar ? "عبر" : "via"} ${r.source}`}
       className="active:scale-[0.98]"
