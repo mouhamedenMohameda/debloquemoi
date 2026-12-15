@@ -31,13 +31,13 @@ export function CreateUserCard() {
   return (
     <section className="mt-5 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 shadow-sm">
       <h2 className="text-sm font-bold text-indigo-900">➕ Créer un élève</h2>
-      <form onSubmit={onSubmit} className="mt-3 grid gap-2 sm:grid-cols-[1.4fr_0.8fr_0.7fr_1.4fr_auto]">
+      <form onSubmit={onSubmit} className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.8fr_0.7fr_1.4fr_auto]">
         <input
           name="whatsapp"
           required
           inputMode="tel"
           placeholder="WhatsApp (ex : 41234567)"
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          className="min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
         />
         <select name="bac_filiere" defaultValue="" className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm">
           <option value="">Série ?</option>
@@ -50,13 +50,13 @@ export function CreateUserCard() {
           min="0"
           defaultValue={10}
           title="Crédits offerts"
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums"
+          className="min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums"
         />
         <input
           name="email"
           type="email"
           placeholder="E-mail (facultatif)"
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          className="min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
         />
         <button
           type="submit"

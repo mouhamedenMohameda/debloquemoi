@@ -298,7 +298,7 @@ export function ExercicesEditor() {
           </div>
         )}
         {stats && (
-          <div className="flex gap-2 text-xs">
+          <div className="flex flex-wrap gap-2 text-xs">
             {MATIERES.map((m) => {
               // pc agrège aussi les legacy physique/chimie
               const count = (m as string) === "pc"
@@ -362,7 +362,7 @@ export function ExercicesEditor() {
           placeholder="Recherche dans l'énoncé, chapitre, fichier…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="min-w-[280px] flex-1 rounded border border-slate-300 px-2 py-1 text-sm"
+          className="w-full flex-1 rounded border border-slate-300 px-2 py-1 text-sm sm:w-auto sm:min-w-[280px]"
         />
         <span className="text-xs text-slate-500">{loadingList ? "Chargement…" : `${total} résultat(s)`}</span>
       </div>

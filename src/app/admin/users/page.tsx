@@ -91,12 +91,6 @@ export default async function AdminUsersPage({
     <main className="mx-auto max-w-4xl px-4 py-8">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-extrabold text-slate-900">👥 Utilisateurs</h1>
-        <Link
-          href="/admin"
-          className="text-xs font-semibold text-indigo-600 underline-offset-2 hover:underline"
-        >
-          ← Recharges
-        </Link>
       </div>
       <p className="mt-1 text-sm text-slate-600">
         Crée les comptes élèves, cherche par numéro ou e-mail, ajuste les crédits.
@@ -145,7 +139,7 @@ export default async function AdminUsersPage({
           name="q"
           defaultValue={q}
           placeholder="Numéro ou e-mail"
-          className="flex-1 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+          className="min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
         />
         <button
           type="submit"

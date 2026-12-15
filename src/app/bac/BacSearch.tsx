@@ -93,7 +93,7 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
           dir="auto"
           aria-label={ar ? "ابحث في الحوليات" : "Chercher dans les annales"}
           placeholder={ar ? "الأعداد العقدية 2019…" : "Nombres complexes 2019…"}
-          className="field !bg-white/90 !py-4 pe-28 shadow-[var(--shadow-soft)]"
+          className="field !bg-white/90 !py-4 !pe-16 shadow-[var(--shadow-soft)]"
         />
         <button
           disabled={busy || q.trim().length < 2}

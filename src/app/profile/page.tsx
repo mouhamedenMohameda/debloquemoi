@@ -89,30 +89,30 @@ export default async function ProfilePage() {
   const u = profile.user;
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="text-2xl font-extrabold text-slate-900">{t.profile.title}</h1>
+    <main className="mx-auto max-w-2xl px-4 py-6 sm:py-10">
+      <h1 className="font-display text-[1.75rem] font-extrabold leading-tight text-ink sm:text-3xl">{t.profile.title}</h1>
 
       {/* Identité */}
-      <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+      <section className="surface mt-5 p-5">
+        <h2 className="text-xs font-bold uppercase tracking-wide text-muted">
           {t.profile.sectionIdentity}
         </h2>
-        <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+        <dl className="mt-3 grid gap-3 text-[15px] sm:grid-cols-2">
           <div>
-            <dt className="text-xs text-slate-500">{t.profile.fieldEmail}</dt>
-            <dd className="font-semibold text-slate-800">{u.email}</dd>
+            <dt className="text-xs text-muted">{t.profile.fieldEmail}</dt>
+            <dd className="break-words font-semibold text-ink">{u.email}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">{t.profile.fieldNni}</dt>
-            <dd className="font-mono text-slate-800">{u.nni_masked}</dd>
+            <dt className="text-xs text-muted">{t.profile.fieldNni}</dt>
+            <dd className="font-mono text-ink"><bdi dir="ltr">{u.nni_masked}</bdi></dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">{t.profile.fieldWhatsapp}</dt>
-            <dd className="font-mono text-slate-800">{u.whatsapp_masked}</dd>
+            <dt className="text-xs text-muted">{t.profile.fieldWhatsapp}</dt>
+            <dd className="font-mono text-ink"><bdi dir="ltr">{u.whatsapp_masked}</bdi></dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">{t.profile.fieldStatus}</dt>
-            <dd className="font-semibold text-slate-800">
+            <dt className="text-xs text-muted">{t.profile.fieldStatus}</dt>
+            <dd className="break-words font-semibold text-ink">
               {u.is_admin ? t.profile.statusAdmin : t.profile.statusStudent}
             </dd>
           </div>
@@ -120,20 +120,20 @@ export default async function ProfilePage() {
       </section>
 
       {/* Crédits BacUp */}
-      <section className="mt-5 rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-emerald-50 p-5 shadow-sm">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-bold uppercase tracking-wide text-indigo-700">
+      <section className="bg-brand-grad mt-5 rounded-[1.75rem] p-5 text-white shadow-[0_30px_60px_-30px_rgba(194,65,12,0.9)]">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-xs font-bold uppercase tracking-wide text-white/75">
               {locale === "ar" ? "رصيدي" : "Mes crédits"}
             </h2>
-            <div className="mt-2 text-4xl font-extrabold tabular-nums text-indigo-900">
+            <div className="font-display mt-1 text-5xl font-extrabold tabular-nums leading-none">
               {credits.dm_credits ?? 0}
             </div>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-2 text-sm text-white/80">
               {locale === "ar" ? "1 رصيد = تصحيح واحد أو صورة واحدة · بلا انتهاء صلاحية" : "1 crédit = 1 correction ou 1 photo · sans expiration"}
             </p>
             {credits.balance_mru > 0 && (
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-white/70">
                 {locale === "ar" ? "المحفظة القديمة" : "Ancien portefeuille"} : {fmtMRU(credits.balance_mru, locale)} {t.common.mru}
                 {credits.credits_expire_at && ` · ${t.profile.walletValidUntil.replace("{date}", fmtDateOnly(credits.credits_expire_at, locale))}`}
               </p>
@@ -141,7 +141,7 @@ export default async function ProfilePage() {
           </div>
           <Link
             href="/topup"
-            className="shrink-0 rounded-full bg-gradient-to-br from-indigo-600 to-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-md hover:brightness-110"
+            className="press inline-flex min-h-11 shrink-0 items-center rounded-full bg-white px-5 text-sm font-bold text-brand shadow-[var(--shadow-soft)]"
           >
             {t.profile.btnWalletTopup}
           </Link>
@@ -150,16 +150,16 @@ export default async function ProfilePage() {
 
       {/* Parrainage (compact) */}
       {refInfo?.referral_code && (
-        <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+        <section className="surface mt-5 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-xs font-bold uppercase tracking-wide text-muted">
                 {t.profile.sectionReferrals}
               </h2>
-              <div className="mt-2 text-sm text-slate-700">
-                {t.profile.referralCode} <span className="font-mono font-bold text-slate-900">{refInfo.referral_code}</span>
+              <div className="mt-2 text-[15px] text-ink/85">
+                {t.profile.referralCode} <span className="font-mono font-bold text-ink">{refInfo.referral_code}</span>
               </div>
-              <div className="mt-1 text-xs text-slate-500">
+              <div className="mt-1 text-sm text-muted">
                 {t.profile.referralStats
                   .replace("{referredCount}", String(refInfo.referred_count))
                   .replace(/{referredPlural}/g, refInfo.referred_count > 1 ? "s" : "")
@@ -168,7 +168,7 @@ export default async function ProfilePage() {
             </div>
             <Link
               href="/referrals"
-              className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="press inline-flex min-h-10 shrink-0 items-center rounded-full border border-[var(--line)] bg-white px-4 text-sm font-semibold text-ink shadow-[var(--shadow-soft)]"
             >
               {t.profile.btnReferralsDetails}
             </Link>
@@ -177,42 +177,42 @@ export default async function ProfilePage() {
       )}
 
       {/* Historique de recharges */}
-      <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+      <section className="surface mt-5 p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-xs font-bold uppercase tracking-wide text-muted">
             {t.profile.sectionHistory}
           </h2>
           <Link
             href="/topup"
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+            className="press inline-flex min-h-10 items-center text-sm font-bold text-brand"
           >
             {t.profile.btnNewHistoryTopup}
           </Link>
         </div>
         {topups.requests.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-500">
+          <p className="mt-3 text-sm text-muted">
             {t.profile.emptyHistory}
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-slate-100">
+          <ul className="mt-2 divide-y divide-[var(--line)]">
             {topups.requests.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-500">#{r.id}</span>
+                    <span className="text-xs font-semibold text-muted">#{r.id}</span>
                     <StatusBadge status={r.status} t={t} />
                   </div>
-                  <div className="mt-0.5 text-xs text-slate-500">
+                  <div className="mt-0.5 text-xs text-muted">
                     {fmtDate(r.created_at, locale)}
                   </div>
                   {r.admin_note && (
-                    <div className="mt-1 max-w-md truncate text-xs italic text-slate-600">
+                    <div className="mt-1 max-w-md truncate text-xs italic text-muted">
                       &laquo; {r.admin_note} &raquo;
                     </div>
                   )}
                 </div>
                 {r.granted_mru_approx != null && (
-                  <div className="text-sm font-bold text-emerald-700">
+                  <div className="shrink-0 text-sm font-bold tabular-nums text-brand-2">
                     +{fmtMRU(r.granted_mru_approx, locale)} {t.common.mru}
                   </div>
                 )}

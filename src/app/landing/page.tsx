@@ -40,7 +40,7 @@ export default function LandingPage() {
 
 /* ───────────────────────── Nav ───────────────────────── */
 
-function Logo({ small = false }: { small?: boolean }) {
+function Logo({ small = false, hideNameOnTiny = false }: { small?: boolean; hideNameOnTiny?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
       <span
@@ -51,7 +51,9 @@ function Logo({ small = false }: { small?: boolean }) {
       >
         <BrandMark size={small ? 15 : 20} />
       </span>
-      <BrandName className={`font-display font-extrabold ${small ? "text-sm" : "text-[17px]"}`} />
+      <BrandName
+        className={`font-display font-extrabold ${small ? "text-sm" : "text-[17px]"} ${hideNameOnTiny ? "hidden min-[400px]:inline" : ""}`}
+      />
     </span>
   );
 }
@@ -59,16 +61,18 @@ function Logo({ small = false }: { small?: boolean }) {
 function Nav() {
   return (
     <header className="sticky top-0 z-40 bg-[var(--background)]/70 backdrop-blur-xl">
-      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-        <Link href="/landing" className="press">
-          <Logo />
+      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-5">
+        <Link href="/landing" className="press shrink-0" aria-label="BacUp">
+          <Logo hideNameOnTiny />
         </Link>
         <div className="flex items-center gap-2">
-          <Link href="/login" className="press hidden rounded-full px-4 py-2 text-sm font-semibold text-muted hover:text-ink sm:block">
+          {/* Sur téléphone aussi : un élève qui a déjà un compte doit pouvoir se connecter d'ici. */}
+          <Link href="/login" className="press whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold text-muted hover:text-ink sm:px-4">
             Se connecter
           </Link>
-          <Link href="/register" className="btn-brand !rounded-full !px-4 !py-2 !text-sm">
-            Demander un compte
+          <Link href="/register" className="btn-brand whitespace-nowrap !rounded-full !px-4 !py-2 !text-sm">
+            <span className="hidden sm:inline">Demander un compte</span>
+            <span className="sm:hidden">S&apos;inscrire</span>
             <ArrowRight size={15} weight="bold" />
           </Link>
         </div>
