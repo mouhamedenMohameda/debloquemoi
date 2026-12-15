@@ -100,6 +100,12 @@ export default async function AdminPage({
             Cours →
           </Link>
           <Link
+            href="/admin/qcm"
+            className="text-xs font-semibold text-indigo-600 underline-offset-2 hover:underline"
+          >
+            QCM bac blanc →
+          </Link>
+          <Link
             href="/admin/users"
             className="text-xs font-semibold text-indigo-600 underline-offset-2 hover:underline"
           >
