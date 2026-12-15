@@ -1,17 +1,21 @@
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
-import { BookOpenText, Books, Gift, House, UserCircle, Wallet } from "phosphor-react-native";
+import { BookOpenText, Books, Gift, House, Target, UserCircle, Wallet } from "phosphor-react-native";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "@/components/ui";
+import { useBacBlanc } from "@/lib/bacBlancStore";
 import { useTranslation } from "@/lib/i18n";
 import { useCanBuyCredits } from "@/lib/storePolicy";
 import { colors } from "@/lib/theme";
 
-const ICONS = { home: House, annales: BookOpenText, library: Books, topup: Wallet, referrals: Gift, profile: UserCircle } as const;
+const ICONS = { home: House, entrainement: Target, annales: BookOpenText, library: Books, topup: Wallet, referrals: Gift, profile: UserCircle } as const;
 type TabName = keyof typeof ICONS;
-/** L'onglet Recharger n'apparaît que pour un admin (et jamais sur iPhone). */
-const ALL_TABS: TabName[] = ["home", "annales", "library", "topup", "referrals", "profile"];
+/**
+ * L'onglet Recharger n'apparaît que pour un admin (et jamais sur iPhone),
+ * l'onglet Entraînement que si le bac blanc est ouvert à ce compte.
+ */
+const ALL_TABS: TabName[] = ["home", "entrainement", "annales", "library", "topup", "referrals", "profile"];
 
 /** Hauteur réservée en bas des écrans pour ne pas passer sous le dock. */
 export const DOCK_SPACE = 104;
@@ -21,9 +25,12 @@ export function TabDock({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const canBuy = useCanBuyCredits();
-  const dockTabs = canBuy ? ALL_TABS : ALL_TABS.filter((n) => n !== "topup");
+  const bacBlanc = useBacBlanc().banque;
+  const avecEntrainement = !!bacBlanc?.acces && bacBlanc.chapitres.length > 0;
+  const dockTabs = ALL_TABS.filter((n) => (n !== "topup" || canBuy) && (n !== "entrainement" || avecEntrainement));
   const labels: Record<TabName, string> = {
     home: t.nav.home,
+    entrainement: t.nav.entrainement,
     annales: t.nav.annales,
     library: t.nav.library,
     topup: t.nav.topup,

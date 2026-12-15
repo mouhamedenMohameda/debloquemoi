@@ -23,8 +23,10 @@ export default function TabsLayout() {
       tabBar={(props) => <TabDock {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: "#fff8ef" } }}
     >
-      {/* Même ordre que le dock du site : Accueil, Annales, Recharger, Parrainage, Compte ; la Bibliothèque suit les annales. */}
+      {/* Même ordre que le dock du site : Accueil, Entraînement, Annales, Recharger, Parrainage, Compte ; la Bibliothèque suit les annales. */}
       <Tabs.Screen name="home" options={{ title: t.nav.home }} />
+      {/* Bac blanc du jour : dans le dock seulement quand la bêta est ouverte à ce compte (TabDock). */}
+      <Tabs.Screen name="entrainement" options={{ title: t.nav.entrainement }} />
       <Tabs.Screen name="annales" options={{ title: t.nav.annales }} />
       <Tabs.Screen name="library" options={{ title: t.nav.library }} />
       <Tabs.Screen name="topup" options={{ title: t.nav.topup }} />

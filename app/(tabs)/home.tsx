@@ -30,6 +30,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ActivityIndicator, AppState, Image, Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BacBlancCarte } from "@/components/bacBlanc/BacBlancCarte";
 import { FurtherReading } from "@/components/FurtherReading";
 import { HistoryDrawer, noEmoji } from "@/components/HistoryDrawer";
 import { MathMarkdown } from "@/components/MathMarkdown";
@@ -590,6 +591,9 @@ export default function Home() {
           </Pressable>
         </View>
       </View>
+
+      {/* Bac blanc du jour : cachée tant que la bêta n'est pas ouverte à ce compte. */}
+      <BacBlancCarte />
 
       <Surface className="p-4">
         {/* Mode : segmenté */}
