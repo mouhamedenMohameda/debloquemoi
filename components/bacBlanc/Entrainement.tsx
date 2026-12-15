@@ -269,7 +269,7 @@ function Accueil({
             {entretien.reponse
               ? entretien.reponse.juste
                 ? "Question du jour faite, bonne réponse."
-                : "Question du jour faite. Elle reviendra dans 2 jours."
+                : "Question du jour faite."
               : "Une question d'un chapitre déjà travaillé, pour garder la main."}
           </Text>
           <View className="mt-2">
@@ -502,9 +502,6 @@ function Question({
             <View className="rounded-2xl bg-rose-50 px-3 py-2">
               <Text className="text-[14px] font-bold text-rose-800">Erreur fréquente : {erreur?.nom ?? "réponse fausse"}</Text>
               {erreur?.conseil ? <Maths texte={erreur.conseil} /> : null}
-              <Text className="mt-1 text-[12px] text-rose-700">
-                Cette question reviendra le {dateCourte(ajouterJours(jour, 2))} puis le {dateCourte(ajouterJours(jour, 7))}.
-              </Text>
             </View>
           )}
           <View className="rounded-2xl bg-stone-50 px-3 py-2">
