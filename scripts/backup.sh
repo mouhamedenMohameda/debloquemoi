@@ -64,10 +64,24 @@ if [ -d "$BAC_BLANC_DIR" ]; then
   echo "[backup] banque bac blanc → $BB_DEST"
 fi
 
+# ── Progression des élèves au bac blanc (une fiche par compte) ──────────────
+BAC_BLANC_PROGRES_CONF=""
+if [ -f "$ENV_FILE" ]; then
+  BAC_BLANC_PROGRES_CONF=$(grep -E '^BAC_BLANC_PROGRES_DIR=' "$ENV_FILE" | tail -n 1 | cut -d= -f2- | tr -d '"' || true)
+fi
+BAC_BLANC_PROGRES_DIR="${BAC_BLANC_PROGRES_CONF:-/opt/debloquemoi-data/bac-blanc-progres}"
+if [ -d "$BAC_BLANC_PROGRES_DIR" ]; then
+  BP_DEST="$BACKUP_DIR/bac-blanc-progres-$TS.tar.gz"
+  tar -czf "$BP_DEST" -C "$BAC_BLANC_PROGRES_DIR" .
+  chmod 600 "$BP_DEST"
+  echo "[backup] progression bac blanc → $BP_DEST"
+fi
+
 # ── Rotation : garde les N plus récents ────────────────────────────────────
 ls -1t "$BACKUP_DIR"/debloquemoi-*.db  2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
 ls -1t "$BACKUP_DIR"/env-*.txt         2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
-ls -1t "$BACKUP_DIR"/bac-blanc-*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
+ls -1t "$BACKUP_DIR"/bac-blanc-[0-9]*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
+ls -1t "$BACKUP_DIR"/bac-blanc-progres-*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
 
 SIZE=$(du -h "$DB_DEST" | cut -f1)
 COUNT=$(ls -1 "$BACKUP_DIR"/debloquemoi-*.db 2>/dev/null | wc -l | tr -d ' ')

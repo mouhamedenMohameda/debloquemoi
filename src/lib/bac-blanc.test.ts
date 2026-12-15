@@ -331,3 +331,24 @@ test("entretien : un jour sur 3, une question d'un niveau déjà atteint", () =>
     assert.equal(a.qcm.find((x) => x.id === q.qcmId)?.niveau, 1);
   }
 });
+
+test("progression partagée : la fusion garde, chapitre par chapitre, l'état le plus avancé", () => {
+  const ch = banque();
+  let tel = b.seanceDuJour(b.etatInitial("test"), ch, "2026-12-15").etat;
+  const q = tel.seances[0].qcmIds[0];
+  tel = b.repondre(tel, ch, "2026-12-15", q, "bon").etat;
+  const vide = b.etatInitial("test");
+  const autre = { ...b.etatInitial("autre"), passages: [{ niveau: 2 as const, jour: "2026-12-10" }], niveau: 2 as const };
+
+  // Le téléphone a avancé sur « test », le serveur a « autre » : on garde les deux.
+  const f = b.fusionnerEtats({ test: vide, autre }, { test: tel });
+  assert.equal(f.test.seances[0].reponses.length, 1);
+  assert.equal(f.autre.niveau, 2);
+  // Une copie en retard n'efface pas le travail du serveur.
+  assert.equal(b.fusionnerEtats({ test: tel }, { test: vide }).test.seances[0].reponses.length, 1);
+  assert.ok(b.poidsEtat(tel) > b.poidsEtat(vide));
+
+  // Données reçues : seuls les états bien formés sont gardés.
+  assert.deepEqual(Object.keys(b.nettoyerEtats({ test: tel, x: { chapitre: "x" }, y: 3, autre: { ...vide } })), ["test"]);
+  assert.deepEqual(b.nettoyerEtats("n'importe quoi"), {});
+});

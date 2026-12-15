@@ -113,3 +113,18 @@ test("stockage : chapitres de départ tant que rien n'est enregistré, puis reco
     await rm(dossier, { recursive: true, force: true });
   }
 });
+
+test("progression sur le compte : lecture vide, écriture, refus d'un compte invalide", async () => {
+  const P = await import(new URL("./bac-blanc-progres.ts", import.meta.url).href);
+  const dossier = await mkdtemp(path.join(os.tmpdir(), "bac-blanc-progres-"));
+  try {
+    assert.deepEqual(await P.lireProgres(42, dossier), { etats: {}, chapitre: null });
+    const etats = { complexes: { chapitre: "complexes", niveau: 2, reussitesDeSuite: 0, niveau5Valide: false, seances: [], rappels: [], ecrits: [], passages: [] } };
+    await P.ecrireProgres(42, { etats, chapitre: "complexes" }, dossier);
+    assert.deepEqual(await P.lireProgres(42, dossier), { etats, chapitre: "complexes" });
+    assert.deepEqual((await readdir(dossier)).sort(), ["42.json"]);
+    await assert.rejects(P.ecrireProgres(0, { etats: {}, chapitre: null }, dossier));
+  } finally {
+    await rm(dossier, { recursive: true, force: true });
+  }
+});

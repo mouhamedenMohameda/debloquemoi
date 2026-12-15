@@ -43,7 +43,7 @@ import {
   type Qcm,
   type ReponseQcm,
 } from "@/lib/bac-blanc";
-import { chargerChapitre, chargerEtats, sauverChapitre, sauverEtats, type Etats } from "@/lib/bac-blanc-stockage";
+import { useProgresBacBlanc, type Etats } from "@/lib/bac-blanc-stockage";
 
 type Vue = "accueil" | "seance" | "ecrits" | "progres" | "entretien";
 
@@ -57,15 +57,9 @@ export default function EntrainementClient({
   /** Mode admin : toute la banque, y compris les questions pas encore relues. */
   apercu: boolean;
 }) {
-  const [etats, setEtats] = useState<Etats | null>(null);
-  const [chapitreId, setChapitreId] = useState<string | null>(null);
+  const { etats, chapitre: chapitreId, majChapitre, choisirChapitre } = useProgresBacBlanc(userId);
   const [vue, setVue] = useState<Vue>("accueil");
   const jour = useMemo(() => jourDe(new Date()), []);
-
-  useEffect(() => {
-    setEtats(chargerEtats(userId));
-    setChapitreId(chargerChapitre(userId));
-  }, [userId]);
 
   if (chapitres.length === 0) {
     return (
@@ -79,14 +73,8 @@ export default function EntrainementClient({
   }
 
   const ch = chapitres.find((c) => c.id === chapitreId);
-  const majChapitre = (id: string, e: EtatChapitre) => {
-    const suivants = { ...etats, [id]: e };
-    setEtats(suivants);
-    sauverEtats(userId, suivants);
-  };
   const choisir = (id: string) => {
-    sauverChapitre(userId, id);
-    setChapitreId(id);
+    choisirChapitre(id);
     setVue("accueil");
   };
   const entretien = ch ? questionEntretien(etats, chapitres, ch.id, jour) : null;
