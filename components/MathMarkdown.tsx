@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { WebView } from "react-native-webview";
 import { sanitizeLatex, KATEX_MACROS } from "@/lib/latex-sanitize";
 import { protectMath, MATH_TOKEN_PREFIX, MATH_TOKEN_SUFFIX } from "@/lib/mathSegments";
 import { API_URL } from "@/lib/config";
+import { estLienExterne } from "@/lib/externalLink";
 
 /**
  * Rend un Markdown contenant du LaTeX ($...$ et $$...$$) dans un WebView avec
@@ -41,6 +42,13 @@ export function MathMarkdown({ markdown }: { markdown: string }) {
         javaScriptEnabled
         domStorageEnabled
         style={{ backgroundColor: "transparent" }}
+        // Lien tapé dans la correction (« voir le rappel »…) : navigateur,
+        // pas le petit cadre de la correction.
+        onShouldStartLoadWithRequest={(req) => {
+          if (!estLienExterne(req.url, API_URL)) return true;
+          void Linking.openURL(req.url);
+          return false;
+        }}
         onMessage={(e) => {
           const n = Number(e.nativeEvent.data);
           if (!Number.isNaN(n) && n > 0) setHeight(Math.ceil(n) + 4);
