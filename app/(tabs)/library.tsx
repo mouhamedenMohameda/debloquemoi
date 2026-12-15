@@ -2,14 +2,14 @@
  * Bibliothèque BacUp : les meilleures ressources gratuites, triées pour le bac
  * C et D et les olympiades.
  *
- *   1er appui : « Bac C/D », « Cours » ou « Olympiades », puis une rubrique,
- *               un chapitre ou un concours (pastilles).
- *   2e appui  : une fiche ; un PDF s'ouvre dans le lecteur de l'appli, un site
- *               dans le navigateur intégré.
+ *   1er appui : « Bac C/D », « Cours » ou « Olympiades », puis un chapitre
+ *               ou un concours (pastilles).
+ *   2e appui  : un PDF, qui s'ouvre dans le lecteur de l'appli.
  *
- * Les catalogues (lib/libraryCatalog.ts, lib/openCourses.ts,
- * lib/olympiadPapers.ts) sont livrés avec l'appli : tout se parcourt sans
- * connexion. Chaque fiche est un lien crédité vers sa source.
+ * Uniquement des fichiers PDF ouverts, de niveau lycée : pas de site web ni de
+ * livre de prépa. Les catalogues (lib/libraryCatalog.ts, lib/bacPapers.ts,
+ * lib/openCourses.ts, lib/olympiadPapers.ts) sont livrés avec l'appli : tout
+ * se parcourt sans connexion. Chaque fiche est un lien crédité vers sa source.
  */
 import { BookOpenText, Books, GraduationCap, MagnifyingGlass, Trophy, X } from "phosphor-react-native";
 import { useMemo, useState } from "react";
@@ -22,9 +22,12 @@ import { TabScreen } from "@/components/TabScreen";
 import { Surface, Text, TextInput } from "@/components/ui";
 import { useTranslation } from "@/lib/i18n";
 import {
+  bacPapersFor,
   CHAPTERS,
+  chaptersWithCourses,
   COMPETITIONS,
   coursesFor,
+  OLYMPIAD_PAPERS,
   OPEN_COURSES,
   papersFor,
   paperFileCount,
@@ -32,12 +35,9 @@ import {
   searchCourses,
   searchLibrary,
   searchPapers,
-  SECTION_LABEL,
-  SECTION_ORDER,
   TRACK_LABEL,
   type ChapterId,
   type CompetitionId,
-  type LibrarySection,
   type LibraryTrack,
 } from "@/lib/library";
 import { colors, shadowSoft } from "@/lib/theme";
@@ -50,36 +50,33 @@ export default function Library() {
   const filiere = user?.bac_filiere === "C" || user?.bac_filiere === "D" ? user.bac_filiere : null;
 
   const [tab, setTab] = useState<Tab>("bac");
-  const [section, setSection] = useState<LibrarySection | null>(null);
   const [chapter, setChapter] = useState<ChapterId | null>(null);
-  /** Olympiades : « pdf » (sujets PDF, par défaut) ou une rubrique de sites. */
-  const [olyView, setOlyView] = useState<"pdf" | LibrarySection | null>("pdf");
   const [competition, setCompetition] = useState<CompetitionId>("mauritanie");
   const [query, setQuery] = useState("");
   const searching = query.trim().length > 0;
+  const chapters = useMemo(() => CHAPTERS.filter((c) => chaptersWithCourses().includes(c.id)), []);
+  const bacPapers = useMemo(() => bacPapersFor(filiere), [filiere]);
 
-  const track: LibraryTrack | null = tab === "cours" ? null : tab;
   const resources = useMemo(() => {
     if (searching) return searchLibrary(query);
-    if (tab === "bac") return resourcesFor("bac", { section, filiere });
-    if (tab === "olympiades" && olyView !== "pdf") return resourcesFor("olympiades", { section: olyView });
+    if (tab === "bac") return resourcesFor("bac", { filiere });
     return [];
-  }, [searching, query, tab, section, olyView, filiere]);
+  }, [searching, query, tab, filiere]);
   const courses = useMemo(
     () => (searching ? searchCourses(query) : tab === "cours" ? coursesFor(chapter) : []),
     [searching, query, tab, chapter],
   );
-  const papers = useMemo(
-    () => (searching ? searchPapers(query).slice(0, 30) : tab === "olympiades" && olyView === "pdf" ? papersFor(competition) : []),
-    [searching, query, tab, olyView, competition],
-  );
+  const papers = useMemo(() => {
+    if (searching) return searchPapers(query).slice(0, 30);
+    if (tab === "bac") return bacPapers;
+    if (tab === "olympiades") return papersFor(competition);
+    return [];
+  }, [searching, query, tab, competition, bacPapers]);
   const empty = resources.length === 0 && courses.length === 0 && papers.length === 0;
 
   function pickTab(t: Tab) {
     setTab(t);
-    setSection(null);
     setChapter(null);
-    setOlyView("pdf");
   }
 
   return (
@@ -148,18 +145,12 @@ export default function Library() {
             })}
           </View>
 
-          {/* Rubriques, chapitres ou concours */}
+          {/* Bac : sujets de la série de l'élève */}
           {tab === "bac" ? (
-            <View className="mt-3 flex-row flex-wrap gap-2">
-              <SectionChip label={ar ? "الكل" : "Tout"} active={section === null} onPress={() => setSection(null)} />
-              {SECTION_ORDER.bac.map((s) => (
-                <SectionChip key={s} label={SECTION_LABEL[s][locale]} active={section === s} onPress={() => setSection(s)} />
-              ))}
-            </View>
-          ) : null}
-          {tab === "bac" && filiere ? (
-            <Text className="mt-2 px-1 text-xs text-muted">
-              {ar ? `الحوليات المعروضة: شعبة ${filiere}.` : `Annales affichées : série ${filiere}.`}
+            <Text className="mt-3 px-1 text-xs leading-[18px] text-muted">
+              {ar
+                ? `${bacPapers.length} موضوع باك موريتاني بصيغة PDF${filiere ? `، شعبة ${filiere}` : ""}، تُفتح مباشرة في التطبيق.`
+                : `${bacPapers.length} sujets du bac mauritanien en PDF${filiere ? `, série ${filiere}` : ""}, qui s'ouvrent directement dans l'appli.`}
             </Text>
           ) : null}
 
@@ -167,14 +158,14 @@ export default function Library() {
             <>
               <View className="mt-3 flex-row flex-wrap gap-2">
                 <SectionChip label={ar ? "كل الفصول" : "Tous les chapitres"} active={chapter === null} onPress={() => setChapter(null)} />
-                {CHAPTERS.map((c) => (
+                {chapters.map((c) => (
                   <SectionChip key={c.id} label={c.label[locale]} active={chapter === c.id} onPress={() => setChapter(c.id)} />
                 ))}
               </View>
               <Text className="mt-2 px-1 text-xs leading-[18px] text-muted">
                 {ar
-                  ? `${OPEN_COURSES.length} درساً مجانياً بالفرنسية تحت رخصة حرة. اسم المؤلف والرخصة تحت كل درس.`
-                  : `${OPEN_COURSES.length} cours gratuits en français, sous licence libre. L'auteur et la licence sont sous chaque cours.`}
+                  ? `${OPEN_COURSES.length} دروس PDF مجانية بالفرنسية تحت رخصة حرة. اسم المؤلف والرخصة تحت كل درس.`
+                  : `${OPEN_COURSES.length} cours gratuits en PDF, en français et sous licence libre. L'auteur et la licence sont sous chaque cours.`}
               </Text>
             </>
           ) : null}
@@ -182,25 +173,15 @@ export default function Library() {
           {tab === "olympiades" ? (
             <>
               <View className="mt-3 flex-row flex-wrap gap-2">
-                <SectionChip label={ar ? "مواضيع PDF" : "Sujets PDF"} active={olyView === "pdf"} onPress={() => setOlyView("pdf")} />
-                {SECTION_ORDER.olympiades.map((s) => (
-                  <SectionChip key={s} label={SECTION_LABEL[s][locale]} active={olyView === s} onPress={() => setOlyView(s)} />
+                {COMPETITIONS.map((c) => (
+                  <SectionChip key={c.id} label={c.label[locale]} active={competition === c.id} onPress={() => setCompetition(c.id)} />
                 ))}
               </View>
-              {olyView === "pdf" ? (
-                <>
-                  <View className="mt-3 flex-row flex-wrap gap-2">
-                    {COMPETITIONS.map((c) => (
-                      <SectionChip key={c.id} label={c.label[locale]} active={competition === c.id} onPress={() => setCompetition(c.id)} tone="soft" />
-                    ))}
-                  </View>
-                  <Text className="mt-2 px-1 text-xs leading-[18px] text-muted">
-                    {ar
-                      ? `${paperFileCount()} ملف PDF يُفتح مباشرة في التطبيق، من موقع مصدره.`
-                      : `${paperFileCount()} PDF qui s'ouvrent directement dans l'appli, depuis le site de leur source.`}
-                  </Text>
-                </>
-              ) : null}
+              <Text className="mt-2 px-1 text-xs leading-[18px] text-muted">
+                {ar
+                  ? `${paperFileCount(OLYMPIAD_PAPERS)} ملف PDF يُفتح مباشرة في التطبيق، من موقع مصدره.`
+                  : `${paperFileCount(OLYMPIAD_PAPERS)} PDF qui s'ouvrent directement dans l'appli, depuis le site de leur source.`}
+              </Text>
             </>
           ) : null}
         </>
@@ -217,24 +198,27 @@ export default function Library() {
           </Surface>
         ) : null}
 
-        {/* Sujets d'olympiades en PDF, par année */}
+        {/* Recueils corrigés du bac (onglet Bac C/D) */}
+        {resources.map((r, i) => (
+          <View key={r.id} className="gap-1.5">
+            {i === 0 ? (
+              <GroupLabel text={searching ? `${TRACK_LABEL[r.track][locale]} · ${ar ? "مجموعات مصححة" : "Recueils corrigés"}` : ar ? "مجموعات مصححة" : "Recueils corrigés"} />
+            ) : null}
+            <LibraryCard resource={r} />
+          </View>
+        ))}
+
+        {/* Sujets du bac et d'olympiades en PDF, par année */}
         {papers.map((p, i) => (
           <View key={p.id} className="gap-1.5">
             {searching ? (
-              i === 0 ? <GroupLabel text={ar ? "مواضيع الأولمبياد PDF" : "Sujets d'olympiades en PDF"} /> : null
+              i === 0 ? <GroupLabel text={ar ? "مواضيع PDF" : "Sujets en PDF"} /> : null
             ) : i === 0 || papers[i - 1].year !== p.year ? (
               <GroupLabel text={p.yearLabel ?? String(p.year)} />
             ) : null}
             <PaperRow paper={p} showYear={searching} />
           </View>
         ))}
-        {tab === "olympiades" && olyView === "pdf" && !searching && competition === "pamo" ? (
-          <Text className="px-1 text-xs leading-[18px] text-muted">
-            {ar
-              ? "مواضيع الأولمبياد الإفريقية من 2000 إلى 2019 لا توجد بصيغة PDF: تجدها في «المسابقات» عبر AoPS Wiki."
-              : "Le PAMO de 2000 à 2019 n'existe pas en PDF : tu le trouves dans « Concours », via AoPS Wiki."}
-          </Text>
-        ) : null}
 
         {/* Cours libres, groupés par chapitre */}
         {courses.map((c, i) => {
@@ -253,21 +237,12 @@ export default function Library() {
           );
         })}
 
-        {/* Sites et documents de la Bibliothèque */}
-        {resources.map((r) => (
-          <View key={r.id} className="gap-1.5">
-            {searching || (track === "bac" && section === null) ? (
-              <GroupLabel text={`${searching ? `${TRACK_LABEL[r.track][locale]} · ` : ""}${SECTION_LABEL[r.section][locale]}`} />
-            ) : null}
-            <LibraryCard resource={r} />
-          </View>
-        ))}
       </View>
 
       <Text className="mt-5 px-1 text-center text-[11px] leading-4 text-muted">
         {ar
-          ? "كل بطاقة تفتح ملف مصدرها أو موقعه. المكتبة تعمل دون اتصال، وفتح المرجع فقط يستهلك بياناتك."
-          : "Chaque fiche ouvre le fichier ou le site de sa source. La bibliothèque se consulte sans connexion ; seule l'ouverture d'une ressource utilise tes données."}
+          ? "كل بطاقة تفتح ملف PDF من موقع مصدره، دون كلمة سر. المكتبة تعمل دون اتصال، وفتح الملف فقط يستهلك بياناتك."
+          : "Chaque fiche ouvre un PDF depuis le site de sa source, sans mot de passe. La bibliothèque se consulte sans connexion ; seule l'ouverture d'un fichier utilise tes données."}
       </Text>
     </TabScreen>
   );
