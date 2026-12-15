@@ -42,6 +42,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
+    "check-version": "node scripts/check-store-version.mjs",
+    "eas-build-pre-install": "node scripts/check-store-version.mjs --eas",
     "test": "bun run lib/latex-sanitize.test.ts && bun run lib/mathSegments.test.ts && bun run lib/subQuestions.test.ts && bun run lib/library.test.ts && bun run lib/bacBlanc.test.ts"
   },
   "private": true
