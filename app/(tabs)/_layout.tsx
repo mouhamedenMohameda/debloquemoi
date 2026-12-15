@@ -23,9 +23,10 @@ export default function TabsLayout() {
       tabBar={(props) => <TabDock {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: "#fff8ef" } }}
     >
-      {/* Même ordre que le dock du site : Accueil, Annales, Recharger, Parrainage, Compte. */}
+      {/* Même ordre que le dock du site : Accueil, Annales, Recharger, Parrainage, Compte ; la Bibliothèque suit les annales. */}
       <Tabs.Screen name="home" options={{ title: t.nav.home }} />
       <Tabs.Screen name="annales" options={{ title: t.nav.annales }} />
+      <Tabs.Screen name="library" options={{ title: t.nav.library }} />
       <Tabs.Screen name="topup" options={{ title: t.nav.topup }} />
       <Tabs.Screen name="referrals" options={{ title: t.nav.referrals }} />
       <Tabs.Screen name="profile" options={{ title: t.nav.profile }} />

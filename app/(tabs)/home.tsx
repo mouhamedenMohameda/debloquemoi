@@ -30,6 +30,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ActivityIndicator, AppState, Image, Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { FurtherReading } from "@/components/FurtherReading";
 import { HistoryDrawer, noEmoji } from "@/components/HistoryDrawer";
 import { MathMarkdown } from "@/components/MathMarkdown";
 import { TabScreen } from "@/components/TabScreen";
@@ -1007,6 +1008,10 @@ export default function Home() {
               </View>
             );
           })}
+
+          {groups.some((g) => g.hints.some((h) => h.level === 4 || h.mode === "explain")) ? (
+            <FurtherReading filiere={user?.bac_filiere === "C" || user?.bac_filiere === "D" ? user.bac_filiere : null} />
+          ) : null}
 
           {totalCredits > 0 ? (
             <Surface className="p-5">
