@@ -20,6 +20,7 @@ import { checkExercisePass, exercisePassAvailable, makeExercisePass } from "@/li
 import { EXERCISE_PRICE_CREDITS } from "@/lib/exercise-price";
 import { CostBudget, estimateTokens } from "@/lib/cost-budget";
 import { getChapter, getSubject } from "@/lib/subjects";
+import { appliquerRappels } from "@/lib/rappels";
 import { getJwt, getSession } from "@/lib/session";
 import { getLocaleServer } from "@/lib/i18n";
 import { analyzeExercise, type AnalyzeResult } from "@/lib/catalog";
@@ -624,6 +625,9 @@ export async function POST(req: NextRequest) {
       );
     }
     content = check.text;
+    // Repères [[rappel:NXX]] → ligne « Ça vient de la 6e : … → voir le rappel »
+    // (liste fermée : un numéro inconnu est retiré). Avant la mise en cache.
+    if (!isExplainMode) content = appliquerRappels(content);
   } catch (err) {
     console.error("Groq error", err);
     await refundCredit("Échec de l'IA");

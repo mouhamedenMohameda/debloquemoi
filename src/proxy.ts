@@ -35,6 +35,8 @@ const PUBLIC_PREFIXES = [
   "/api",
   "/favicon",
   "/static",
+  // Fiches de rappel de 5e et 6e : ouvertes aussi depuis l'appli (navigateur).
+  "/rappels",
 ];
 
 function isPublic(pathname: string): boolean {
