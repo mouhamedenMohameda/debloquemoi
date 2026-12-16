@@ -174,7 +174,7 @@ export function searchCourses(query: string, items: OpenCourse[] = OPEN_COURSES)
         c.title,
         c.author,
         c.source,
-        c.licence,
+        c.licence ?? "",
         "cours",
         "درس",
         ...c.chapters.flatMap((id) => {
