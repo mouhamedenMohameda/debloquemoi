@@ -9,6 +9,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 /** Prix d'un exercice entier, quel que soit le nombre de questions. */
 export const EXERCISE_PRICE_CREDITS = 3;
 
+/** Prix d'un exercice entier dont toutes les corrections existent déjà (le serveur décide). */
+export const EXERCISE_REUSED_PRICE_CREDITS = 1;
+
 const STORE = "bacup_exercise_pass_v1";
 const MAX = 20;
 
