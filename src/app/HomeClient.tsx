@@ -170,6 +170,11 @@ type HomeClientProps = {
 };
 
 /** Une réponse IA réellement générée coûte 1 crédit (cache et corrigé vérifié : 0). */
+/** Crédits réellement débités pour une réponse (le serveur le dit ; sinon l'ancienne règle). */
+function hintCredits(h: { usage?: Usage; debitedCredits?: number }): number {
+  return typeof h.debitedCredits === "number" ? h.debitedCredits : creditsFor(h.usage);
+}
+
 function creditsFor(usage: Usage | null | undefined): number {
   return usage && usage.total > 0 ? 1 : 0;
 }
@@ -313,7 +318,7 @@ export default function HomeClient({
   const totalCredits =
     (ocrUsage ? imagePreviews.length : 0) +
     (correctionOcrUsage ? correctionImagePreviews.length : 0) +
-    allHints.reduce((sum, h) => sum + creditsFor(h.usage), 0);
+    allHints.reduce((sum, h) => sum + hintCredits(h), 0);
 
   // Upload = preview seulement. La transcription (OCR + débit) ne se déclenche
   // que lorsque l'utilisateur appuie sur « Extraire le texte ». Ça permet de
@@ -1640,6 +1645,7 @@ export default function HomeClient({
                               key={`${g.focusKey}-${h.level}`}
                               label={`${g.focusLabel} — ${levelLabels[h.level].title}`}
                               usage={h.usage}
+                              credits={hintCredits(h)}
                             />
                           ) : null,
                         ),
@@ -1987,13 +1993,13 @@ function UsageBadge({
   );
 }
 
-function UsageRow({ label, usage }: { label: string; usage: Usage }) {
+function UsageRow({ label, usage, credits }: { label: string; usage: Usage; credits?: number }) {
   const { locale } = useTranslation();
   return (
     <li className="flex items-center justify-between gap-3 py-2">
       <span className="truncate text-ink">{label}</span>
       <span className="min-w-[80px] text-end text-[12px] font-bold text-brand">
-        {creditLabel(creditsFor(usage), locale)}
+        {creditLabel(credits ?? creditsFor(usage), locale)}
       </span>
     </li>
   );
