@@ -38,3 +38,9 @@ export function paidScope(focus: string | undefined | null): string {
 export function paidKey(userId: number, identity: string, level: number, scope: string): string {
   return createHash("sha256").update(`paid:v1:${userId}:${identity}:${level}:${scope}`).digest("hex");
 }
+
+/** Crédits notés dans une entrée du registre (« paid:3 »), 0 si illisible. */
+export function paidAmount(content: string | undefined | null): number {
+  const m = /^paid:(\d{1,3})$/.exec(content ?? "");
+  return m ? Number(m[1]) : 0;
+}

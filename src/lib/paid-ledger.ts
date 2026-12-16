@@ -6,23 +6,28 @@
  */
 import "server-only";
 import { getCachedHint, putCachedHint } from "@/lib/hint-cache";
-import { paidKey } from "@/lib/paid-key";
+import { paidAmount, paidKey } from "@/lib/paid-key";
 
-const MARK = { content: "paid", model: "paid", usage_total: 0 };
-
-/** Vrai si l'élève a déjà payé cette demande, ou l'exercice entier à ce niveau. */
+/** Crédits déjà payés par l'élève pour cette demande ou pour l'exercice entier à ce niveau (0 : rien). */
 export async function alreadyPaid(
   userId: number,
   identities: string[],
   level: number,
   scope: string,
-): Promise<boolean> {
+): Promise<number> {
   const scopes = scope === "all" ? ["all"] : ["all", scope];
   const keys = identities.flatMap((id) => scopes.map((s) => paidKey(userId, id, level, s)));
   const found = await Promise.all(keys.map((k) => getCachedHint(k, { peek: true })));
-  return found.some((f) => f?.content === MARK.content);
+  return Math.max(0, ...found.map((f) => (f?.model === "paid" ? paidAmount(f.content) : 0)));
 }
 
-export async function markPaid(userId: number, identities: string[], level: number, scope: string): Promise<void> {
-  await Promise.all(identities.map((id) => putCachedHint(paidKey(userId, id, level, scope), MARK)));
+export async function markPaid(
+  userId: number,
+  identities: string[],
+  level: number,
+  scope: string,
+  credits: number,
+): Promise<void> {
+  const mark = { content: `paid:${Math.max(1, Math.floor(credits))}`, model: "paid", usage_total: 0 };
+  await Promise.all(identities.map((id) => putCachedHint(paidKey(userId, id, level, scope), mark)));
 }
