@@ -2,11 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import {
   ArrowRight,
-  Atom,
-  Brain,
   Camera,
   CheckCircle,
-  Leaf,
   Lightbulb,
   MathOperations,
   ShieldCheck,
@@ -18,9 +15,9 @@ import { RevealOnScroll } from "./RevealOnScroll";
 import { BrandMark, BrandName } from "@/components/BrandMark";
 
 export const metadata: Metadata = {
-  title: "BacUp · Révise le bac, indice par indice",
+  title: "BacUp · Les maths du bac C et D, indice par indice",
   description:
-    "Photographie un exercice. Reçois des indices ciblés, pas la solution. Progresse en maths, physique, SVT et philo.",
+    "Photographie ton exercice de maths du bac C ou D. Reçois d'abord un indice, puis la correction étape par étape si tu veux. Annales corrigées gratuites.",
 };
 
 export default function LandingPage() {
@@ -30,7 +27,7 @@ export default function LandingPage() {
       <main>
         <Hero />
         <Steps />
-        <Subjects />
+        <Chapters />
         <CTA />
       </main>
       <Footer />
@@ -67,13 +64,12 @@ function Nav() {
         </Link>
         <div className="flex items-center gap-2">
           {/* Sur téléphone aussi : un élève qui a déjà un compte doit pouvoir se connecter d'ici. */}
-          <Link href="/login" className="press whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold text-muted hover:text-ink sm:px-4">
+          <Link href="/login" className="press whitespace-nowrap rounded-full px-2 py-2 text-[13px] font-semibold sm:px-4 sm:text-sm text-muted hover:text-ink">
             Se connecter
           </Link>
-          <Link href="/register" className="btn-brand whitespace-nowrap !rounded-full !px-4 !py-2 !text-sm">
-            <span className="hidden sm:inline">Demander un compte</span>
-            <span className="sm:hidden">S&apos;inscrire</span>
-            <ArrowRight size={15} weight="bold" />
+          <Link href="/register" className="btn-brand whitespace-nowrap !rounded-full !px-3 !py-2 !text-[13px] sm:!px-4 sm:!text-sm">
+            Demander un compte
+            <ArrowRight size={15} weight="bold" className="hidden min-[400px]:inline" />
           </Link>
         </div>
       </nav>
@@ -90,14 +86,14 @@ function Hero() {
         <div className="text-center lg:text-start">
           <span className="fade-up pill bg-white/80 text-brand shadow-[var(--shadow-soft)]">
             <Sparkle size={14} weight="fill" />
-            Bac Mauritanie
+            Maths · Bac C et D
           </span>
 
           <h1
             className="font-display fade-up mt-5 text-[2.6rem] font-extrabold leading-[1.02] md:text-6xl"
             style={{ animationDelay: "80ms" }}
           >
-            Débloque ton bac,
+            Débloque tes maths du bac,
             <br />
             <span className="text-gradient">une question à la fois.</span>
           </h1>
@@ -106,7 +102,7 @@ function Hero() {
             className="fade-up mx-auto mt-5 max-w-[34ch] text-[17px] text-muted lg:mx-0"
             style={{ animationDelay: "160ms" }}
           >
-            Une photo. Des indices. Et c&apos;est toi qui trouves.
+            Une photo de ton exercice. Un indice pour trouver toi-même, puis la correction si tu veux.
           </p>
 
           <div
@@ -119,7 +115,7 @@ function Hero() {
             </Link>
             <Link href="/register" className="press flex items-center gap-1.5 rounded-full px-4 py-3 text-sm font-semibold text-ink hover:bg-white/70">
               <ShieldCheck size={18} weight="fill" className="text-brand-2" />
-              Demander un compte · 10 corrections offertes
+              Demander un compte · 10 crédits offerts
             </Link>
           </div>
         </div>
@@ -179,8 +175,8 @@ function PhoneMock() {
 
 const STEPS = [
   { Icon: Camera, title: "Photographie", sub: "ton exercice", tint: "bg-brand/10 text-brand" },
-  { Icon: Lightbulb, title: "Reçois un indice", sub: "pas la solution", tint: "bg-sun/20 text-amber-600" },
-  { Icon: Trophy, title: "Trouve", sub: "par toi-même", tint: "bg-brand-2/15 text-green-700" },
+  { Icon: Lightbulb, title: "Reçois un indice", sub: "avant la solution", tint: "bg-sun/20 text-amber-600" },
+  { Icon: Trophy, title: "Trouve", sub: "puis vérifie avec la correction", tint: "bg-brand-2/15 text-green-700" },
 ];
 
 function Steps() {
@@ -214,29 +210,44 @@ function Steps() {
   );
 }
 
-/* ───────────────────────── Matières ───────────────────────── */
+/* ───────────────────────── Chapitres ───────────────────────── */
 
-const SUBJECTS = [
-  { Icon: MathOperations, label: "Maths", tint: "text-brand bg-brand/10" },
-  { Icon: Atom, label: "Physique", tint: "text-sky-600 bg-sky-500/10" },
-  { Icon: Leaf, label: "SVT", tint: "text-green-700 bg-brand-2/15" },
-  { Icon: Brain, label: "Philo", tint: "text-rose bg-rose/10" },
+/** BacUp ne couvre que les maths du bac C et D : on montre les chapitres, pas d'autres matières. */
+const CHAPITRES = [
+  "Fonctions ln et exp",
+  "Suites",
+  "Calcul intégral",
+  "Nombres complexes",
+  "Limites et continuité",
+  "Étude de fonctions",
+  "Similitudes",
+  "Arithmétique",
+  "Coniques",
+  "Probabilités",
+  "Équations différentielles",
+  "Géométrie dans l'espace",
 ];
 
-function Subjects() {
+function Chapters() {
   return (
-    <section aria-label="Matières couvertes" className="px-5 pb-16 md:pb-24">
+    <section aria-labelledby="chapitres-titre" className="px-5 pb-16 md:pb-24">
       <RevealOnScroll>
-        <ul className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-3">
-          {SUBJECTS.map(({ Icon, label, tint }) => (
-            <li key={label} className="surface flex items-center gap-2.5 !rounded-full py-2 ps-2 pe-5">
-              <span className={`icon-tile h-9 w-9 !rounded-full ${tint}`}>
-                <Icon size={19} weight="duotone" />
-              </span>
-              <span className="font-semibold">{label}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="mx-auto max-w-3xl text-center">
+          <span className="icon-tile mx-auto h-14 w-14 !rounded-[1.1rem] bg-brand/10 text-brand">
+            <MathOperations size={28} weight="duotone" />
+          </span>
+          <h2 id="chapitres-titre" className="font-display mt-4 text-2xl font-extrabold md:text-3xl">
+            Les maths du bac C et D
+          </h2>
+          <p className="mt-2 text-muted">Les chapitres qui tombent au bac, avec les annales corrigées.</p>
+          <ul className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
+            {CHAPITRES.map((label) => (
+              <li key={label} className="surface !rounded-full px-4 py-2 text-sm font-semibold">
+                {label}
+              </li>
+            ))}
+          </ul>
+        </div>
       </RevealOnScroll>
     </section>
   );
@@ -255,7 +266,10 @@ function CTA() {
           <h2 className="font-display relative mt-4 text-3xl font-extrabold text-white md:text-5xl">
             Prêt ?
           </h2>
-          <p className="relative mt-2 text-white/80">Annales et corrigés gratuits. 10 corrections IA offertes avec ton compte.</p>
+          <p className="relative mx-auto mt-2 max-w-[44ch] text-white/80">
+            Annales et corrigés gratuits. Avec ton compte, 10 crédits offerts : 1 crédit pour une photo ou une question,
+            3 pour corriger un exercice entier.
+          </p>
           <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               href="/register"
