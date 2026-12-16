@@ -286,3 +286,74 @@ export const REGLE_RAPPELS = [
   "N'utilise JAMAIS un numéro absent de la liste et n'écris rien d'autre autour du repère : le site le transforme lui-même en lien.",
   ...RAPPELS.map((r) => `${r.id} : ${r.titre}`),
 ].join("\n");
+
+// ─── Repérage sans IA ───────────────────────────────────────────────────
+// L'IA oublie souvent le repère facultatif, et les réponses déjà en cache ou
+// les corrigés vérifiés n'en ont aucun. On repère donc aussi les notions par
+// mots-clés, dans la correction finale, sans aucun appel IA.
+// Chaque motif est volontairement précis : mieux vaut une ligne de moins
+// qu'un rappel hors sujet.
+export const MOTS_CLES: Readonly<Record<string, RegExp>> = {
+  N01: /propriétés? des puissances|racines? carrées?/gi,
+  N02: /encadr(?:ement|er|é|ée|és|ées)\b/gi,
+  N04: /par identification|identifi(?:ant|cation des) (?:les )?coefficients|degré du polynôme/gi,
+  N05: /racine évidente|division euclidienne|factoris\w* par \(?x/gi,
+  N06: /discriminant|\\Delta\s*=/gi,
+  N07: /tableau de signes?|signe du trinôme/gi,
+  N08: /système (?:d'équations|linéaire)|méthode (?:de substitution|par combinaison)/gi,
+  N09: /(?:discut\w+|discussion) (?:selon|suivant)|selon les valeurs (?:du paramètre|de m)\b/gi,
+  N11: /déterminant|\\det\b|repère orthonormé/gi,
+  N12: /équation (?:cartésienne|réduite) de (?:la )?droite|coefficient directeur|vecteur directeur/gi,
+  N15: /barycentre/gi,
+  N17: /cercle trigonométrique|angles? orientés?|mesure principale/gi,
+  N18: /valeurs? remarquables?|\\(?:cos|sin)\s*\\?(?:left)?\(?\s*\\frac\{\\pi\}\{[346]\}/gi,
+  N20: /(?:in)?équations? trigonométriques?|2k\\pi/gi,
+  N21: /angles? inscrits?|cocycliques?|ensemble des points/gi,
+  N22: /(?:ensemble|domaine) de définition|\bD_\{?f\}?/gi,
+  N26: /fonctions? de référence/gi,
+  N28: /\\lim_\{?\s*x\s*\\to|limites? (?:en|à|aux bornes)/gi,
+  N30: /continu(?:e|ité)\b|prolong\w* par continuité/gi,
+  N31: /asymptotes?|branches? (?:infinies?|paraboliques?)/gi,
+  N32: /nombre dérivé|dérivable en|tangente|taux d'accroissement/gi,
+  N33: /dérivée d'un (?:produit|quotient)|\(u\s*v\)'|u'\s*v\s*[-+]\s*u\s*v'|\(\s*\\frac\{u\}\{v\}\s*\)'/gi,
+  N34: /tableau de variations?|sens de variation|extremums?\b/gi,
+  N35: /primitives?\b/gi,
+  N49: /bijecti\w*|injecti\w*|surjecti\w*|(?:fonction|application) réciproque/gi,
+  N50: /fonction composée|\\circ\b/gi,
+  N54: /suite (?:majorée|minorée|bornée|monotone)|par récurrence/gi,
+  N55: /suite arithmétique/gi,
+  N56: /suite géométrique|somme des termes/gi,
+  N57: /suite convergente|converge vers|\\lim_\{?n\s*\\to/gi,
+};
+
+const LIGNE_RAPPEL = /^> Ça vient de la [56]e : .*\(\/rappels\/(N\d{2})\)\s*$/gm;
+
+/** Notions repérées par mots-clés : les plus présentes d'abord (3 au plus). */
+export function detecterRappels(texte: string, max = MAX_RAPPELS): Rappel[] {
+  const scores: { r: Rappel; n: number; pos: number }[] = [];
+  for (const r of RAPPELS) {
+    const motif = MOTS_CLES[r.id];
+    if (!motif) continue;
+    const hits = [...texte.matchAll(new RegExp(motif.source, motif.flags))];
+    if (hits.length) scores.push({ r, n: Math.min(hits.length, 3), pos: hits[0].index ?? 0 });
+  }
+  scores.sort((a, b) => b.n - a.n || a.pos - b.pos);
+  return scores.slice(0, Math.max(0, max)).map((s) => s.r);
+}
+
+/**
+ * Correction finale → repères de l'IA remplacés, puis complétés par le
+ * repérage sans IA, en bas de la réponse. 3 lignes au plus en tout, jamais
+ * deux fois la même : appliquer la fonction deux fois ne change rien.
+ */
+export function ajouterRappels(texte: string): string {
+  const avecReperes = appliquerRappels(texte);
+  const dejaLa = new Set([...avecReperes.matchAll(LIGNE_RAPPEL)].map((m) => m[1]));
+  if (dejaLa.size >= MAX_RAPPELS) return avecReperes;
+  const corps = avecReperes.replace(LIGNE_RAPPEL, "");
+  const nouveaux = detecterRappels(corps, MAX_RAPPELS + dejaLa.size)
+    .filter((r) => !dejaLa.has(r.id))
+    .slice(0, MAX_RAPPELS - dejaLa.size);
+  if (!nouveaux.length) return avecReperes;
+  return `${avecReperes.trimEnd()}\n\n${nouveaux.map(ligneRappel).join("\n>\n")}`;
+}

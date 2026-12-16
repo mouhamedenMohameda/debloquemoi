@@ -47,3 +47,49 @@ test("texte sans repère inchangé", () => {
 test("le prompt liste les 30 notions", () => {
   for (const r of m.RAPPELS) assert.ok(m.REGLE_RAPPELS.includes(`${r.id} : ${r.titre}`));
 });
+
+test("chaque notion a ses mots-clés", () => {
+  for (const r of m.RAPPELS) assert.ok(m.MOTS_CLES[r.id] instanceof RegExp, r.id);
+});
+
+test("repérage sans IA : discriminant et tableau de signes", () => {
+  const t = "On calcule le discriminant : $\\Delta = b^2 - 4ac = 9$. On dresse le tableau de signes de $x^2-3x+2$.";
+  const ids = m.detecterRappels(t).map((r: { id: string }) => r.id);
+  assert.deepEqual(ids, ["N06", "N07"]);
+  const out = m.ajouterRappels(t);
+  assert.ok(out.startsWith(t));
+  assert.ok(out.includes("> Ça vient de la 5e : Équation du second degré et discriminant → [voir le rappel](/rappels/N06)"));
+  assert.ok(out.includes("/rappels/N07"));
+});
+
+test("3 lignes au plus, les notions les plus présentes d'abord", () => {
+  const t = [
+    "La suite géométrique $(v_n)$ … c'est une suite géométrique de raison $q$.",
+    "Une primitive de $f$ est … donc la primitive cherchée est …",
+    "Le barycentre $G$ … le barycentre de $A$ et $B$ … ce barycentre …",
+    "On trouve un encadrement.",
+  ].join("\n");
+  const out = m.ajouterRappels(t);
+  assert.equal((out.match(/voir le rappel/g) ?? []).length, 3);
+  assert.ok(out.includes("/rappels/N15") && out.includes("/rappels/N56") && out.includes("/rappels/N35"));
+  assert.ok(!out.includes("/rappels/N02"));
+});
+
+test("repères de l'IA gardés, complétés sans doublon, et idempotent", () => {
+  const t = "On dérive le quotient.\n[[rappel:N33]]\nPuis le tableau de variations et la dérivée d'un quotient.";
+  const once = m.ajouterRappels(t);
+  assert.equal((once.match(/\/rappels\/N33/g) ?? []).length, 1);
+  assert.ok(once.includes("/rappels/N34"));
+  assert.equal(m.ajouterRappels(once), once);
+});
+
+test("aucune notion repérée : texte inchangé", () => {
+  const t = "On applique le théorème de Pythagore : $AB^2 = 25$.";
+  assert.equal(m.ajouterRappels(t), t);
+});
+
+test("une réponse déjà en cache gagne ses lignes au service", () => {
+  const cache = "## Question 1°\nLa fonction est continue sur $\\mathbb{R}$. Elle admet une asymptote horizontale.";
+  const out = m.ajouterRappels(cache);
+  assert.ok(out.includes("/rappels/N30") && out.includes("/rappels/N31"));
+});
