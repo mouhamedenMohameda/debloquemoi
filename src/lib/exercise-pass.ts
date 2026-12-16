@@ -34,32 +34,43 @@ function sign(payload: string, key: string): string {
   return createHmac("sha256", key).update(payload).digest("base64url");
 }
 
-/** Passe pour cet élève et cet énoncé ; `null` si le serveur n'a pas de secret. */
-export function makeExercisePass(userId: number, exercise: string, now = Date.now()): string | null {
+/**
+ * Passe pour cet élève et cet énoncé, avec les crédits déjà payés pour
+ * l'exercice entier (`paid`) ; `null` si le serveur n'a pas de secret.
+ */
+export function makeExercisePass(userId: number, exercise: string, paid: number, now = Date.now()): string | null {
   const key = secret();
   if (!key) return null;
-  const payload = `${userId}.${exerciseFingerprint(exercise)}.${now + EXERCISE_PASS_TTL_MS}`;
+  const payload = `${userId}.${exerciseFingerprint(exercise)}.${now + EXERCISE_PASS_TTL_MS}.${Math.max(0, Math.floor(paid))}`;
   return `${payload}.${sign(payload, key)}`;
 }
 
-/** Vrai si le passe a été émis par ce serveur, pour cet élève et cet énoncé, et n'a pas expiré. */
+/**
+ * Crédits déjà payés pour l'exercice entier selon le passe, ou 0 si le passe
+ * n'a pas été émis par ce serveur, pour cet élève et cet énoncé, ou a expiré.
+ * Un ancien passe (sans montant) valait le prix complet : 3.
+ */
 export function checkExercisePass(
   pass: string | undefined | null,
   userId: number,
   exercise: string,
   now = Date.now(),
-): boolean {
+): number {
   const key = secret();
-  if (!key || typeof pass !== "string" || pass.length > 200) return false;
+  if (!key || typeof pass !== "string" || pass.length > 200) return 0;
   const parts = pass.split(".");
-  if (parts.length !== 4) return false;
-  const [uid, fp, exp, mac] = parts;
-  const payload = `${uid}.${fp}.${exp}`;
+  if (parts.length !== 4 && parts.length !== 5) return 0;
+  const mac = parts[parts.length - 1];
+  const payload = parts.slice(0, -1).join(".");
+  const [uid, fp, exp, paid] = parts;
   const want = Buffer.from(sign(payload, key));
   const got = Buffer.from(mac);
-  if (want.length !== got.length || !timingSafeEqual(want, got)) return false;
-  if (uid !== String(userId)) return false;
-  if (fp !== exerciseFingerprint(exercise)) return false;
+  if (want.length !== got.length || !timingSafeEqual(want, got)) return 0;
+  if (uid !== String(userId)) return 0;
+  if (fp !== exerciseFingerprint(exercise)) return 0;
   const e = Number(exp);
-  return Number.isFinite(e) && e > now;
+  if (!(Number.isFinite(e) && e > now)) return 0;
+  if (parts.length === 4) return 3;
+  const n = Number(paid);
+  return Number.isInteger(n) && n > 0 ? n : 0;
 }

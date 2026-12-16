@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { APP_SUBJECTS, SUBJECTS } from "@/lib/subjects";
 import dynamic from "next/dynamic";
 import { detectSubQuestions } from "@/lib/sub-questions";
-import { EXERCISE_PRICE_CREDITS } from "@/lib/exercise-price";
+import { EXERCISE_PRICE_CREDITS, EXERCISE_REUSED_PRICE_CREDITS } from "@/lib/exercise-price";
 import { loadExercisePass, saveExercisePass } from "@/lib/exercise-pass-client";
 import { createWebHistorySync } from "@/lib/history-client";
 import { archivePreview, questionsLabel } from "@/lib/archive-preview";
@@ -1318,15 +1318,15 @@ export default function HomeClient({
                     <div className="pill !font-semibold bg-brand/10 text-brand">
                       <Coins size={14} weight="fill" />
                       {locale === "ar"
-                        ? `${EXERCISE_PRICE_CREDITS} أرصدة للتمرين كاملاً · يتبقى لك ${credits}`
-                        : `${EXERCISE_PRICE_CREDITS} crédits pour tout l'exercice · il t'en reste ${credits}`}
+                        ? `${EXERCISE_PRICE_CREDITS} أرصدة للتمرين كاملاً، و${EXERCISE_REUSED_PRICE_CREDITS} إذا كان مصححاً من قبل · يتبقى لك ${credits}`
+                        : `${EXERCISE_PRICE_CREDITS} crédits pour tout l'exercice, ${EXERCISE_REUSED_PRICE_CREDITS} s'il est déjà corrigé · il t'en reste ${credits}`}
                     </div>
                   ) : (
                     <Link href="/topup" className="press pill !font-semibold bg-rose/10 text-rose">
                       <Coins size={14} weight="fill" />
                       {locale === "ar"
-                        ? `التمرين كاملاً = ${EXERCISE_PRICE_CREDITS} أرصدة · لديك ${credits} · اشحن`
-                        : `Tout l'exercice = ${EXERCISE_PRICE_CREDITS} crédits · il t'en reste ${credits} · Recharger`}
+                        ? `التمرين كاملاً = ${EXERCISE_PRICE_CREDITS} أرصدة (${EXERCISE_REUSED_PRICE_CREDITS} إذا كان مصححاً من قبل) · لديك ${credits} · اشحن`
+                        : `Tout l'exercice = ${EXERCISE_PRICE_CREDITS} crédits (${EXERCISE_REUSED_PRICE_CREDITS} s'il est déjà corrigé) · il t'en reste ${credits} · Recharger`}
                     </Link>
                   )
                 ) : canSubmit && (

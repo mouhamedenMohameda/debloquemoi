@@ -17,7 +17,9 @@ import {
   me,
 } from "@/lib/auth-api";
 import { checkExercisePass, exercisePassAvailable, makeExercisePass } from "@/lib/exercise-pass";
-import { EXERCISE_PRICE_CREDITS } from "@/lib/exercise-price";
+import { exerciseCharge } from "@/lib/exercise-price";
+import { exerciseIdentities, paidScope } from "@/lib/paid-key";
+import { alreadyPaid, markPaid } from "@/lib/paid-ledger";
 import { CostBudget, estimateTokens } from "@/lib/cost-budget";
 import { getChapter, getSubject } from "@/lib/subjects";
 import { ajouterRappels } from "@/lib/rappels";
@@ -259,35 +261,60 @@ export async function POST(req: NextRequest) {
     // « non vérifié » inchangé, débit à l'usage comme avant).
   }
 
-  // ─── 2c. Un crédit = une correction, débité AVANT de répondre ─────────
+  // ─── 2c. Débit AVANT de répondre ──────────────────────────────────────
   // Atomique côté auth-api ; rendu automatiquement si l'IA échoue.
-  // Exercice entier (« Corriger toutes les questions ») : prix fixe de
-  // EXERCISE_PRICE_CREDITS crédits, payé une fois. La première demande débite
-  // le tout et rend un passe signé ; les questions suivantes du même exercice
-  // le présentent et ne sont plus débitées. Une question seule reste à 1 crédit.
+  // - Une question seule : 1 crédit.
+  // - Exercice entier (« Corriger toutes les questions ») : prix fixe payé
+  //   une fois (EXERCISE_PRICE_CREDITS), ou moins si toutes les corrections
+  //   existent déjà (EXERCISE_REUSED_PRICE_CREDITS) ; si une question doit
+  //   ensuite être rédigée par l'IA, l'élève complète jusqu'au prix normal.
+  //   Un passe signé porte ce qui a déjà été payé.
+  // - Registre « déjà payé » : un élève qui renvoie un exercice (ou une
+  //   question) qu'il a déjà payé ne repaie pas, même sur un autre appareil ou
+  //   avec une autre photo du même énoncé.
   const fixedPrice = wholeExercise && !isExplain && exercisePassAvailable();
-  const passOk = fixedPrice && checkExercisePass(exercisePass, session.user_id, exercise);
+  const passPaid = fixedPrice ? checkExercisePass(exercisePass, session.user_id, exercise) : 0;
   let creditTx: number | null = null;
   let creditsLeft = 0;
   let debited = 0;
+  let paidTotal = 0;
   let newPass: string | null = null;
-  const takeCredit = async (): Promise<NextResponse | null> => {
-    if (passOk) {
-      // Déjà payé avec le passe : rien à débiter, solde inchangé.
+  const paidLevel = level;
+  const chargeScope = fixedPrice ? "all" : paidScope(focus);
+  let canonForPaid: string | null = null;
+  const paidIds = () =>
+    exerciseIdentities({ annaleId: knownExercise?.id ?? null, canonIds: [same?.id, canonForPaid], exercise });
+  let paidBefore = false;
+  /** `reused` : la réponse est resservie sans appel à l'IA. */
+  const takeCredit = async (reused: boolean): Promise<NextResponse | null> => {
+    let prior = passPaid;
+    if (!isExplain) {
+      const ledger = await alreadyPaid(session.user_id, paidIds(), paidLevel, chargeScope);
+      prior = Math.max(prior, ledger);
+    }
+    const { charge, total } = fixedPrice
+      ? exerciseCharge(prior, reused)
+      : { charge: prior > 0 ? 0 : 1, total: 1 };
+    paidTotal = total;
+    if (charge === 0) {
+      // Déjà payé (passe ou registre) : rien à débiter, solde inchangé.
+      paidBefore = true;
       try {
         creditsLeft = (await dmCreditsMe(session.user_id)).credits;
       } catch {
         creditsLeft = 0;
       }
+      if (fixedPrice && passPaid < total) newPass = makeExercisePass(session.user_id, exercise, total);
       return null;
     }
-    const amount = fixedPrice ? EXERCISE_PRICE_CREDITS : 1;
     try {
       const c = await dmCreditsConsume({
         user_id: session.user_id,
-        amount,
+        amount: charge,
         external_ref: `hint-l${level}${fixedPrice ? "-ex" : ""}-${Date.now()}`,
-        note: `${isExplain ? "explain" : "hint"} L${level} (${subject.id})${fixedPrice ? ` exercice entier ${amount} crédits` : ""}`,
+        note: `${isExplain ? "explain" : "hint"} L${level} (${subject.id})${
+          fixedPrice ? ` exercice entier ${charge} crédit(s)${reused ? " réutilisé" : ""}${prior ? ` (complément, déjà ${prior})` : ""}` : ""
+        }`,
       });
       if (!c.consumed) {
         return NextResponse.json(
@@ -302,8 +329,8 @@ export async function POST(req: NextRequest) {
       }
       creditTx = c.transaction_id;
       creditsLeft = c.credits;
-      debited = amount;
-      if (fixedPrice) newPass = makeExercisePass(session.user_id, exercise);
+      debited = charge;
+      if (fixedPrice) newPass = makeExercisePass(session.user_id, exercise, total);
       return null;
     } catch (e) {
       if (e instanceof AuthApiError && e.status === 404) {
@@ -317,15 +344,21 @@ export async function POST(req: NextRequest) {
     }
   };
 
+  // Après une réponse payée : noter ce que cet élève a payé pour cette demande.
+  const rememberPaid = async () => {
+    if (debited > 0 && !isExplain) await markPaid(session.user_id, paidIds(), paidLevel, chargeScope, paidTotal);
+  };
+
   // Passe à rendre : le nouveau, ou celui présenté s'il est encore valable.
-  const exercisePassOut = () => newPass ?? (passOk ? exercisePass ?? null : null);
+  const exercisePassOut = () => newPass ?? (passPaid > 0 ? exercisePass ?? null : null);
 
   // ─── 2d. Correction déjà rédigée pour le même exercice ───────────────
   // Même demande déjà traitée (même texte, même sujet d'annale, ou même
   // exercice reconnu strictement sur une autre photo) : on ressert la
-  // correction au lieu de redemander l'IA. Pour l'élève, rien ne change :
-  // c'est une correction, payée 1 crédit comme les autres (seul le corrigé
-  // vérifié d'un sujet du bac, plus haut, reste gratuit). Le bandeau de vérité
+  // correction au lieu de redemander l'IA. Pour un autre élève, rien ne
+  // change : c'est une correction, payée comme les autres (seul le corrigé
+  // vérifié d'un sujet du bac, plus haut, reste gratuit). L'élève qui l'a déjà
+  // payée ne repaie pas (registre « déjà payé » plus haut). Le bandeau de vérité
   // est recalculé à chaque fois (il n'est pas dans le cache).
   const keyBase = {
     exerciseId: knownExercise?.id ?? null,
@@ -368,9 +401,10 @@ export async function POST(req: NextRequest) {
     reused = false;
   }
   if (cached) {
-    const refused = await takeCredit();
+    const refused = await takeCredit(true);
     if (refused) return refused;
     if (reused && same?.id) await logMatchEvent("served", same.id, `score=${same.score.toFixed(3)}`);
+    await rememberPaid();
     const total = cached.usage_total && cached.usage_total > 0 ? cached.usage_total : 1;
     return NextResponse.json({
       hint: banner + avecRappels((await ensureValidMath(cached.content)).text) + footer,
@@ -382,6 +416,7 @@ export async function POST(req: NextRequest) {
       debit_status: "ok",
       free_hint_used: false,
       debited_credits: debited,
+      already_paid: paidBefore,
       credits: creditsLeft,
       exercise_pass: exercisePassOut(),
       similar_exam: examRef,
@@ -393,7 +428,7 @@ export async function POST(req: NextRequest) {
 
   // ─── 3. Nouvelle correction : débit puis appel IA ─────────────────────
   {
-    const refused = await takeCredit();
+    const refused = await takeCredit(false);
     if (refused) return refused;
   }
   const refundCredit = async (why: string) => {
@@ -649,7 +684,10 @@ export async function POST(req: NextRequest) {
     // Aussi sous l'id « même exercice », pour les autres photos du même énoncé.
     if (reuse !== "off") {
       const canon = same?.id ? same : await resolveExercise(exercise, true);
-      if (canon?.id) await putCachedHint(hintCacheKey({ ...keyBase, canonId: canon.id }), value);
+      if (canon?.id) {
+        canonForPaid = canon.id;
+        await putCachedHint(hintCacheKey({ ...keyBase, canonId: canon.id }), value);
+      }
     }
   }
 
@@ -658,6 +696,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Réponse vide de l'IA. Réessaie." }, { status: 502 });
   }
   console.info(`[hint] coût fournisseur ${budget.spentMRU.toFixed(4)} MRU (budget ${budget.limitMRU.toFixed(4)})`);
+  await rememberPaid();
 
   return NextResponse.json({
     hint: banner + content + footer,
@@ -671,6 +710,7 @@ export async function POST(req: NextRequest) {
     // Crédits débités pour cette réponse (0 avec un passe, 1 ou le prix de
     // l'exercice entier), solde restant
     debited_credits: debited,
+    already_paid: paidBefore,
     credits: creditsLeft,
     exercise_pass: exercisePassOut(),
     // Référence de bac : seulement un sujet reconnu dans les annales vérifiées

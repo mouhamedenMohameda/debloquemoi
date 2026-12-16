@@ -10,6 +10,25 @@
  */
 export const EXERCISE_PRICE_CREDITS = 3;
 
+/**
+ * Prix d'un exercice entier dont toutes les corrections existent déjà (faites
+ * pour un autre élève) : le site les ressert sans rappeler l'IA. Si une
+ * question manque et doit être rédigée par l'IA, l'élève complète jusqu'au
+ * prix normal, jamais plus.
+ */
+export const EXERCISE_REUSED_PRICE_CREDITS = 1;
+
+/**
+ * Débit d'une demande « exercice entier » : `prior` crédits déjà payés pour
+ * cet exercice, `reused` si la réponse est resservie sans appel à l'IA.
+ * `total` = ce qui aura été payé en tout, jamais plus que le prix normal.
+ */
+export function exerciseCharge(prior: number, reused: boolean): { charge: number; total: number } {
+  const need = reused ? EXERCISE_REUSED_PRICE_CREDITS : EXERCISE_PRICE_CREDITS;
+  const p = Math.max(0, prior);
+  return { charge: Math.max(0, need - p), total: Math.max(p, need) };
+}
+
 /** Clé locale d'un énoncé, pour retrouver le passe déjà payé. */
 export function exercisePassKey(exercise: string): string {
   return (exercise ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
