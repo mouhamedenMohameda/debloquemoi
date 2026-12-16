@@ -40,11 +40,14 @@ import { BacBrowse } from "@/components/BacBrowse";
 import { BacSearch } from "@/components/BacSearch";
 import { ChapterView, sessionLabel, type ChapterNotion } from "@/components/ChapterView";
 import { MathMarkdown } from "@/components/MathMarkdown";
+import { NoCreditsHelp } from "@/components/NoCreditsHelp";
 import { TabScreen } from "@/components/TabScreen";
 import { BrandGradient, Surface, Text, TextInput } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { setPending } from "@/lib/exerciseStore";
 import { useTranslation } from "@/lib/i18n";
+import { isNoCreditsError } from "@/lib/noCredits";
+import { useCanBuyCredits } from "@/lib/storePolicy";
 import { colors, shadowSoft } from "@/lib/theme";
 import { useSession } from "@/lib/useSession";
 
@@ -88,12 +91,16 @@ export default function Annales() {
   const [focused, setFocused] = useState(false);
   const [busy, setBusy] = useState<null | "ocr" | "analyze" | "filiere">(null);
   const [error, setError] = useState<string | null>(null);
+  // Élève sans crédit : message clair (Parrainage, WhatsApp) au lieu du « Recharge pour continuer » du serveur.
+  const [noCredits, setNoCredits] = useState(false);
+  const canBuy = useCanBuyCredits();
   const [result, setResult] = useState<AnalyzeResult | null>(null);
   const [showCorrection, setShowCorrection] = useState(false);
 
   async function saveFiliere(f: Filiere) {
     setBusy("filiere");
     setError(null);
+    setNoCredits(false);
     try {
       await api.post("/api/profile/filiere", { bac_filiere: f });
       setFiliereLocal(f);
@@ -110,11 +117,13 @@ export default function Annales() {
 
   async function analyze(t: string = text) {
     if (t.trim().length < 10) {
+      setNoCredits(false);
       setError(ar ? "اكتب أو صوّر نص التمرين كاملاً." : "Écris ou photographie l'énoncé complet de l'exercice.");
       return;
     }
     setBusy("analyze");
     setError(null);
+    setNoCredits(false);
     setShowCorrection(false);
     try {
       setResult(await api.post<AnalyzeResult>("/api/bac/analyze", { text: t, filiere }));
@@ -124,6 +133,7 @@ export default function Annales() {
         setNeedFiliere(true);
         return;
       }
+      setNoCredits(isNoCreditsError(e));
       setError(e instanceof ApiError ? e.message : ar ? "حدث خطأ، أعد المحاولة." : "Erreur, réessaie.");
     } finally {
       setBusy(null);
@@ -132,6 +142,7 @@ export default function Annales() {
 
   async function pick(source: "camera" | "library") {
     setError(null);
+    setNoCredits(false);
     if (Platform.OS !== "web") {
       const perm =
         source === "camera"
@@ -164,6 +175,7 @@ export default function Annales() {
       read = out.text || "";
       setText(read);
     } catch (e) {
+      setNoCredits(isNoCreditsError(e));
       setError(e instanceof ApiError ? e.message : ar ? "تعذّرت قراءة الصورة." : "Lecture de la photo impossible.");
     } finally {
       setBusy(null);
@@ -332,7 +344,9 @@ export default function Annales() {
             </BrandGradient>
           </Pressable>
         </View>
-        {error ? (
+        {error && noCredits && !canBuy ? (
+          <NoCreditsHelp className="mt-3" />
+        ) : error ? (
           <View className="mt-3">
             <ErrorNote message={error} />
           </View>

@@ -34,6 +34,7 @@ import { BacBlancCarte } from "@/components/bacBlanc/BacBlancCarte";
 import { FurtherReading } from "@/components/FurtherReading";
 import { HistoryDrawer, noEmoji } from "@/components/HistoryDrawer";
 import { MathMarkdown } from "@/components/MathMarkdown";
+import { NoCreditsHelp } from "@/components/NoCreditsHelp";
 import { TabScreen } from "@/components/TabScreen";
 import { BrandButton, BrandGradient, Surface, Text, TextInput, type PhosphorIcon } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -293,6 +294,7 @@ export default function Home() {
     setTreatAll(s.treatAll);
     setGroups(s.groups);
     setError(null);
+    setNoCredits(false);
     setHistoryOpen(false);
     setPendingImages([]);
     setImagePreviews([]);
@@ -315,6 +317,7 @@ export default function Home() {
       if (!p) return;
       setGroups([]);
       setError(null);
+      setNoCredits(false);
       setCurrentSessionId(null);
       setFocusQuestion("");
       setTreatAll(true);
@@ -328,6 +331,7 @@ export default function Home() {
   // === Photos ===
   async function pickImages(target: "exercise" | "correction", source: "camera" | "library") {
     setError(null);
+    setNoCredits(false);
     // Photo d'énoncé après une correction : nouvel exercice (voir lib/newExercise.ts).
     const startsNew = photoStartsNewExercise(target, groups.length);
     const allowed = photosAllowed(credits, pendingCount, startsNew);
@@ -384,6 +388,7 @@ export default function Home() {
 
   async function extractPendingOcr(target: "exercise" | "correction") {
     setError(null);
+    setNoCredits(false);
     const pending = target === "correction" ? pendingCorrectionImages : pendingImages;
     if (pending.length === 0) return;
     const setQueue = target === "correction" ? setPendingCorrectionImages : setPendingImages;
@@ -435,6 +440,7 @@ export default function Home() {
     let pass = await loadExercisePass(exercise);
     setLoading(true);
     setError(null);
+    setNoCredits(false);
     for (let i = 0; i < subQuestions.length; i++) {
       const q = subQuestions[i];
       const focusLabel = ar ? `السؤال ${q}` : `Question ${q}`;
@@ -492,6 +498,7 @@ export default function Home() {
   async function askHint(level: HintLevel) {
     setLoading(true);
     setError(null);
+    setNoCredits(false);
     try {
       const data = await api.post<HintResponse>("/api/hint", {
         exercise,
@@ -536,6 +543,7 @@ export default function Home() {
     setMode(next);
     setGroups([]);
     setError(null);
+    setNoCredits(false);
   }
 
   const busy = loading || ocrLoading || correctionOcrLoading;
@@ -673,6 +681,9 @@ export default function Home() {
             <Text numberOfLines={1} className="text-[13px] font-bold text-ink">{noEmoji(t.home.btnTakePhoto)}</Text>
           </PhotoButton>
         </View>
+        {credits === 0 && !CAN_BUY_CREDITS && !(error && noCredits) ? (
+          <NoCreditsHelp className="mt-3" />
+        ) : (
         <View className="mt-2 flex-row items-start gap-1.5 px-1">
           <Info size={14} weight="fill" color="rgba(107,106,133,0.6)" />
           <Text className="flex-1 text-[11px] text-muted">
@@ -683,6 +694,7 @@ export default function Home() {
                   .replace("{plural}", remainingOcrCalls > 1 ? "s" : "")}
           </Text>
         </View>
+        )}
 
         <PendingImageList
           previews={pendingImages}
@@ -922,7 +934,9 @@ export default function Home() {
           </View>
         </View>
 
-        {error ? (
+        {error && noCredits && !CAN_BUY_CREDITS ? (
+          <NoCreditsHelp className="mt-4" />
+        ) : error ? (
           <View className="mt-4 flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(180,35,24,0.1)" }}>
             <WarningCircle size={18} weight="fill" color={colors.rose} />
             <Text className="flex-1 text-sm font-medium" style={{ color: "#be123c" }}>{error}</Text>
