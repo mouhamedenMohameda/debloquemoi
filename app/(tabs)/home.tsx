@@ -50,6 +50,7 @@ import {
   type Usage,
 } from "@/lib/history";
 import { useTranslation } from "@/lib/i18n";
+import { appendPhotoText, photoStartsNewExercise, photosAllowed } from "@/lib/newExercise";
 import { detectSubQuestions } from "@/lib/subQuestions";
 import { EXERCISE_PRICE_CREDITS, EXERCISE_REUSED_PRICE_CREDITS, loadExercisePass, saveExercisePass } from "@/lib/exercisePass";
 import { getSubject } from "@/lib/subjects";
@@ -322,7 +323,10 @@ export default function Home() {
   // === Photos ===
   async function pickImages(target: "exercise" | "correction", source: "camera" | "library") {
     setError(null);
-    if (remainingOcrCalls <= 0) {
+    // Photo d'énoncé après une correction : nouvel exercice (voir lib/newExercise.ts).
+    const startsNew = photoStartsNewExercise(target, groups.length);
+    const allowed = photosAllowed(credits, pendingCount, startsNew);
+    if (allowed <= 0) {
       if (credits === 0) {
         setNoCredits(true);
         setError(ar ? "لم يبق لديك رصيد لقراءة الصور." : "Plus de crédits pour lire des photos.");
@@ -356,13 +360,19 @@ export default function Home() {
         : await ImagePicker.launchImageLibraryAsync({
             ...options,
             allowsMultipleSelection: true,
-            selectionLimit: remainingOcrCalls,
+            selectionLimit: allowed,
           });
     if (r.canceled) return;
     const urls = r.assets
       .filter((a) => !!a.base64)
-      .slice(0, remainingOcrCalls)
+      .slice(0, allowed)
       .map((a) => `data:${a.mimeType ?? "image/jpeg"};base64,${a.base64}`);
+    if (startsNew) {
+      // On vide l'ancien exercice seulement une fois la photo prise (pas si l'élève annule),
+      // et on remonte pour qu'il voie la photo et le bouton « Extraire le texte ».
+      fullReset();
+      requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: true }));
+    }
     const setQueue = target === "correction" ? setPendingCorrectionImages : setPendingImages;
     setQueue((p) => [...p, ...urls]);
   }
@@ -384,7 +394,7 @@ export default function Home() {
         try {
           const data = await api.post<OcrResponse>("/api/ocr", { imageDataUrl: dataUrl });
           if (typeof data.credits === "number") setCredits(data.credits);
-          setText((prev) => (prev.trim().length === 0 ? data.text : `${prev}\n\n${data.text}`));
+          setText((prev) => appendPhotoText(prev, data.text));
           setPreview(true);
           setPrevs((p) => [...p, dataUrl]);
           setQueue((p) => p.filter((u) => u !== dataUrl));
@@ -591,6 +601,16 @@ export default function Home() {
           </Pressable>
         </View>
       </View>
+
+      {/* Une correction est affichée : nouvelle photo bien visible en haut. */}
+      {groups.length > 0 ? (
+        <NewPhotoBar
+          className="mb-5"
+          disabled={busy}
+          onCamera={() => void pickImages("exercise", "camera")}
+          onLibrary={() => void pickImages("exercise", "library")}
+        />
+      ) : null}
 
       {/* Bac blanc du jour : cachée tant que la bêta n'est pas ouverte à ce compte. */}
       <BacBlancCarte />
@@ -1013,6 +1033,12 @@ export default function Home() {
             );
           })}
 
+          {/* Et juste sous la correction, là où l'élève finit de lire. */}
+          <NewPhotoBar
+            disabled={busy}
+            onCamera={() => void pickImages("exercise", "camera")}
+            onLibrary={() => void pickImages("exercise", "library")}
+          />
           {groups.some((g) => g.hints.some((h) => h.level === 4 || h.mode === "explain")) ? (
             <FurtherReading filiere={user?.bac_filiere === "C" || user?.bac_filiere === "D" ? user.bac_filiere : null} />
           ) : null}
@@ -1046,6 +1072,52 @@ export default function Home() {
 }
 
 /* ---------- Sous-composants ---------- */
+
+/**
+ * « Nouvelle photo » après une correction : la photo prise ici commence un
+ * nouvel exercice (l'ancien reste dans l'historique).
+ */
+function NewPhotoBar({
+  onCamera,
+  onLibrary,
+  disabled,
+  className = "",
+}: {
+  onCamera: () => void;
+  onLibrary: () => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const { locale } = useTranslation();
+  const ar = locale === "ar";
+  return (
+    <View className={`gap-2 ${className}`}>
+      <View className="flex-row items-stretch gap-2">
+        <View className="flex-1">
+          <BrandButton
+            label={ar ? "صورة جديدة" : "Nouvelle photo"}
+            onPress={onCamera}
+            disabled={disabled}
+            icon={<Camera size={20} weight="fill" color="#fff" />}
+          />
+        </View>
+        <Pressable
+          onPress={onLibrary}
+          disabled={disabled}
+          accessibilityLabel={ar ? "صورة جديدة من المعرض" : "Nouvelle photo depuis la galerie"}
+          className={`flex-row items-center justify-center gap-1.5 rounded-[18px] border border-line bg-white px-4 active:scale-[0.97] ${disabled ? "opacity-50" : ""}`}
+          style={shadowSoft}
+        >
+          <Images size={20} weight="duotone" color={colors.brand} />
+          <Text className="text-[13px] font-bold text-brand">{ar ? "المعرض" : "Galerie"}</Text>
+        </Pressable>
+      </View>
+      <Text className="px-1 text-center text-[11px] text-muted">
+        {ar ? "تبدأ تمريناً جديداً، ويبقى هذا التمرين في السجل." : "Commence un nouvel exercice. Celui-ci reste dans l'historique."}
+      </Text>
+    </View>
+  );
+}
 
 function ModeTab({ active, onPress, children }: { active: boolean; onPress: () => void; children: ReactNode }) {
   return (
