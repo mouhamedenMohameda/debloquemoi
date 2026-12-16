@@ -1,4 +1,5 @@
 import type { Subject, Chapter } from "./subjects";
+import { REGLE_RAPPELS } from "./rappels";
 
 export type HintLevel = 1 | 2 | 3;
 export type AppMode = "correct" | "explain";
@@ -82,6 +83,8 @@ export function buildSystemPrompt(
     ``,
     FIGURE_RULES,
     ``,
+    // Maths : repères [[rappel:NXX]] vers les fiches de 5e et 6e (lib/rappels.ts).
+    subject.id === "math" ? `${REGLE_RAPPELS}\n` : "",
     `=== INTERDICTIONS STRICTES ===`,
     `Tu ne dois JAMAIS, sous aucun prétexte, écrire :`,
     `❌ "On utilise la propriété des logarithmes" → tu DOIS nommer la propriété ET l'énoncer en entier.`,

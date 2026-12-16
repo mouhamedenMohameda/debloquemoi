@@ -40,6 +40,17 @@ jobs:
       - run: python3 -m pip install sympy
       - run: python3 scripts/verifier-qcm.py
 
+  rappels:
+    # Fiches de rappel de 5e et 6e : liste fermée de 30 notions, repères
+    # [[rappel:NXX]] des corrections transformés en lignes de rappel.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test src/lib/rappels.test.ts
+
   latex:
     # Test « rendu fidèle » : chaque formule des annales (rag-service) doit
     # sortir du nettoyeur LaTeX exactement comme elle y est entrée.
