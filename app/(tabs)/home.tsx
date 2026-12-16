@@ -83,6 +83,11 @@ type HintResponse = {
 type OcrResponse = { text: string; usage?: Usage; credits?: number };
 
 /** Une réponse IA réellement générée coûte 1 crédit (cache et corrigé vérifié : 0). */
+/** Crédits réellement débités pour une réponse (le serveur le dit ; sinon l'ancienne règle). */
+function hintCredits(h: { usage?: Usage; debitedCredits?: number }): number {
+  return typeof h.debitedCredits === "number" ? h.debitedCredits : creditsFor(h.usage);
+}
+
 function creditsFor(usage: Usage | null | undefined): number {
   return usage && usage.total > 0 ? 1 : 0;
 }
@@ -181,7 +186,7 @@ export default function Home() {
   const totalCredits =
     (ocrUsage ? imagePreviews.length : 0) +
     (correctionOcrUsage ? correctionImagePreviews.length : 0) +
-    allHints.reduce((sum, h) => sum + creditsFor(h.usage), 0);
+    allHints.reduce((sum, h) => sum + hintCredits(h), 0);
 
   const pendingCount = pendingImages.length + pendingCorrectionImages.length;
   const remainingOcrCalls = Math.max(0, credits - pendingCount);
@@ -1012,7 +1017,7 @@ export default function Home() {
                             <Text className="text-[11px] font-semibold text-green-800">{ar ? "مجاني" : "Gratuite"}</Text>
                           </View>
                         ) : h.usage ? (
-                          <UsageBadge credits={h.debitedCredits ?? creditsFor(h.usage)} />
+                          <UsageBadge credits={hintCredits(h)} />
                         ) : null}
                       </View>
                       <View className="px-4 py-4">
@@ -1059,7 +1064,7 @@ export default function Home() {
               {groups.map((g) =>
                 g.hints.map((h) =>
                   h.usage ? (
-                    <UsageRow key={`${g.focusKey}-${h.level}`} label={`${g.focusLabel} — ${levelTitles[h.level]}`} credits={creditsFor(h.usage)} />
+                    <UsageRow key={`${g.focusKey}-${h.level}`} label={`${g.focusLabel} — ${levelTitles[h.level]}`} credits={hintCredits(h)} />
                   ) : null,
                 ),
               )}
