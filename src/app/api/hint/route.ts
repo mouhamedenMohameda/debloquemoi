@@ -296,6 +296,10 @@ export async function POST(req: NextRequest) {
       ? exerciseCharge(prior, reused)
       : { charge: prior > 0 ? 0 : 1, total: 1 };
     paidTotal = total;
+    // Trace sans donnée élève, pour vérifier les débits dans les journaux.
+    console.info(
+      `[hint] crédits : ${charge} débité(s), déjà payé ${prior}, ${fixedPrice ? "exercice entier" : "question"}, ${reused ? "réponse resservie" : "IA"}`,
+    );
     if (charge === 0) {
       // Déjà payé (passe ou registre) : rien à débiter, solde inchangé.
       paidBefore = true;
