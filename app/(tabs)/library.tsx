@@ -164,8 +164,8 @@ export default function Library() {
               </View>
               <Text className="mt-2 px-1 text-xs leading-[18px] text-muted">
                 {ar
-                  ? `${OPEN_COURSES.length} دروس PDF مجانية بالفرنسية تحت رخصة حرة. اسم المؤلف والرخصة تحت كل درس.`
-                  : `${OPEN_COURSES.length} cours gratuits en PDF, en français et sous licence libre. L'auteur et la licence sont sous chaque cours.`}
+                  ? `${OPEN_COURSES.length} درساً مجانياً بصيغة PDF وبالفرنسية: دروس BacUp أولاً، ثم دروس تحت رخصة حرة. اسم المؤلف تحت كل درس.`
+                  : `${OPEN_COURSES.length} cours gratuits en PDF, en français : d'abord les cours BacUp, puis des cours sous licence libre. L'auteur est indiqué sous chaque cours.`}
               </Text>
             </>
           ) : null}
@@ -220,7 +220,7 @@ export default function Library() {
           </View>
         ))}
 
-        {/* Cours libres, groupés par chapitre */}
+        {/* Cours BacUp et cours libres, groupés par chapitre */}
         {courses.map((c, i) => {
           const ch = chapter ?? c.chapters[0];
           const prev = courses[i - 1];
@@ -228,7 +228,7 @@ export default function Library() {
           return (
             <View key={c.id} className="gap-1.5">
               {searching ? (
-                i === 0 ? <GroupLabel text={ar ? "دروس مفتوحة" : "Cours libres"} /> : null
+                i === 0 ? <GroupLabel text={ar ? "دروس" : "Cours"} /> : null
               ) : newGroup ? (
                 <GroupLabel text={CHAPTERS.find((x) => x.id === ch)?.label[locale] ?? ""} />
               ) : null}

@@ -1,5 +1,10 @@
 /**
- * Cours libres en français, rangés par les 12 chapitres du bac C et D.
+ * Cours en français, rangés par les 12 chapitres du bac C et D.
+ *
+ * D'abord les cours BacUp (un par chapitre, sauf « Limites, continuité, étude
+ * de fonctions » qui en a deux), hébergés sur le site BacUp
+ * (bac.radar-mr.com/static/cours/). Ils n'ont pas de licence libre : la fiche
+ * n'affiche que « BacUp ». Ensuite les cours libres d'autres auteurs.
  *
  * Règle (demande de l'élève, 15 décembre 2026) : uniquement des fichiers PDF
  * en lien direct, qui s'ouvrent sans mot de passe, de niveau lycée. Pas de
@@ -17,8 +22,7 @@
  *   passe et leur texte se lit. Le dépôt GitHub est sous CC BY-SA 4.0.
  *   Seuls trois cours complets y sont publiés.
  *
- * Chapitres sans cours pour l'instant : aucun PDF de cours, libre, ouvert et
- * de niveau lycée n'a été trouvé pour eux (voir le test « chapitres vides »).
+ * Avec les cours BacUp, chacun des 12 chapitres a au moins un cours.
  */
 
 export type ChapterId =
@@ -71,13 +75,58 @@ export type OpenCourse = {
   author: string;
   /** Site qui sert le fichier, affiché « via … ». */
   source: string;
-  licence: CourseLicence;
+  /** Licence libre du cours d'un autre auteur ; absente pour les cours BacUp. */
+  licence?: CourseLicence;
   url: string;
   format: "pdf" | "web";
   level: CourseLevel;
   /** Une remarque utile, quand il y en a une. */
   note?: Record<Loc, string>;
 };
+
+/** Les cours BacUp, servis par le site BacUp sous /static/cours/. */
+export const BACUP_COURSES_BASE = "https://bac.radar-mr.com/static/cours/";
+
+type Series = "C" | "D" | "CD";
+const SERIES_NOTE: Record<Series, Record<Loc, string>> = {
+  C: { fr: "Terminale C", ar: "السنة النهائية C" },
+  D: { fr: "Terminale D", ar: "السنة النهائية D" },
+  CD: { fr: "Terminale C et D", ar: "السنة النهائية C و D" },
+};
+
+function bacup(file: string, chapter: ChapterId, title: string, series: Series, pages: number): OpenCourse {
+  return {
+    id: `bacup-${file}`,
+    chapters: [chapter],
+    title,
+    author: "BacUp",
+    source: "BacUp",
+    url: `${BACUP_COURSES_BASE}${file}-bacup.pdf`,
+    format: "pdf",
+    level: "lycee",
+    note: {
+      fr: `Le cours, les méthodes et les vrais sujets du bac mauritanien. ${SERIES_NOTE[series].fr} · ${pages} pages.`,
+      ar: `الدرس والطرق ومواضيع الباك الموريتاني الحقيقية. ${SERIES_NOTE[series].ar} · ${pages} صفحة.`,
+    },
+  };
+}
+
+/** Les 13 cours BacUp (titres et pages lus dans les PDF du 16 décembre 2026). */
+export const BACUP_COURSES: OpenCourse[] = [
+  bacup("fonctions-ln-exp", "logexp", "Fonctions ln et exp", "CD", 21),
+  bacup("similitudes-isometries", "similitudes", "Similitudes et isométries", "C", 19),
+  bacup("calcul-integral", "integration", "Calcul intégral", "CD", 15),
+  bacup("limites-continuite", "fonctions", "Limites et continuité", "CD", 15),
+  bacup("etude-de-fonctions", "fonctions", "Étude de fonctions", "CD", 18),
+  bacup("nombres-complexes", "complexes", "Nombres complexes", "CD", 22),
+  bacup("suites-numeriques", "suites", "Suites numériques", "CD", 17),
+  bacup("coniques", "coniques", "Coniques", "CD", 19),
+  bacup("arithmetique", "arithmetique", "Arithmétique", "C", 17),
+  bacup("probabilites", "probabilites", "Probabilités", "D", 18),
+  bacup("equations-differentielles", "equadiff", "Équations différentielles", "CD", 14),
+  bacup("geometrie-espace", "espace", "Géométrie dans l'espace", "CD", 16),
+  bacup("statistique-deux-variables", "stats", "Statistique à deux variables", "D", 16),
+];
 
 const JUNIER_GH = {
   author: "Frédéric Junier",
@@ -94,6 +143,9 @@ const JUNIER_GH = {
 const junierGh = (path: string) => `https://frederic-junier.github.io/Terminale-Spe-Maths/${path}`;
 
 export const OPEN_COURSES: OpenCourse[] = [
+  // Les cours BacUp d'abord : à niveau égal, l'ordre du catalogue décide.
+  ...BACUP_COURSES,
+
   // ── Limites, continuité, étude de fonctions ──────────────────────────────
   {
     id: "junier-limites",
@@ -144,7 +196,7 @@ export function coursesFor(chapter: ChapterId | null, items: OpenCourse[] = OPEN
     .map(({ c }) => c);
 }
 
-/** « Frédéric Junier · CC BY 4.0 » : le crédit affiché sous chaque cours. */
+/** « Frédéric Junier · CC BY 4.0 », ou « BacUp » seul : le crédit affiché sous chaque cours. */
 export function creditLine(c: OpenCourse): string {
-  return `${c.author} · ${c.licence}`;
+  return c.licence ? `${c.author} · ${c.licence}` : c.author;
 }

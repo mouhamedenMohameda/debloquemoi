@@ -4,6 +4,8 @@
 
 import {
   bacPapersFor,
+  BACUP_COURSES,
+  BACUP_COURSES_BASE,
   BAC_PAPERS,
   chaptersWithCourses,
   CHAPTERS,
@@ -138,7 +140,11 @@ test("cours libres : PDF ouverts de niveau lycée, auteur et licence partout", (
     assert.equal(c.level, "lycee", `pas niveau lycée : ${c.id}`);
     assert.ok(/^https:\/\/[^\s]+\.pdf$/.test(c.url), `adresse non PDF : ${c.id}`);
     assert.ok(c.author.trim() && c.source.trim(), `crédit manquant : ${c.id}`);
-    assert.ok(c.licence === "CC BY 4.0" || c.licence === "CC BY-SA 4.0", `licence : ${c.id}`);
+    if (c.author === "BacUp") {
+      assert.equal(c.licence, undefined, `cours BacUp sans licence libre : ${c.id}`);
+    } else {
+      assert.ok(c.licence === "CC BY 4.0" || c.licence === "CC BY-SA 4.0", `licence : ${c.id}`);
+    }
     assert.ok(c.chapters.length > 0, `sans chapitre : ${c.id}`);
     // Les PDF de frederic-junier.org sont protégés par un mot de passe ; ni site web ni prépa.
     assert.ok(!/frederic-junier\.org|wikiversity|libretexts|immae\.eu/i.test(c.url), `source exclue : ${c.id}`);
@@ -146,11 +152,30 @@ test("cours libres : PDF ouverts de niveau lycée, auteur et licence partout", (
 });
 
 test("cours libres : chapitres couverts et chapitres vides", () => {
-  assert.equal(show(chaptersWithCourses()), show(["fonctions", "suites"]));
+  assert.equal(show(chaptersWithCourses()), show(CHAPTERS.map((c) => c.id)));
   const all = coursesFor(null);
   const ranks = all.map((c) => CHAPTERS.findIndex((x) => x.id === c.chapters[0]));
   assert.equal(show(ranks), show([...ranks].sort((a, b) => a - b)));
-  assert.equal(creditLine(OPEN_COURSES[0]), "Frédéric Junier · CC BY-SA 4.0");
+  assert.equal(creditLine(OPEN_COURSES.find((c) => c.id === "junier-limites")!), "Frédéric Junier · CC BY-SA 4.0");
+  assert.equal(creditLine(BACUP_COURSES[0]), "BacUp");
+});
+
+test("cours BacUp : 13 PDF sur le site BacUp, un par chapitre, en tête de chaque chapitre", () => {
+  assert.equal(BACUP_COURSES.length, 13);
+  for (const c of BACUP_COURSES) {
+    assert.ok(/^https:\/\/bac\.radar-mr\.com\/static\/cours\/[a-z-]+-bacup\.pdf$/.test(c.url), `adresse : ${c.url}`);
+    assert.ok(c.url.startsWith(BACUP_COURSES_BASE));
+    assert.ok(isViewablePdfUrl(c.url), `lecteur : ${c.id}`);
+    assert.ok(c.note && /[؀-ۿ]/.test(c.note.ar), `note arabe : ${c.id}`);
+    assert.equal(OPEN_COURSES.filter((x) => x.id === c.id).length, 1);
+  }
+  assert.equal(show([...new Set(BACUP_COURSES.flatMap((c) => c.chapters))].sort()), show(CHAPTERS.map((c) => c.id).sort()));
+  for (const ch of CHAPTERS) {
+    assert.equal(coursesFor(ch.id)[0].author, "BacUp", `chapitre ${ch.id}`);
+  }
+  assert.equal(show(ids(coursesFor("fonctions")).slice(0, 2)), show(["bacup-limites-continuite", "bacup-etude-de-fonctions"]));
+  assert.ok(ids(searchCourses("bacup coniques")).includes("bacup-coniques"));
+  assert.ok(ids(searchCourses("الإحصاء")).includes("bacup-statistique-deux-variables"));
 });
 
 test("cours libres : recherche par chapitre, auteur, en arabe", () => {
