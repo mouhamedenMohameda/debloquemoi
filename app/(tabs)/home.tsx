@@ -51,7 +51,7 @@ import {
 } from "@/lib/history";
 import { useTranslation } from "@/lib/i18n";
 import { detectSubQuestions } from "@/lib/subQuestions";
-import { EXERCISE_PRICE_CREDITS, loadExercisePass, saveExercisePass } from "@/lib/exercisePass";
+import { EXERCISE_PRICE_CREDITS, EXERCISE_REUSED_PRICE_CREDITS, loadExercisePass, saveExercisePass } from "@/lib/exercisePass";
 import { getSubject } from "@/lib/subjects";
 import { colors, shadowSoft } from "@/lib/theme";
 import { noCreditsMessage, useCanBuyCredits } from "@/lib/storePolicy";
@@ -780,8 +780,8 @@ export default function Home() {
                   {exercisePaid
                     ? ar ? `التمرين مدفوع · يتبقى لك ${credits}` : `Exercice déjà payé · il t'en reste ${credits}`
                     : ar
-                      ? `${EXERCISE_PRICE_CREDITS} أرصدة للتمرين كاملاً · يتبقى لك ${credits}`
-                      : `${EXERCISE_PRICE_CREDITS} crédits pour tout l'exercice · il t'en reste ${credits}`}
+                      ? `${EXERCISE_PRICE_CREDITS} أرصدة للتمرين كاملاً، و${EXERCISE_REUSED_PRICE_CREDITS} إذا كان مصححاً من قبل · يتبقى لك ${credits}`
+                      : `${EXERCISE_PRICE_CREDITS} crédits pour tout l'exercice, ${EXERCISE_REUSED_PRICE_CREDITS} s'il est déjà corrigé · il t'en reste ${credits}`}
                 </Text>
               </View>
             ) : CAN_BUY_CREDITS ? (
@@ -793,8 +793,8 @@ export default function Home() {
                 <Coins size={14} weight="fill" color={colors.rose} />
                 <Text className="text-xs font-semibold text-rose">
                   {ar
-                    ? `التمرين كاملاً = ${EXERCISE_PRICE_CREDITS} أرصدة · لديك ${credits} · اشحن`
-                    : `Tout l'exercice = ${EXERCISE_PRICE_CREDITS} crédits · il t'en reste ${credits} · Recharger`}
+                    ? `التمرين كاملاً = ${EXERCISE_PRICE_CREDITS} أرصدة (${EXERCISE_REUSED_PRICE_CREDITS} إذا كان مصححاً من قبل) · لديك ${credits} · اشحن`
+                    : `Tout l'exercice = ${EXERCISE_PRICE_CREDITS} crédits (${EXERCISE_REUSED_PRICE_CREDITS} s'il est déjà corrigé) · il t'en reste ${credits} · Recharger`}
                 </Text>
               </Pressable>
             ) : (
@@ -802,8 +802,8 @@ export default function Home() {
                 <Coins size={14} weight="fill" color={colors.rose} />
                 <Text className="text-xs font-semibold text-rose">
                   {ar
-                    ? `التمرين كاملاً = ${EXERCISE_PRICE_CREDITS} أرصدة · لديك ${credits}`
-                    : `Tout l'exercice = ${EXERCISE_PRICE_CREDITS} crédits · il t'en reste ${credits}`}
+                    ? `التمرين كاملاً = ${EXERCISE_PRICE_CREDITS} أرصدة (${EXERCISE_REUSED_PRICE_CREDITS} إذا كان مصححاً من قبل) · لديك ${credits}`
+                    : `Tout l'exercice = ${EXERCISE_PRICE_CREDITS} crédits (${EXERCISE_REUSED_PRICE_CREDITS} s'il est déjà corrigé) · il t'en reste ${credits}`}
                 </Text>
               </View>
             )
