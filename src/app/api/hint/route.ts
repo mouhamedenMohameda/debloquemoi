@@ -20,7 +20,7 @@ import { checkExercisePass, exercisePassAvailable, makeExercisePass } from "@/li
 import { EXERCISE_PRICE_CREDITS } from "@/lib/exercise-price";
 import { CostBudget, estimateTokens } from "@/lib/cost-budget";
 import { getChapter, getSubject } from "@/lib/subjects";
-import { appliquerRappels } from "@/lib/rappels";
+import { ajouterRappels } from "@/lib/rappels";
 import { getJwt, getSession } from "@/lib/session";
 import { getLocaleServer } from "@/lib/i18n";
 import { analyzeExercise, type AnalyzeResult } from "@/lib/catalog";
@@ -214,6 +214,11 @@ export async function POST(req: NextRequest) {
         : "\n\n---\n*Déjà tombé au bac : voir « Mes annales ».*"
       : "";
 
+  // Lignes « Ça vient de la 5e/6e » : repères de l'IA + repérage sans IA,
+  // ajoutés au moment de servir (IA, cache ou corrigé vérifié), maths seulement.
+  const avecRappels = (texte: string) =>
+    subject.id === "math" && !isExplain ? ajouterRappels(texte) : texte;
+
   const emptyRag = {
     low_confidence: false,
     sources_used: [] as string[],
@@ -235,7 +240,7 @@ export async function POST(req: NextRequest) {
           : null;
     if (servedCorrection) {
       return NextResponse.json({
-        hint: banner + (await ensureValidMath(servedCorrection)).text + footer,
+        hint: banner + avecRappels((await ensureValidMath(servedCorrection)).text) + footer,
         level,
         usage: { prompt: 0, completion: 0, total: 0, model: "verified" },
         truncated: false,
@@ -368,7 +373,7 @@ export async function POST(req: NextRequest) {
     if (reused && same?.id) await logMatchEvent("served", same.id, `score=${same.score.toFixed(3)}`);
     const total = cached.usage_total && cached.usage_total > 0 ? cached.usage_total : 1;
     return NextResponse.json({
-      hint: banner + (await ensureValidMath(cached.content)).text + footer,
+      hint: banner + avecRappels((await ensureValidMath(cached.content)).text) + footer,
       level,
       usage: { prompt: 0, completion: total, total, model: cached.model || DEFAULT_MODEL },
       truncated: false,
@@ -626,8 +631,9 @@ export async function POST(req: NextRequest) {
     }
     content = check.text;
     // Repères [[rappel:NXX]] → ligne « Ça vient de la 6e : … → voir le rappel »
-    // (liste fermée : un numéro inconnu est retiré). Avant la mise en cache.
-    if (!isExplainMode) content = appliquerRappels(content);
+    // (liste fermée : un numéro inconnu est retiré), complétés par le repérage
+    // sans IA. Avant la mise en cache ; refait sans effet au service du cache.
+    content = avecRappels(content);
   } catch (err) {
     console.error("Groq error", err);
     await refundCredit("Échec de l'IA");
