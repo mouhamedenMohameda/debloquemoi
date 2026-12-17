@@ -560,12 +560,13 @@ export function ErrorNote({ message }: { message: string }) {
   );
 }
 
-// Chapitres de chimie de la base (matière « pc ») : le reste est de la physique.
-const CHAPITRES_CHIMIE = new Set(["Cinétique chimique", "Acides et bases", "Chimie organique"]);
+// Chapitres de chimie, quel que soit leur intitulé exact dans la base (« Chimie Organique »,
+// « Équilibres chimiques et pH… », « Acides et Bases », « Solutions tampons », estérification…).
+const CHAPITRE_CHIMIE = /chimi|cin[ée]tique|acide|est[ée]rif|tampon|organique|oxydo/i;
 
 /** Matière de la page de correction pour un exercice reconnu (« pc » → physique ou chimie). */
 function subjectForHints(matiere?: string, chapitre?: string | null): string | undefined {
   if (matiere === "math") return "math";
-  if (matiere === "pc") return chapitre && CHAPITRES_CHIMIE.has(chapitre) ? "chimie" : "physique";
+  if (matiere === "pc") return chapitre && CHAPITRE_CHIMIE.test(chapitre) ? "chimie" : "physique";
   return undefined;
 }
