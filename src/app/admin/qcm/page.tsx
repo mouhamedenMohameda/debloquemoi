@@ -6,7 +6,7 @@
 import Link from "next/link";
 
 import { AdminOnly } from "../chapitres/AdminOnly";
-import { NIVEAUX, betaMode, seulementRelus } from "@/lib/bac-blanc";
+import { NIVEAUX, NOMS_MATIERES, betaMode, matiereDe, seulementRelus } from "@/lib/bac-blanc";
 import { banqueComplete } from "@/lib/bac-blanc-acces";
 import { manquesPourJouer } from "@/lib/bac-blanc-validation";
 import { NouveauChapitreForm } from "./formulaires";
@@ -59,7 +59,9 @@ export default async function AdminQcmPage() {
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-base font-bold text-slate-900">{ch.nom}</span>
-                    <span className="text-xs text-slate-500">bac {ch.series}</span>
+                    <span className="text-xs text-slate-500">
+                      {NOMS_MATIERES[matiereDe(ch)]} · bac {ch.series}
+                    </span>
                     {ch.publie ? (
                       <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">Publié</span>
                     ) : (

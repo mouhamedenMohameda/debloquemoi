@@ -21,6 +21,7 @@ import { MathText } from "@/components/MathText";
 import {
   ajouterJours,
   chapitreConseille,
+  parMatiere,
   ecritsDus,
   enregistrerAutocorrection,
   erreursQuiReviennent,
@@ -167,25 +168,32 @@ function ChoixChapitre({
       </p>
       <p className="mt-4 text-sm font-bold text-slate-900">Sur quel chapitre veux-tu t&apos;entraîner ?</p>
       <p className="text-xs text-slate-500">Tu pourras changer à tout moment, ta progression est gardée.</p>
-      <div className="mt-3 grid gap-2">
-        {chapitres.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            onClick={() => choisir(c.id)}
-            className="press rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm hover:border-indigo-300"
-          >
-            <span className="block text-base font-bold text-slate-900">{c.nom}</span>
-            <span className="text-xs font-semibold text-slate-500">
-              {etats[c.id]
-                ? `Niveau ${etats[c.id].niveau} sur 5`
-                : c.id === conseille?.id
-                  ? `Conseillé en ce moment · bac ${c.series}`
-                  : `Bac ${c.series}`}
-            </span>
-          </button>
-        ))}
-      </div>
+      {parMatiere(chapitres).map((g) => (
+        <div key={g.matiere} className="mt-3">
+          {parMatiere(chapitres).length > 1 && (
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{g.nom}</p>
+          )}
+          <div className="mt-2 grid gap-2">
+            {g.chapitres.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => choisir(c.id)}
+                className="press rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm hover:border-indigo-300"
+              >
+                <span className="block text-base font-bold text-slate-900">{c.nom}</span>
+                <span className="text-xs font-semibold text-slate-500">
+                  {etats[c.id]
+                    ? `Niveau ${etats[c.id].niveau} sur 5`
+                    : c.id === conseille?.id
+                      ? `Conseillé en ce moment · bac ${c.series}`
+                      : `Bac ${c.series}`}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -284,21 +292,26 @@ function Accueil({
       {autres.length > 0 && (
         <section>
           <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Changer de chapitre</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {autres.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => choisir(c.id)}
-                className="press rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm font-bold text-slate-800"
-              >
-                {c.nom}
-                <span className="block text-[11px] font-semibold text-slate-500">
-                  {etats[c.id] ? `Niveau ${etats[c.id].niveau} sur 5, progression gardée` : "Pas encore commencé"}
-                </span>
-              </button>
-            ))}
-          </div>
+          {parMatiere(autres).map((g) => (
+            <div key={g.matiere} className="mt-2">
+              {parMatiere(chapitres).length > 1 && <p className="text-xs font-semibold text-slate-500">{g.nom}</p>}
+              <div className="mt-1 flex flex-wrap gap-2">
+                {g.chapitres.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => choisir(c.id)}
+                    className="press rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm font-bold text-slate-800"
+                  >
+                    {c.nom}
+                    <span className="block text-[11px] font-semibold text-slate-500">
+                      {etats[c.id] ? `Niveau ${etats[c.id].niveau} sur 5, progression gardée` : "Pas encore commencé"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
         </section>
       )}
       <p className="text-xs text-slate-500">Ta progression est gardée sur ton compte, sur le site comme dans l&apos;appli.</p>

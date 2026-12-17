@@ -47,3 +47,7 @@ next-env.d.ts
 
 # cache des réponses IA (indices)
 /.cache/
+
+# Python
+__pycache__/
+*.pyc

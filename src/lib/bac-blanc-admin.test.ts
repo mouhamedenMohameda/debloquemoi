@@ -43,8 +43,9 @@ const bonQcm = (): Qcm => ({
   relu: false,
 });
 
-test("les chapitres de départ passent tous les contrôles de l'admin", () => {
-  for (const c of [ARITHMETIQUE, COMPLEXES]) assert.deepEqual(V.problemesChapitre(c, formule), [], c.id);
+test("les chapitres de départ passent tous les contrôles de l'admin", async () => {
+  const { chargerChapitresDeDepart } = await import(new URL("./bac-blanc-depart.test-util.ts", import.meta.url).href);
+  for (const c of (await chargerChapitresDeDepart()) as Banque[]) assert.deepEqual(V.problemesChapitre(c, formule), [], c.id);
 });
 
 test("un QCM correct passe, un QCM mal rempli est refusé avec des messages clairs", () => {
@@ -109,6 +110,14 @@ test("stockage : chapitres de départ tant que rien n'est enregistré, puis reco
     assert.ok(JSON.parse(await readFile(path.join(dossier, "suites.json"), "utf8")).publie === false);
 
     await assert.rejects(S.enregistrerChapitre({ ...nouveau, id: "../x" }, depart, dossier));
+
+    // Un chapitre de départ livré avec une mise à jour de l'app apparaît, publié, à la fin ;
+    // pas un chapitre de départ supprimé depuis l'admin.
+    const pc = { ...structuredClone(COMPLEXES), id: "cinetique", nom: "Cinétique chimique", matiere: "pc" as const };
+    const maj = await S.lireBanque([...depart, pc], dossier);
+    assert.deepEqual(maj.chapitres.map((c: { id: string }) => c.id), ["complexes", "suites", "cinetique"]);
+    assert.equal(maj.chapitres[2].publie, true);
+    assert.equal(maj.chapitres[2].matiere, "pc");
   } finally {
     await rm(dossier, { recursive: true, force: true });
   }

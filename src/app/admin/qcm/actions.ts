@@ -11,7 +11,7 @@ import { redirect } from "next/navigation";
 
 import { me } from "@/lib/auth-api";
 import { getJwt } from "@/lib/session";
-import type { Choix, CritereBareme, ExerciceEcrit, Filiere, Niveau, Qcm } from "@/lib/bac-blanc";
+import type { Choix, CritereBareme, ExerciceEcrit, Filiere, Matiere, Niveau, Qcm } from "@/lib/bac-blanc";
 import { CHAPITRES_DE_DEPART, banqueComplete, verifierFormule } from "@/lib/bac-blanc-acces";
 import { enregistrerChapitre, supprimerChapitre, type ChapitreStocke } from "@/lib/bac-blanc-store";
 import {
@@ -42,6 +42,10 @@ async function estAdmin(): Promise<boolean> {
 
 const texte = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const coche = (fd: FormData, k: string) => fd.get(k) === "on" || fd.get(k) === "1";
+
+function matiereDuFormulaire(fd: FormData): Matiere {
+  return texte(fd, "matiere") === "pc" ? "pc" : "maths";
+}
 
 function filieresDe(fd: FormData): Filiere[] {
   return (["C", "D"] as const).filter((f) => coche(fd, `serie_${f}`));
@@ -87,6 +91,7 @@ export async function creerChapitreAction(_prev: EtatAction, fd: FormData): Prom
   const ch: ChapitreStocke = {
     id,
     nom,
+    matiere: matiereDuFormulaire(fd),
     series: seriesDe(filieres),
     filieres,
     niveaux: structuredClone(NIVEAUX_PAR_DEFAUT),
@@ -117,6 +122,7 @@ export async function majChapitreAction(_prev: EtatAction, fd: FormData): Promis
   const suivant: ChapitreStocke = {
     ...ch,
     nom,
+    matiere: matiereDuFormulaire(fd),
     filieres,
     series: seriesDe(filieres),
     niveaux,

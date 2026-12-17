@@ -6,8 +6,10 @@
  *
  * Tant que le dossier n'a jamais servi, les chapitres de départ
  * (src/data/bac-blanc) sont montrés tels quels. Au premier enregistrement
- * depuis l'admin, ils sont recopiés dans le dossier, puis seul le dossier
- * compte : un fichier « .initialise » le marque.
+ * depuis l'admin, ils sont recopiés dans le dossier, puis le dossier compte :
+ * un fichier « .initialise » le marque. Un chapitre de départ ajouté plus
+ * tard (nouvelle version de l'app) et absent du dossier est montré tel quel,
+ * sauf s'il a été supprimé depuis l'admin (il est alors dans corbeille/).
  *
  * Ce module n'importe que des types (et node:fs) pour que les tests le
  * chargent directement. Les chapitres de départ sont passés en paramètre.
@@ -70,7 +72,24 @@ export async function lireBanque(depart: ChapitreBanque[], dossier = dossierBanq
       console.error(`[bac-blanc] fichier illisible ${nom} :`, e);
     }
   }
+  // Chapitres de départ arrivés avec une mise à jour de l'app : ni dans le dossier, ni supprimés.
+  const presents = new Set(chapitres.map((c) => c.id));
+  const supprimes = await idsSupprimes(dossier);
+  const ordreMax = Math.max(0, ...chapitres.map((c) => c.ordre));
+  depuisDepart(depart)
+    .filter((c) => !presents.has(c.id) && !supprimes.has(c.id))
+    .forEach((c) => chapitres.push({ ...c, ordre: ordreMax + c.ordre }));
   return { chapitres: trier(chapitres), source: "fichiers", dossier };
+}
+
+/** Identifiants des chapitres mis à la corbeille (fichiers « <id>-<horodatage>.json »). */
+async function idsSupprimes(dossier: string): Promise<Set<string>> {
+  try {
+    const noms = await fs.readdir(path.join(dossier, "corbeille"));
+    return new Set(noms.map((n) => /^(.+)-\d+\.json$/.exec(n)?.[1]).filter((x): x is string => !!x));
+  } catch {
+    return new Set();
+  }
 }
 
 async function ecrire(dossier: string, ch: ChapitreStocke): Promise<void> {

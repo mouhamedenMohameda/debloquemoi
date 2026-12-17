@@ -67,9 +67,27 @@ export type ExerciceEcrit = {
 
 export type Filiere = "C" | "D";
 
+/** Matière d'un chapitre. Absente dans les banques enregistrées avant la physique-chimie : ce sont des maths. */
+export type Matiere = "maths" | "pc";
+export const MATIERES: readonly Matiere[] = ["maths", "pc"];
+export const NOMS_MATIERES: Record<Matiere, string> = { maths: "Maths", pc: "Physique-chimie" };
+
+export function matiereDe(ch: { matiere?: string }): Matiere {
+  return ch.matiere === "pc" ? "pc" : "maths";
+}
+
+/** Chapitres rangés par matière (maths puis physique-chimie), dans l'ordre reçu ; les matières vides sont omises. */
+export function parMatiere<T extends { matiere?: string }>(chs: T[]): { matiere: Matiere; nom: string; chapitres: T[] }[] {
+  return MATIERES.map((m) => ({ matiere: m, nom: NOMS_MATIERES[m], chapitres: chs.filter((c) => matiereDe(c) === m) })).filter(
+    (g) => g.chapitres.length > 0,
+  );
+}
+
 export type ChapitreBanque = {
   id: string;
   nom: string;
+  /** Maths si absent. */
+  matiere?: Matiere;
   /** Séries concernées, pour l'affichage (ex. « C » ou « C et D »). */
   series: string;
   /** Séries dont le programme contient ce chapitre. */

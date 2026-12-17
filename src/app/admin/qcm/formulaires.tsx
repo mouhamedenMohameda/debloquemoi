@@ -9,7 +9,7 @@
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 
 import { MathText } from "@/components/MathText";
-import type { ErreurFrequente, ExerciceEcrit, Filiere, Niveau, Qcm } from "@/lib/bac-blanc";
+import { MATIERES, NOMS_MATIERES, matiereDe, type ErreurFrequente, type ExerciceEcrit, type Filiere, type Matiere, type Niveau, type Qcm } from "@/lib/bac-blanc";
 import {
   creerChapitreAction,
   enregistrerErreurAction,
@@ -102,6 +102,18 @@ function Series({ filieres }: { filieres: Filiere[] }) {
   );
 }
 
+function ChoixMatiere({ matiere }: { matiere: Matiere }) {
+  return (
+    <div className="flex gap-4 text-sm">
+      {MATIERES.map((m) => (
+        <label key={m} className="flex items-center gap-1.5">
+          <input type="radio" name="matiere" value={m} defaultChecked={matiere === m} /> {NOMS_MATIERES[m]}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 /** Zone de texte avec l'aperçu des formules ($…$) en dessous. */
 function TexteMaths({
   name,
@@ -140,6 +152,7 @@ export function NouveauChapitreForm() {
       <h2 className="text-base font-bold text-slate-900">Ajouter un chapitre</h2>
       <Retour etat={etat} />
       <input name="nom" placeholder="Nom du chapitre (ex. Suites numériques)" className={champ} />
+      <ChoixMatiere matiere="maths" />
       <Series filieres={["C", "D"]} />
       <p className="text-xs text-slate-500">
         Le chapitre reste en brouillon, invisible pour les élèves, jusqu&apos;à ce que tu le publies.
@@ -154,7 +167,7 @@ export function NouveauChapitreForm() {
 export function ChapitreForm({
   chapitre,
 }: {
-  chapitre: { id: string; nom: string; filieres: Filiere[]; ordre: number; niveaux: Record<Niveau, { titre: string; description: string }> };
+  chapitre: { id: string; nom: string; matiere?: Matiere; filieres: Filiere[]; ordre: number; niveaux: Record<Niveau, { titre: string; description: string }> };
 }) {
   const [etat, action, enCours] = useActionState(majChapitreAction, VIDE);
   return (
@@ -170,6 +183,10 @@ export function ChapitreForm({
           <label className={etiquette}>Place dans la liste</label>
           <input name="ordre" type="number" defaultValue={chapitre.ordre} className={champ} />
         </div>
+      </div>
+      <div>
+        <p className={etiquette}>Matière</p>
+        <ChoixMatiere matiere={matiereDe(chapitre)} />
       </div>
       <div>
         <p className={etiquette}>Au programme de</p>
