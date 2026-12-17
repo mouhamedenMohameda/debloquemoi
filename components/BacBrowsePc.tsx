@@ -88,6 +88,7 @@ export function BacBrowsePc({ filiere, embedded = false }: { filiere: string; em
   const lang = ar ? "ar" : "fr";
   const [index, setIndex] = useState<AnnalesPcIndex | null>(null);
   const [annee, setAnnee] = useState<number | null>(null);
+  const [session, setSession] = useState<PcSession>("normale");
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -120,6 +121,20 @@ export function BacBrowsePc({ filiere, embedded = false }: { filiere: string; em
   }
 
   const yearInfo = index?.years.find((y) => y.annee === annee);
+  const sessionInfo = yearInfo?.sessions.find((s) => s.session === session) ?? yearInfo?.sessions[0];
+  const title = (kind: "sujet" | "corrige", i: number, n: number) =>
+    pdfTitle(filiere, { annee: yearInfo?.annee ?? 0, session: sessionInfo?.session ?? "normale", label: fileLabel(kind, i, n, ar) }, ar);
+
+  // Comme les maths : la session normale d'abord quand l'année en a une.
+  function pickYear(y: number) {
+    if (y === annee) {
+      setAnnee(null);
+      return;
+    }
+    setAnnee(y);
+    const info = index?.years.find((x) => x.annee === y);
+    setSession(info?.sessions.some((s) => s.session === "normale") ? "normale" : "complementaire");
+  }
 
   const Frame = embedded ? EmbeddedFrame : CardFrame;
 
@@ -150,45 +165,77 @@ export function BacBrowsePc({ filiere, embedded = false }: { filiere: string; em
       ) : null}
 
       {index && index.years.length > 0 ? (
-        <YearStrip years={index.years.map((y) => y.annee)} selected={annee} onPick={(y) => setAnnee(y === annee ? null : y)} />
+        <YearStrip years={index.years.map((y) => y.annee)} selected={annee} onPick={pickYear} />
       ) : null}
 
       {yearInfo ? (
-        <View className="mt-4 gap-2.5">
-          {yearInfo.sessions.map((s) => {
-            const title = (kind: "sujet" | "corrige", i: number, n: number) =>
-              pdfTitle(filiere, { annee: yearInfo.annee, session: s.session as PcSession, label: fileLabel(kind, i, n, ar) }, ar);
-            return (
-              <View key={s.session} className="rounded-2xl p-4" style={{ backgroundColor: "rgba(255,255,255,0.7)" }}>
-                <Text className="text-[15px] font-bold text-ink">{PC_SESSION_LABEL[lang][s.session]}</Text>
-                <View className="mt-3 flex-row flex-wrap gap-2">
-                  {s.sujets.map((f, i) => (
-                    <PdfPill
-                      key={f.file}
-                      f={f}
-                      tone="sujet"
-                      ar={ar}
-                      label={fileLabel("sujet", i, s.sujets.length, ar)}
-                      title={title("sujet", i, s.sujets.length)}
-                    />
-                  ))}
-                  {s.sujets.length === 0 ? <Missing text={ar ? "الموضوع غير متوفر بعد" : "Sujet pas encore disponible"} /> : null}
-                  {s.corriges.map((f, i) => (
-                    <PdfPill
-                      key={f.file}
-                      f={f}
-                      tone="corrige"
-                      ar={ar}
-                      label={fileLabel("corrige", i, s.corriges.length, ar)}
-                      title={title("corrige", i, s.corriges.length)}
-                    />
-                  ))}
-                  {s.corriges.length === 0 ? <Missing text={ar ? "التصحيح غير متوفر بعد" : "Corrigé pas encore disponible"} /> : null}
+        <View className="mt-4">
+          {/* Sessions : mêmes pastilles que les annales de maths (BacBrowse). */}
+          {yearInfo.sessions.length > 1 ? (
+            <View className="mb-3 flex-row flex-wrap gap-2">
+              {yearInfo.sessions.map((s) => {
+                const on = session === s.session;
+                return (
+                  <Pressable
+                    key={s.session}
+                    onPress={() => setSession(s.session)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    className="rounded-full px-3.5 py-2 active:scale-[0.96]"
+                    style={{ backgroundColor: on ? colors.brand : "rgba(194,65,12,0.1)" }}
+                  >
+                    <Text className="text-[13px] font-semibold" style={{ color: on ? "#fff" : colors.brand }}>
+                      {PC_SESSION_LABEL[lang][s.session]}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <Text className="mb-3 px-1 text-sm font-semibold text-ink">{PC_SESSION_LABEL[lang][yearInfo.sessions[0].session]}</Text>
+          )}
+
+          {sessionInfo ? (
+            <View className="rounded-2xl p-4" style={{ backgroundColor: "rgba(255,255,255,0.7)" }}>
+              <View className="flex-row items-start gap-3">
+                <View className="h-10 w-10 items-center justify-center rounded-2xl" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
+                  <FilePdf size={21} weight="duotone" color={colors.brand} />
+                </View>
+                <View className="min-w-0 flex-1">
+                  <Text className="text-[15px] font-bold text-ink">{ar ? "امتحان الفيزياء والكيمياء" : "Épreuve de physique-chimie"}</Text>
+                  <Text numberOfLines={1} className="text-xs text-muted">
+                    {ar ? "الموضوع والتصحيح بصيغة PDF" : "Sujet et corrigé en PDF"}
+                  </Text>
                 </View>
               </View>
-            );
-          })}
-          <Pressable onPress={() => setAnnee(null)} className="flex-row items-center gap-1 self-start px-1 py-1">
+              <View className="mt-3 flex-row flex-wrap gap-2">
+                {sessionInfo.sujets.map((f, i) => (
+                  <PdfPill
+                    key={f.file}
+                    f={f}
+                    tone="sujet"
+                    ar={ar}
+                    label={fileLabel("sujet", i, sessionInfo.sujets.length, ar)}
+                    title={title("sujet", i, sessionInfo.sujets.length)}
+                  />
+                ))}
+                {sessionInfo.sujets.length === 0 ? <Missing text={ar ? "الموضوع قادم قريباً" : "Sujet bientôt"} /> : null}
+                {sessionInfo.corriges.map((f, i) => (
+                  <PdfPill
+                    key={f.file}
+                    f={f}
+                    tone="corrige"
+                    ar={ar}
+                    label={fileLabel("corrige", i, sessionInfo.corriges.length, ar)}
+                    title={title("corrige", i, sessionInfo.corriges.length)}
+                  />
+                ))}
+                {sessionInfo.corriges.length === 0 ? <Missing text={ar ? "التصحيح قادم قريباً" : "Corrigé bientôt"} /> : null}
+              </View>
+            </View>
+          ) : null}
+
+          <Pressable onPress={() => setAnnee(null)} className="mt-3 flex-row items-center gap-1 self-start px-1 py-1">
             <CaretUp size={13} weight="bold" color={colors.muted} />
             <Text className="text-xs font-semibold text-muted">{ar ? "إغلاق السنة" : "Fermer l'année"}</Text>
           </Pressable>
