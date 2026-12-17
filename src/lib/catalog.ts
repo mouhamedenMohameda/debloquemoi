@@ -177,6 +177,45 @@ export type AnnalesYear = {
   sessions: { session: AnnalesSession; exercises: AnnaleRow[] }[];
 };
 
+// ── Annales de physique-chimie en PDF : série → année → session → sujet / corrigé ──
+
+export type AnnalePcFile = { file: string; bytes: number };
+
+export type AnnalesPcIndex = {
+  filiere_id: string;
+  years: {
+    annee: number;
+    sessions: { session: AnnalesSession; sujets: AnnalePcFile[]; corriges: AnnalePcFile[] }[];
+  }[];
+  recueils: { file: string; annees: string | null; kind: "sujet" | "corrige" | null; bytes: number }[];
+};
+
+/** Nom de PDF accepté par le rag-service (et rien d'autre). */
+export const ANNALE_PC_FILE_RE =
+  /^PC_(C|D)_(?:(?:19|20)\d\d_(?:sn|sc)_(?:sujet|corrige)|recueil_(?:(?:19|20)\d\d-(?:19|20)\d\d|annales)(?:_(?:sujet|corrige))?)(?:_[2-9])?\.pdf$/;
+
+export async function browseAnnalesPc(filiere: string): Promise<AnnalesPcIndex> {
+  if (!S2S_KEY) throw new CatalogError(500, "RAG_S2S_KEY non configurée côté Next.js.");
+  const res = await fetch(`${BASE}/catalog/annales-pc?${new URLSearchParams({ filiere })}`, {
+    headers: { "X-Api-Key": S2S_KEY },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const t = await res.text().catch(() => "");
+    throw new CatalogError(res.status, t || res.statusText);
+  }
+  return (await res.json()) as AnnalesPcIndex;
+}
+
+/** Le PDF tel que le rag-service le sert (le nom doit déjà être validé). */
+export async function fetchAnnalePcPdf(file: string): Promise<Response> {
+  if (!S2S_KEY) throw new CatalogError(500, "RAG_S2S_KEY non configurée côté Next.js.");
+  return fetch(`${BASE}/catalog/annales-pc/file/${encodeURIComponent(file)}`, {
+    headers: { "X-Api-Key": S2S_KEY },
+    cache: "no-store",
+  });
+}
+
 /** Maths seulement. Sans `annee` : les années ; avec : les exercices de l'année
  *  (énoncé et correction pour les exercices validés d'un chapitre publié). */
 export async function browseAnnales(filiere: string): Promise<AnnalesIndex>;
