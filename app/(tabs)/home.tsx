@@ -54,13 +54,15 @@ import { useTranslation } from "@/lib/i18n";
 import { appendPhotoText, photoStartsNewExercise, photosAllowed } from "@/lib/newExercise";
 import { detectSubQuestions } from "@/lib/subQuestions";
 import { EXERCISE_PRICE_CREDITS, EXERCISE_REUSED_PRICE_CREDITS, loadExercisePass, saveExercisePass } from "@/lib/exercisePass";
-import { getSubject } from "@/lib/subjects";
+import { APP_SUBJECTS, copieAllowed, getSubject } from "@/lib/subjects";
 import { colors, shadowSoft } from "@/lib/theme";
 import { noCreditsMessage, useCanBuyCredits } from "@/lib/storePolicy";
 import { useSession } from "@/lib/useSession";
 
-/** Le site ne propose que les maths pour l'instant (APP_SUBJECTS). */
-const SUBJECT = getSubject("math")!;
+
+// Libellés courts : trois onglets doivent tenir sur la largeur d'un téléphone.
+const SUBJECT_SHORT_FR: Record<string, string> = { math: "Maths", physique: "Physique", chimie: "Chimie" };
+const SUBJECT_SHORT_AR: Record<string, string> = { math: "رياضيات", physique: "فيزياء", chimie: "كيمياء" };
 
 const LEVEL_ICON: Record<HintLevel, { Icon: PhosphorIcon; bg: string; fg: string }> = {
   1: { Icon: Lightbulb, bg: "rgba(255,210,63,0.2)", fg: "#d97706" },
@@ -129,6 +131,8 @@ export default function Home() {
   };
 
   const [noCredits, setNoCredits] = useState(false);
+  const [subjectId, setSubjectId] = useState(APP_SUBJECTS[0].id);
+  const SUBJECT = getSubject(subjectId) ?? APP_SUBJECTS[0];
   const [chapterId, setChapterId] = useState(SUBJECT.chapters[0].id);
   const [chapterOpen, setChapterOpen] = useState(false);
   const [mode, setMode] = useState<AppMode>("correct");
@@ -275,7 +279,7 @@ export default function Home() {
       copy[idx] = { ...copy[idx], ...partial };
       return copy;
     });
-  }, [groups, exercise, correction, focusQuestion, treatAll, mode, chapterId, currentSessionId]);
+  }, [groups, exercise, correction, focusQuestion, treatAll, mode, subjectId, chapterId, currentSessionId]);
 
   useEffect(() => {
     if (!hydrated.current || !historySync) return;
@@ -284,8 +288,10 @@ export default function Home() {
 
   function loadSession(s: SavedSession) {
     setCurrentSessionId(s.id);
-    setMode(s.mode);
-    setChapterId(SUBJECT.chapters.some((c) => c.id === s.chapterId) ? s.chapterId : SUBJECT.chapters[0].id);
+    const sub = getSubject(s.subjectId) ?? APP_SUBJECTS[0];
+    setSubjectId(sub.id);
+    setMode(copieAllowed(sub.id) ? s.mode : "correct");
+    setChapterId(sub.chapters.some((c) => c.id === s.chapterId) ? s.chapterId : sub.chapters[0].id);
     setExercise(s.exercise);
     setExercisePreview(!!s.exercise.trim());
     setCorrection(s.correction ?? "");
@@ -323,6 +329,11 @@ export default function Home() {
       setTreatAll(true);
       setCorrection("");
       setMode("correct");
+      const sub = p.subjectId ? APP_SUBJECTS.find((x) => x.id === p.subjectId) : undefined;
+      if (sub) {
+        setSubjectId(sub.id);
+        setChapterId(sub.chapters[0].id);
+      }
       setExercise(p.exercise);
       setExercisePreview(!!p.exercise.trim());
     }, []),
@@ -538,6 +549,19 @@ export default function Home() {
     }
   }
 
+  // Changement de matière : chapitre remis au premier, et « Ma copie »
+  // abandonnée hors maths (en physique-chimie, l'IA corrige l'exercice).
+  function switchSubject(id: string) {
+    const sub = getSubject(id);
+    if (!sub || id === subjectId) return;
+    setSubjectId(id);
+    setChapterId(sub.chapters[0].id);
+    if (!copieAllowed(id)) setMode("correct");
+    setGroups([]);
+    setError(null);
+    setNoCredits(false);
+  }
+
   function switchMode(next: AppMode) {
     if (mode === next) return;
     setMode(next);
@@ -569,6 +593,7 @@ export default function Home() {
           />
           <ChapterPicker
             visible={chapterOpen}
+            chapters={SUBJECT.chapters}
             selected={chapterId}
             onSelect={(id) => {
               setChapterId(id);
@@ -629,7 +654,23 @@ export default function Home() {
       <BacBlancCarte />
 
       <Surface className="p-4">
-        {/* Mode : segmenté */}
+        {/* Matière */}
+        <View className="mb-3 flex-row gap-1 rounded-[19px] p-1" style={{ backgroundColor: "rgba(27,27,31,0.05)" }}>
+          {APP_SUBJECTS.map((x) => (
+            <ModeTab key={x.id} active={subjectId === x.id} onPress={() => switchSubject(x.id)}>
+              <Text
+                numberOfLines={1}
+                className="text-[13px] font-bold"
+                style={{ color: subjectId === x.id ? colors.brand : colors.muted }}
+              >
+                {(ar ? SUBJECT_SHORT_AR : SUBJECT_SHORT_FR)[x.id] ?? x.name}
+              </Text>
+            </ModeTab>
+          ))}
+        </View>
+
+        {/* Mode : segmenté (« Ma copie » en maths uniquement) */}
+        {copieAllowed(subjectId) ? (
         <View className="mb-4 flex-row gap-1 rounded-[19px] p-1" style={{ backgroundColor: "rgba(27,27,31,0.05)" }}>
           <ModeTab active={mode === "correct"} onPress={() => switchMode("correct")}>
             <Lightbulb size={18} weight={mode === "correct" ? "fill" : "regular"} color={mode === "correct" ? colors.brand : colors.muted} />
@@ -644,6 +685,7 @@ export default function Home() {
             </Text>
           </ModeTab>
         </View>
+        ) : null}
 
         {/* Chapitre */}
         <Pressable
@@ -1432,11 +1474,13 @@ function UsageRow({ label, credits }: { label: string; credits: number }) {
 /** Liste des chapitres (le <select> du site). */
 function ChapterPicker({
   visible,
+  chapters,
   selected,
   onSelect,
   onClose,
 }: {
   visible: boolean;
+  chapters: { id: string; name: string }[];
   selected: string;
   onSelect: (id: string) => void;
   onClose: () => void;
@@ -1462,7 +1506,7 @@ function ChapterPicker({
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 8 }}>
-          {SUBJECT.chapters.map((c) => {
+          {chapters.map((c) => {
             const active = c.id === selected;
             return (
               <Pressable
