@@ -4,6 +4,7 @@
  *   1. Série (C / D) : demandée une seule fois, enregistrée dans le profil.
  *   2. Recherche écrite dans les annales (BacSearch), ou parcours par année
  *      et session (BacBrowse).
+ *   2b. Annales de physique-chimie en PDF : sujets et corrigés (BacBrowsePc).
  *   3. Photo → texte (/api/ocr), modifiable ; ou texte collé.
  *   4. Résultat (/api/bac/analyze, gratuit, sans IA) :
  *        - sujet du bac reconnu → sa correction validée ;
@@ -37,6 +38,7 @@ import { useState, type ReactNode } from "react";
 import { ActivityIndicator, I18nManager, Platform, Pressable, View } from "react-native";
 
 import { BacBrowse } from "@/components/BacBrowse";
+import { BacBrowsePc } from "@/components/BacBrowsePc";
 import { BacSearch } from "@/components/BacSearch";
 import { ChapterView, sessionLabel, type ChapterNotion } from "@/components/ChapterView";
 import { MathMarkdown } from "@/components/MathMarkdown";
@@ -276,6 +278,9 @@ export default function Annales() {
 
       {/* Parcourir : année → session → exercice */}
       <BacBrowse filiere={filiere} />
+
+      {/* Physique-chimie : les PDF des épreuves (sujets et corrigés) */}
+      <BacBrowsePc filiere={filiere} />
 
       {/* Photo / énoncé */}
       <Surface className="mt-4 p-4">
