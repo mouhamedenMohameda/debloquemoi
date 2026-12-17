@@ -22,6 +22,7 @@ import { exerciseIdentities, paidScope } from "@/lib/paid-key";
 import { alreadyPaid, markPaid } from "@/lib/paid-ledger";
 import { CostBudget, estimateTokens } from "@/lib/cost-budget";
 import { copieAllowed, getChapter, getSubject } from "@/lib/subjects";
+import { pcSubjectFor } from "@/lib/pc-matiere";
 import { ajouterRappels } from "@/lib/rappels";
 import { getJwt, getSession } from "@/lib/session";
 import { getLocaleServer } from "@/lib/i18n";
@@ -115,11 +116,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Niveau d'indice invalide." }, { status: 400 });
   }
 
-  const subject = getSubject(subjectId);
-  if (!subject) {
+  const requested = getSubject(subjectId);
+  if (!requested) {
     return NextResponse.json({ error: "Matière inconnue." }, { status: 400 });
   }
-  const chapter = chapterId ? getChapter(subjectId, chapterId) : undefined;
 
   if (!process.env.GROQ_API_KEY) {
     return NextResponse.json(
@@ -155,6 +155,14 @@ export async function POST(req: NextRequest) {
   }
   const publishedChapter =
     analysis && (analysis.status === "matched" || analysis.status === "detected") ? analysis : null;
+  // Physique ou chimie : décidé par l'exercice (chapitre reconnu, sinon son
+  // texte), pas seulement par l'onglet choisi. Un exercice de chimie envoyé
+  // sous « Physique » est corrigé par le professeur de chimie, et la page
+  // change d'onglet (subject_id dans la réponse).
+  const subject = getSubject(pcSubjectFor(requested.id, exercise, publishedChapter)) ?? requested;
+  const subjectSwitched = subject.id !== requested.id;
+  const chapter = chapterId && !subjectSwitched ? getChapter(subject.id, chapterId) : undefined;
+  if (subjectSwitched) console.info(`[hint] matière corrigée : ${requested.id} → ${subject.id}`);
   const knownExercise = analysis?.status === "matched" ? analysis.exercise ?? null : null;
   const verifiedCorrection = knownExercise?.correction ?? null;
   // Correction rédigée sans corrigé officiel : utilisable, mais jamais « Vérifié ».
@@ -256,6 +264,8 @@ export async function POST(req: NextRequest) {
         similar_exam: examRef,
         source,
         chapitre: publishedChapter?.chapitre ?? null,
+        subject_id: subject.id,
+        subject_switched: subjectSwitched,
         rag: emptyRag,
       });
     }
@@ -428,6 +438,8 @@ export async function POST(req: NextRequest) {
       similar_exam: examRef,
       source,
       chapitre: publishedChapter?.chapitre ?? null,
+      subject_id: subject.id,
+      subject_switched: subjectSwitched,
       rag: emptyRag,
     });
   }
@@ -724,6 +736,9 @@ export async function POST(req: NextRequest) {
     // verified | ai_verified_chapter | ai — l'UI peut l'afficher
     source,
     chapitre: publishedChapter?.chapitre ?? null,
+    // Matière réellement utilisée : l'onglet est corrigé si l'exercice est d'une autre matière.
+    subject_id: subject.id,
+    subject_switched: subjectSwitched,
     rag: emptyRag,
   });
 }

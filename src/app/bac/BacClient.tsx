@@ -18,6 +18,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CHAPITRE_CHIMIE } from "@/lib/pc-matiere";
 
 import { ChapterView, type ChapterViewData } from "@/components/ChapterView";
 import { MathText } from "@/components/MathText";
@@ -559,10 +560,6 @@ export function ErrorNote({ message }: { message: string }) {
     </p>
   );
 }
-
-// Chapitres de chimie, quel que soit leur intitulé exact dans la base (« Chimie Organique »,
-// « Équilibres chimiques et pH… », « Acides et Bases », « Solutions tampons », estérification…).
-const CHAPITRE_CHIMIE = /chimi|cin[ée]tique|acide|est[ée]rif|tampon|organique|oxydo/i;
 
 /** Matière de la page de correction pour un exercice reconnu (« pc » → physique ou chimie). */
 function subjectForHints(matiere?: string, chapitre?: string | null): string | undefined {

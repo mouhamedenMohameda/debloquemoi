@@ -103,11 +103,16 @@ export async function extractTextFromImage(
         content: [
           {
             type: "text",
-            text: `Tu es un OCR spécialisé en mathématiques.
+            text: `Tu es un OCR spécialisé dans les sujets du Bac (mathématiques, physique, chimie).
 Transcris fidèlement le texte de l'image ci-dessous (énoncé d'un exercice de Bac).
 - Utilise LaTeX entre $...$ pour les formules.
 - Garde la numérotation exacte des questions (1°, 2°, a), b)…) et commence chaque question sur une nouvelle ligne.
 - Recopie les couples, intervalles et ensembles avec leur séparateur exact, par exemple $(10 ; 5)$ ou $[0 ; 1]$.
+- L'énoncé peut s'appuyer sur un tableau, un graphe ou un schéma : ne l'ignore jamais, transcris-le en texte à l'endroit où il apparaît.
+  - Tableau : recopie-le en tableau Markdown, avec toutes ses lignes, ses colonnes et ses unités.
+  - Graphe ou courbe : une ligne « [Graphe : … ] » qui donne les grandeurs et unités des axes, les graduations, les points dont les coordonnées se lisent nettement, et les tangentes, asymptotes ou droites tracées avec les points qu'elles traversent.
+  - Schéma (montage, circuit, dispositif, figure géométrique) : une ligne « [Schéma : … ] » qui décrit les éléments, leur disposition et toutes les valeurs et lettres écrites dessus.
+  - N'invente aucune valeur : si une valeur ne se lit pas avec certitude, écris « (illisible) ».
 - Ne réponds PAS à l'exercice, transcris seulement.
 - Si l'image ne contient pas un énoncé lisible, réponds exactement: "IMAGE_INVALIDE".`,
           },
