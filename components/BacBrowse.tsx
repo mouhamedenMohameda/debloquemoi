@@ -7,12 +7,13 @@
  * d'un énoncé ou d'une correction, pour garder l'écran léger.
  */
 import { CalendarBlank, CaretUp, FileText, Hourglass, SealCheck, TextAa } from "phosphor-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { PillButton } from "@/components/ChapterView";
 import { MathMarkdown } from "@/components/MathMarkdown";
 import { Surface, Text } from "@/components/ui";
+import { YearStrip } from "@/components/YearStrip";
 import { api, ApiError } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import { colors } from "@/lib/theme";
@@ -39,7 +40,8 @@ const SESSION_LABEL: Record<"fr" | "ar", Record<Session, string>> = {
   ar: { normale: "الدورة العادية", complementaire: "الدورة التكميلية" },
 };
 
-export function BacBrowse({ filiere }: { filiere: string }) {
+/** `embedded` : sans carte ni en-tête, à l'intérieur de AnnalesBrowser. */
+export function BacBrowse({ filiere, embedded = false }: { filiere: string; embedded?: boolean }) {
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const lang = ar ? "ar" : "fr";
@@ -98,8 +100,11 @@ export function BacBrowse({ filiere }: { filiere: string }) {
   const yearData = annee !== null ? years[`${filiere}-${annee}`] : undefined;
   const rows = yearData?.sessions.find((s) => s.session === session)?.exercises ?? [];
 
+  const Frame = embedded ? EmbeddedFrame : CardFrame;
+
   return (
-    <Surface className="mt-4 p-4">
+    <Frame>
+      {embedded ? null : (
       <View className="flex-row items-center gap-3">
         <View className="h-10 w-10 items-center justify-center rounded-2xl" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
           <CalendarBlank size={21} weight="duotone" color={colors.brand} />
@@ -111,6 +116,7 @@ export function BacBrowse({ filiere }: { filiere: string }) {
           </Text>
         </View>
       </View>
+      )}
 
       {!index && !error ? <ActivityIndicator className="mt-4" color={colors.brand} /> : null}
 
@@ -119,25 +125,7 @@ export function BacBrowse({ filiere }: { filiere: string }) {
       ) : null}
 
       {index && index.years.length > 0 ? (
-        <View className="mt-4 flex-row flex-wrap gap-2">
-          {index.years.map((y) => {
-            const on = y.annee === annee;
-            return (
-              <Pressable
-                key={y.annee}
-                onPress={() => void pickYear(y.annee)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                className="rounded-full px-3.5 py-2 active:scale-[0.96]"
-                style={{ backgroundColor: on ? colors.ink : colors.field }}
-              >
-                <Text className="text-[14px] font-semibold" style={{ color: on ? "#fff" : colors.ink }}>
-                  {y.annee}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <YearStrip years={index.years.map((y) => y.annee)} selected={annee} onPick={(y) => void pickYear(y)} />
       ) : null}
 
       {error ? (
@@ -256,6 +244,14 @@ export function BacBrowse({ filiere }: { filiere: string }) {
           </Pressable>
         </View>
       ) : null}
-    </Surface>
+    </Frame>
   );
+}
+
+function CardFrame({ children }: { children: ReactNode }) {
+  return <Surface className="mt-4 p-4">{children}</Surface>;
+}
+
+function EmbeddedFrame({ children }: { children: ReactNode }) {
+  return <View>{children}</View>;
 }

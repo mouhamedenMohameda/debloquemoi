@@ -2,9 +2,9 @@
  * « Mes annales » (mobile) : même parcours que la page /bac du site (BacClient.tsx).
  *
  *   1. Série (C / D) : demandée une seule fois, enregistrée dans le profil.
- *   2. Recherche écrite dans les annales (BacSearch), ou parcours par année
- *      et session (BacBrowse).
- *   2b. Annales de physique-chimie en PDF : sujets et corrigés (BacBrowsePc).
+ *   2. Recherche écrite dans les annales (BacSearch), ou parcours par
+ *      matière, année et session (AnnalesBrowser : maths avec BacBrowse,
+ *      physique-chimie en PDF avec BacBrowsePc).
  *   3. Photo → texte (/api/ocr), modifiable ; ou texte collé.
  *   4. Résultat (/api/bac/analyze, gratuit, sans IA) :
  *        - sujet du bac reconnu → sa correction validée ;
@@ -37,8 +37,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, I18nManager, Platform, Pressable, View } from "react-native";
 
-import { BacBrowse } from "@/components/BacBrowse";
-import { BacBrowsePc } from "@/components/BacBrowsePc";
+import { AnnalesBrowser } from "@/components/AnnalesBrowser";
 import { BacSearch } from "@/components/BacSearch";
 import { ChapterView, sessionLabel, type ChapterNotion } from "@/components/ChapterView";
 import { MathMarkdown } from "@/components/MathMarkdown";
@@ -276,11 +275,8 @@ export default function Annales() {
       {/* Recherche */}
       <BacSearch filiere={filiere} />
 
-      {/* Parcourir : année → session → exercice */}
-      <BacBrowse filiere={filiere} />
-
-      {/* Physique-chimie : les PDF des épreuves (sujets et corrigés) */}
-      <BacBrowsePc filiere={filiere} />
+      {/* Parcourir : matière (maths / physique-chimie) → année → session */}
+      <AnnalesBrowser filiere={filiere} />
 
       {/* Photo / énoncé */}
       <Surface className="mt-4 p-4">
