@@ -82,7 +82,9 @@ export function hintCacheKey(k: HintCacheKeyInput): string {
     // v3 : le texte mis en cache avant v3 a perdu ses `;` dans les formules
     // (« [20 ; 60] » → « [2060] ») : on ne le ressert plus.
     // v4 : clé « même exercice », copie liée à l'élève, corrigé dans la clé.
-    v: 4,
+    // v5 : style du correcteur du bac, réponses des corrigés des questions déjà
+    // tombées et définitions du bac — les longues réponses d'avant ne sont plus resservies.
+    v: 5,
     ex: k.exerciseId
       ? `id:${k.exerciseId}`
       : k.canonId

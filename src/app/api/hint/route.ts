@@ -3,10 +3,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { chat, DEFAULT_MODEL } from "@/lib/groq";
 import { getCachedHint, hintCacheKey, putCachedHint } from "@/lib/hint-cache";
 import {
+  buildCorrectionMessages,
   buildExplainSystemPrompt,
   buildExplainUserPrompt,
-  buildSystemPrompt,
-  buildUserPrompt,
+  describeFigures,
+  honestyRule,
   type HintLevel,
 } from "@/lib/prompts";
 import {
@@ -26,7 +27,7 @@ import { autoSubjectFor, pcSubjectFor } from "@/lib/pc-matiere";
 import { ajouterRappels } from "@/lib/rappels";
 import { getJwt, getSession } from "@/lib/session";
 import { getLocaleServer } from "@/lib/i18n";
-import { analyzeExercise, type AnalyzeResult } from "@/lib/catalog";
+import { analyzeExercise, matchQuestions, type AnalyzeResult } from "@/lib/catalog";
 import { newtonValidateExercise } from "@/lib/newton";
 import {
   buildRepairPrompt,
@@ -486,14 +487,7 @@ export async function POST(req: NextRequest) {
   // ─── 4. Contexte : UNIQUEMENT du contenu vérifié ─────────────────────
   // Plus d'extraits de corrigés non vérifiés : ils pouvaient faire citer à
   // l'IA des sujets ou des années non contrôlés.
-  // Les figures n'arrivent à l'IA que sous forme de description texte.
-  const describeFigures = (t: string) =>
-    t.replace(/!\[([^\]]*)\]\(\/api\/figures\/[^\s)]+(?:\s+"([^"]*)")?\)/g, (_m, leg: string, title?: string) => {
-      const alt = (title ?? "").split("|")[1]?.trim();
-      return `[FIGURE — tu ne la vois pas, tu n'as que sa description : ${[leg, alt].filter(Boolean).join(" ; ") || "sans description"}. Ne dis jamais que tu vois la figure.]`;
-    })
-    // Figure dessinée par le site : l'IA n'a pas besoin de l'adresse encodée.
-    .replace(/!\[[^\]]*\]\(\/api\/plot\?s=[A-Za-z0-9_-]+\)/g, "[Figure tracée par le site à partir des valeurs ci-dessus.]");
+  // Les figures n'arrivent à l'IA que sous forme de description texte (describeFigures).
   const ragContext = verifiedCorrection
     ? [
         unofficialCorrection
@@ -512,10 +506,8 @@ export async function POST(req: NextRequest) {
       ].join("\n")
     : "";
   const lowConfidence = false;
-  const honestyRule =
-    source === "verified"
-      ? `\n\nRÈGLE D'HONNÊTETÉ : la seule référence au bac que tu peux citer est « ${examRef} ».`
-      : "\n\nRÈGLE D'HONNÊTETÉ : ne cite AUCUN sujet du bac (année, série, numéro d'exercice), n'affirme jamais qu'un exercice ou une méthode « est tombé au bac » et n'invente aucune source.";
+  // Seule référence au bac autorisée : le sujet reconnu avec sa correction.
+  const allowedRef = source === "verified" ? examRef : null;
 
   // ─── 5. Appel Groq ────────────────────────────────────────────────────
   const trimmedCorrection = correction?.trim();
@@ -537,6 +529,23 @@ export async function POST(req: NextRequest) {
   // Questions de l'énoncé (détectées sans IA) : chacune doit avoir sa
   // correction, sous son titre, dans l'ordre de l'énoncé.
   const questions = !isExplainMode && !focus ? statementQuestions(exercise) : [];
+
+  // ─── 4c. Questions déjà tombées au bac et définitions du bac ─────────
+  // Seulement sur le chemin IA sans corrigé de l'exercice (un exercice reconnu
+  // en entier garde son corrigé, rien ne change). rag-service reconnaît
+  // strictement chaque question (mêmes données) et renvoie la réponse de son
+  // corrigé, à reprendre telle quelle, plus les définitions demandées.
+  // Best-effort : en cas d'erreur, la correction se fait sans.
+  const bacQuestions =
+    !isExplainMode && !verifiedCorrection && filiere && subject.id !== "svt"
+      ? await matchQuestions(filiere, exercise.slice(0, 20000), subject.id === "math" ? "math" : "pc")
+      : null;
+  if (bacQuestions) {
+    const n = bacQuestions.questions.filter((q) => q.match).length;
+    if (n || bacQuestions.definitions.length) {
+      console.info(`[hint] annales : ${n} question(s) reconnue(s), ${bacQuestions.definitions.length} définition(s)`);
+    }
+  }
   let incomplete: { label: string }[] = [];
 
   let content: string;
@@ -547,7 +556,7 @@ export async function POST(req: NextRequest) {
       ? [
           {
             role: "system" as const,
-            content: buildExplainSystemPrompt(subject, chapter, ragContextFinal, lowConfidence) + honestyRule,
+            content: buildExplainSystemPrompt(subject, chapter, ragContextFinal, lowConfidence) + honestyRule(allowedRef),
           },
           {
             role: "user" as const,
@@ -558,23 +567,26 @@ export async function POST(req: NextRequest) {
             ),
           },
         ]
-      : [
-          {
-            role: "system" as const,
-            content: buildSystemPrompt(subject, chapter, ragContextFinal, lowConfidence) + honestyRule,
-          },
-          {
-            role: "user" as const,
-            content: buildUserPrompt(
-              describeFigures(exercise),
-              level === 4 ? 3 : level,
-              previousHints,
-              focus,
-              treatAll,
-              questions.map((q) => questionTitle(q.label)),
-            ),
-          },
-        ];
+      : (() => {
+          const m = buildCorrectionMessages({
+            subject,
+            chapter,
+            ragContext: ragContextFinal,
+            lowConfidence,
+            examRef: allowedRef,
+            exercise,
+            level: level === 4 ? 3 : level,
+            previousHints,
+            focus,
+            treatAll,
+            questionTitles: questions.map((q) => questionTitle(q.label)),
+            bac: bacQuestions,
+          });
+          return [
+            { role: "system" as const, content: m.system },
+            { role: "user" as const, content: m.user },
+          ];
+        })();
 
     const firstMax = budget.maxOutputTokens(DEFAULT_MODEL, promptTokens(messages), 16384);
     if (firstMax < 800) {

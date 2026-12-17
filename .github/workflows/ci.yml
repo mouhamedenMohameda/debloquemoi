@@ -93,3 +93,15 @@ jobs:
       - run: node --test src/lib/latex-sanitize.test.ts
         env:
           ANNALES_JSON: ${{ runner.temp }}/annales.json
+
+  corriges-bac:
+    # Réponses des corrigés du bac : blocs « RÉPONSES DES CORRIGÉS DU BAC »,
+    # « DÉFINITIONS DU BAC » et « STYLE DU CORRECTEUR DU BAC » du prompt, et
+    # CLI scripts/hint-prompt.ts identique à la route.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test src/lib/prompts-bac.test.ts
