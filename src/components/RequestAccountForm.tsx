@@ -6,6 +6,7 @@ import { GraduationCap, Phone, User, WhatsappLogo } from "@phosphor-icons/react"
 import { useTranslation } from "@/components/LanguageProvider";
 import { FormError, IconField } from "@/components/ui/IconField";
 import { whatsappContactUrl } from "@/lib/contact";
+import { formatWhatsapp, normalizeWhatsapp } from "@/lib/phone";
 
 /**
  * Demande de compte : l'élève écrit son nom, son numéro et sa série ; le bouton
@@ -22,12 +23,13 @@ export function RequestAccountForm() {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const name = String(fd.get("name") ?? "").trim();
-    const phone = String(fd.get("phone") ?? "").trim();
-    const digits = phone.replace(/\D/g, "");
-    if (digits.length < 8 || digits.length > 15) {
+    // 8 chiffres, +222…, 00222…, chiffres arabes : tout est accepté et envoyé sous une seule forme.
+    const canonical = normalizeWhatsapp(String(fd.get("phone") ?? ""));
+    if (!canonical) {
       setError(ar ? "اكتب رقم واتساب صحيحا." : "Écris un numéro WhatsApp valide.");
       return;
     }
+    const phone = formatWhatsapp(canonical);
     setError(null);
     const lines = ar
       ? [

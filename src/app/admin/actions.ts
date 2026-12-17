@@ -13,6 +13,7 @@ import {
   me,
 } from "@/lib/auth-api";
 import { getJwt } from "@/lib/session";
+import { normalizeWhatsapp } from "@/lib/phone";
 
 export type AdminActionResult =
   | { ok: true; message?: string }
@@ -189,7 +190,9 @@ export async function createUserAction(formData: FormData): Promise<CredentialsR
   const email = String(formData.get("email") ?? "").trim() || undefined;
   const f = String(formData.get("bac_filiere") ?? "").trim().toUpperCase();
   const creditsRaw = String(formData.get("credits") ?? "").trim();
-  if (whatsapp.replace(/\D/g, "").length < 8) {
+  // La saisie part telle quelle : le serveur l'enregistre en +222XXXXXXXX et repère
+  // aussi les doublons enregistrés sous une ancienne forme.
+  if (!normalizeWhatsapp(whatsapp)) {
     return { ok: false, error: "Numéro WhatsApp invalide." };
   }
   const credits = creditsRaw === "" ? undefined : Number(creditsRaw);
