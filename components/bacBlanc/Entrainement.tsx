@@ -19,6 +19,7 @@ import { BrandButton, SoftButton, Surface, Text, TextInput } from "@/components/
 import {
   ajouterJours,
   chapitreConseille,
+  parMatiere,
   ecritsDus,
   enregistrerAutocorrection,
   erreursQuiReviennent,
@@ -178,24 +179,31 @@ function ChoixChapitre({
       </Text>
       <Text className="mt-4 text-[15px] font-bold text-ink">Sur quel chapitre veux-tu t'entraîner ?</Text>
       <Text className="text-[12px] text-muted">Tu pourras changer à tout moment, ta progression est gardée.</Text>
-      <View className="mt-3 gap-2">
-        {chapitres.map((c) => (
-          <Pressable
-            key={c.id}
-            onPress={() => choisir(c.id)}
-            className="rounded-[20px] border border-line bg-white px-4 py-3 active:scale-[0.98]"
-          >
-            <Text className="text-[16px] font-bold text-ink">{c.nom}</Text>
-            <Text className="text-[12px] font-semibold text-muted">
-              {etats[c.id]
-                ? `Niveau ${etats[c.id].niveau} sur 5`
-                : c.id === conseille?.id
-                  ? `Conseillé en ce moment · bac ${c.series}`
-                  : `Bac ${c.series}`}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      {parMatiere(chapitres).map((g) => (
+        <View key={g.matiere} className="mt-3">
+          {parMatiere(chapitres).length > 1 ? (
+            <Text className="text-[12px] font-bold uppercase tracking-wide text-muted">{g.nom}</Text>
+          ) : null}
+          <View className="mt-2 gap-2">
+            {g.chapitres.map((c) => (
+              <Pressable
+                key={c.id}
+                onPress={() => choisir(c.id)}
+                className="rounded-[20px] border border-line bg-white px-4 py-3 active:scale-[0.98]"
+              >
+                <Text className="text-[16px] font-bold text-ink">{c.nom}</Text>
+                <Text className="text-[12px] font-semibold text-muted">
+                  {etats[c.id]
+                    ? `Niveau ${etats[c.id].niveau} sur 5`
+                    : c.id === conseille?.id
+                      ? `Conseillé en ce moment · bac ${c.series}`
+                      : `Bac ${c.series}`}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -285,20 +293,27 @@ function Accueil({
       {autres.length > 0 ? (
         <View>
           <Text className="text-[12px] font-bold uppercase tracking-wide text-muted">Changer de chapitre</Text>
-          <View className="mt-2 flex-row flex-wrap gap-2">
-            {autres.map((c) => (
-              <Pressable
-                key={c.id}
-                onPress={() => choisir(c.id)}
-                className="rounded-2xl border border-line bg-white px-3 py-2 active:scale-[0.97]"
-              >
-                <Text className="text-[14px] font-bold text-ink">{c.nom}</Text>
-                <Text className="text-[11px] font-semibold text-muted">
-                  {etats[c.id] ? `Niveau ${etats[c.id].niveau} sur 5, progression gardée` : "Pas encore commencé"}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          {parMatiere(autres).map((g) => (
+            <View key={g.matiere} className="mt-2">
+              {parMatiere(chapitres).length > 1 ? (
+                <Text className="text-[12px] font-semibold text-muted">{g.nom}</Text>
+              ) : null}
+              <View className="mt-1 flex-row flex-wrap gap-2">
+                {g.chapitres.map((c) => (
+                  <Pressable
+                    key={c.id}
+                    onPress={() => choisir(c.id)}
+                    className="rounded-2xl border border-line bg-white px-3 py-2 active:scale-[0.97]"
+                  >
+                    <Text className="text-[14px] font-bold text-ink">{c.nom}</Text>
+                    <Text className="text-[11px] font-semibold text-muted">
+                      {etats[c.id] ? `Niveau ${etats[c.id].niveau} sur 5, progression gardée` : "Pas encore commencé"}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ))}
         </View>
       ) : null}
       <Text className="text-[12px] text-muted">Ta progression est gardée sur ton compte, dans l'appli comme sur le site.</Text>
