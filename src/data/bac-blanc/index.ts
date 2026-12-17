@@ -4,13 +4,14 @@ import { COMPLEXES } from "./complexes";
 import { CONIQUES } from "./coniques";
 import { EQUATIONS_DIFFERENTIELLES } from "./equations-differentielles";
 import { INTEGRATION } from "./integration";
+import { LIMITES } from "./limites";
 import { LN_EXP } from "./ln-exp";
 import { PROBABILITES } from "./probabilites";
 import { SIMILITUDES } from "./similitudes";
 import { SUITES } from "./suites";
 
 /** Chapitres de départ du bac blanc quotidien (voir src/lib/bac-blanc-store.ts). */
-export const CHAPITRES: ChapitreBanque[] = [ARITHMETIQUE, COMPLEXES, LN_EXP, INTEGRATION, SUITES, EQUATIONS_DIFFERENTIELLES, PROBABILITES, SIMILITUDES, CONIQUES];
+export const CHAPITRES: ChapitreBanque[] = [ARITHMETIQUE, COMPLEXES, LN_EXP, LIMITES, INTEGRATION, SUITES, EQUATIONS_DIFFERENTIELLES, PROBABILITES, SIMILITUDES, CONIQUES];
 
 export function chapitreParId(id: string): ChapitreBanque | undefined {
   return CHAPITRES.find((c) => c.id === id);
