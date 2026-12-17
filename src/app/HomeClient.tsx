@@ -233,6 +233,26 @@ export default function HomeClient({
     if (!copieAllowed(id)) setMode("correct");
     setGroups([]);
     setError(null);
+    setSubjectNote(null);
+  }
+
+  // Le serveur a reconnu un exercice d'une autre matière (chimie envoyée sous
+  // « Physique », ou l'inverse) : l'onglet suit, la correction reste affichée.
+  const [subjectNote, setSubjectNote] = useState<string | null>(null);
+  function adoptSubject(data: { subject_switched?: boolean; subject_id?: unknown }) {
+    if (!data.subject_switched || typeof data.subject_id !== "string") return;
+    const s = APP_SUBJECTS.find((x) => x.id === data.subject_id);
+    if (!s || s.id === subjectId) return;
+    setSubjectId(s.id);
+    setChapterId(s.chapters[0].id);
+    if (!copieAllowed(s.id)) setMode("correct");
+    const ar = locale === "ar";
+    const name = s.id === "chimie" ? (ar ? "الكيمياء" : "chimie") : ar ? "الفيزياء" : "physique";
+    setSubjectNote(
+      ar
+        ? `هذا التمرين من مادة ${name}، فصُحِّح على هذا الأساس.`
+        : `Cet exercice est un exercice de ${name} : il a été corrigé comme tel.`,
+    );
   }
   const [exercise, setExercise] = useState("");
   // Mode "explain" : la correction existante fournie par l'élève
@@ -311,6 +331,7 @@ export default function HomeClient({
   function fullReset() {
     setGroups([]);
     setError(null);
+    setSubjectNote(null);
     setExercise("");
     setCorrection("");
     setFocusQuestion("");
@@ -711,6 +732,7 @@ export default function HomeClient({
           break;
         }
         router.refresh();
+        adoptSubject(data);
         const newHint: Hint = {
           level: FAN_LEVEL,
           text: data.hint,
@@ -783,6 +805,7 @@ export default function HomeClient({
         throw new Error(data.error ?? "Erreur");
       }
       router.refresh();
+      adoptSubject(data);
 
       const newHint: Hint = {
         level,
@@ -1496,6 +1519,13 @@ export default function HomeClient({
 
               </div>
 
+              {subjectNote && (
+                <p className="animate-in mt-4 flex items-start gap-2 rounded-2xl bg-sky-500/10 px-4 py-3 text-sm font-medium text-sky-800">
+                  <Info size={18} weight="fill" className="mt-px shrink-0 text-sky-600" />
+                  <span className="flex-1">{subjectNote}</span>
+                </p>
+              )}
+
               {error && (
                 <div className="animate-in mt-4 flex items-start gap-2 rounded-2xl bg-rose/10 px-4 py-3 text-sm font-medium text-rose-700">
                   <WarningCircle size={18} weight="fill" className="mt-px shrink-0 text-rose" />
@@ -1931,15 +1961,22 @@ function ImagePreviewList({
   locale: string;
 }) {
   const count = previews.length;
+  // Photo agrandie : l'élève garde sous les yeux la figure de son énoncé
+  // pendant qu'il lit la correction (la transcription n'en donne qu'un texte).
+  const [zoomed, setZoomed] = useState<number | null>(null);
   return (
     <div className="space-y-2">
       {count > 0 && (
         <div className="flex items-center justify-between gap-2">
           <div className="flex gap-1.5 overflow-x-auto py-1">
             {previews.map((src, i) => (
-              <div
+              <button
+                type="button"
                 key={i}
-                className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-2xl bg-white shadow-[var(--shadow-soft)]"
+                onClick={() => setZoomed(i)}
+                title={locale === "ar" ? "تكبير الصورة" : "Agrandir la photo"}
+                aria-label={locale === "ar" ? `تكبير الصورة ${i + 1}` : `Agrandir la photo ${i + 1}`}
+                className="press relative h-20 w-20 flex-shrink-0 cursor-zoom-in overflow-hidden rounded-2xl bg-white shadow-[var(--shadow-soft)]"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -1950,7 +1987,7 @@ function ImagePreviewList({
                 <span className="absolute bottom-0.5 right-0.5 rounded bg-black/60 px-1 text-[10px] font-bold text-white">
                   {i + 1}
                 </span>
-              </div>
+              </button>
             ))}
           </div>
           <button
@@ -1962,6 +1999,21 @@ function ImagePreviewList({
           >
             <Trash size={16} weight="bold" />
           </button>
+        </div>
+      )}
+      {zoomed !== null && previews[zoomed] && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setZoomed(null)}
+          className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-black/80 p-3"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={previews[zoomed]}
+            alt={`${label} ${zoomed + 1}`}
+            className="max-h-full max-w-full rounded-xl object-contain"
+          />
         </div>
       )}
       {ocrLoading && (

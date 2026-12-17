@@ -62,6 +62,17 @@ jobs:
           node-version: 22
       - run: node --test src/lib/phone.test.ts
 
+  matiere:
+    # Physique ou chimie : un exercice envoyé sous le mauvais onglet est
+    # corrigé dans sa vraie matière (chapitre reconnu, sinon mots-clés).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test src/lib/pc-matiere.test.ts
+
   latex:
     # Test « rendu fidèle » : chaque formule des annales (rag-service) doit
     # sortir du nettoyeur LaTeX exactement comme elle y est entrée.
