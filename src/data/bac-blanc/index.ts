@@ -12,12 +12,13 @@ import { GRAVITATION } from "./gravitation";
 import { INTEGRATION } from "./integration";
 import { LIMITES } from "./limites";
 import { LN_EXP } from "./ln-exp";
+import { OSCILLATIONS_MECANIQUES } from "./oscillations-mecaniques";
 import { PROBABILITES } from "./probabilites";
 import { SIMILITUDES } from "./similitudes";
 import { SUITES } from "./suites";
 
 /** Chapitres de départ du bac blanc quotidien (voir src/lib/bac-blanc-store.ts). */
-export const CHAPITRES: ChapitreBanque[] = [ARITHMETIQUE, COMPLEXES, LN_EXP, LIMITES, INTEGRATION, SUITES, EQUATIONS_DIFFERENTIELLES, PROBABILITES, SIMILITUDES, CONIQUES, CINETIQUE, ACIDES_BASES, CHIMIE_ORGANIQUE, CINEMATIQUE_NEWTON, CHAMPS_UNIFORMES, GRAVITATION];
+export const CHAPITRES: ChapitreBanque[] = [ARITHMETIQUE, COMPLEXES, LN_EXP, LIMITES, INTEGRATION, SUITES, EQUATIONS_DIFFERENTIELLES, PROBABILITES, SIMILITUDES, CONIQUES, CINETIQUE, ACIDES_BASES, CHIMIE_ORGANIQUE, CINEMATIQUE_NEWTON, CHAMPS_UNIFORMES, GRAVITATION, OSCILLATIONS_MECANIQUES];
 
 export function chapitreParId(id: string): ChapitreBanque | undefined {
   return CHAPITRES.find((c) => c.id === id);
