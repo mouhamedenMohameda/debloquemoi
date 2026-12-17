@@ -1,0 +1,189 @@
+"use client";
+
+/**
+ * Annales de physique-chimie en PDF : année → session → sujet et corrigé.
+ * Gratuit, sans IA (GET /api/bac/annales-pc). Les exercices ne sont pas
+ * encore extraits : on ouvre le PDF de l'épreuve tel quel.
+ */
+import { useEffect, useState } from "react";
+
+import { Atom, Books, CaretUp, FilePdf, Hourglass, SealCheck } from "@phosphor-icons/react";
+import { useTranslation } from "@/components/LanguageProvider";
+
+type Session = "normale" | "complementaire";
+type PcFile = { file: string; bytes: number };
+type Index = {
+  years: { annee: number; sessions: { session: Session; sujets: PcFile[]; corriges: PcFile[] }[] }[];
+  recueils: { file: string; annees: string | null; kind: "sujet" | "corrige" | null; bytes: number }[];
+};
+
+const SESSION_LABEL: Record<"fr" | "ar", Record<Session, string>> = {
+  fr: { normale: "Session normale", complementaire: "Session complémentaire" },
+  ar: { normale: "الدورة العادية", complementaire: "الدورة التكميلية" },
+};
+
+const pdfUrl = (file: string) => `/api/bac/annales-pc/pdf/${encodeURIComponent(file)}`;
+
+function mo(bytes: number) {
+  return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1).replace(".", ",")} Mo` : `${Math.max(1, Math.round(bytes / 1000))} Ko`;
+}
+
+function PdfLink({ f, label, tone }: { f: PcFile; label: string; tone: "sujet" | "corrige" }) {
+  return (
+    <a
+      href={pdfUrl(f.file)}
+      target="_blank"
+      rel="noopener"
+      className={`pill press cursor-pointer ${tone === "sujet" ? "bg-[#f6eee3] text-ink" : "bg-brand-2/15 text-green-800"}`}
+    >
+      {tone === "sujet" ? <FilePdf size={15} weight="bold" /> : <SealCheck size={15} weight="fill" />}
+      {label}
+      <span className="text-[11px] font-normal opacity-60">{mo(f.bytes)}</span>
+    </a>
+  );
+}
+
+export function BacBrowsePc({ filiere }: { filiere: string }) {
+  const { locale } = useTranslation();
+  const ar = locale === "ar";
+  const lang = ar ? "ar" : "fr";
+  const [index, setIndex] = useState<Index | null>(null);
+  const [annee, setAnnee] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    setIndex(null);
+    setAnnee(null);
+    setError(null);
+    fetch(`/api/bac/annales-pc?filiere=${filiere}`)
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || (ar ? "حدث خطأ، أعد المحاولة." : "Erreur, réessaie."));
+        if (alive) setIndex(d as Index);
+      })
+      .catch((e) => alive && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      alive = false;
+    };
+    // la langue ne change que le message d'erreur
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filiere]);
+
+  // Rien à montrer tant qu'aucun PDF n'est rangé côté serveur.
+  if (index && index.years.length === 0 && index.recueils.length === 0) return null;
+
+  const yearInfo = index?.years.find((y) => y.annee === annee);
+  const several = (n: number, i: number) => (n > 1 ? ` ${i + 1}` : "");
+
+  return (
+    <section className="surface mt-4 p-4 sm:p-5">
+      <div className="flex items-center gap-3">
+        <span className="icon-tile h-10 w-10 bg-brand/10 text-brand">
+          <Atom size={21} weight="duotone" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-display text-[17px] font-bold text-ink">
+            {ar ? "حوليات الفيزياء والكيمياء" : "Annales de physique-chimie"}
+          </h2>
+          <p className="text-xs text-muted">
+            {ar ? `شعبة ${filiere} · المواضيع والتصحيحات بصيغة PDF` : `Série ${filiere} · sujets et corrigés en PDF`}
+          </p>
+        </div>
+      </div>
+
+      {!index && !error && (
+        <div className="mt-4 flex justify-center">
+          <span className="spinner h-5 w-5 rounded-full border-2 border-brand/30 border-t-brand" />
+        </div>
+      )}
+
+      {error && (
+        <p className="animate-in mt-3 rounded-2xl bg-rose/10 px-4 py-3 text-sm font-medium text-rose-700">{error}</p>
+      )}
+
+      {index && index.years.length > 0 && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {index.years.map((y) => {
+            const on = y.annee === annee;
+            return (
+              <button
+                key={y.annee}
+                onClick={() => setAnnee(on ? null : y.annee)}
+                aria-pressed={on}
+                className={`pill press cursor-pointer tabular-nums ${on ? "bg-ink text-white" : "bg-[#f6eee3] text-ink"}`}
+              >
+                {y.annee}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {yearInfo && (
+        <div className="animate-in mt-4 space-y-2.5">
+          {yearInfo.sessions.map((s) => (
+            <div key={s.session} className="rounded-2xl bg-white/70 p-4">
+              <div className="font-display text-[15px] font-bold text-ink">{SESSION_LABEL[lang][s.session]}</div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {s.sujets.map((f, i) => (
+                  <PdfLink key={f.file} f={f} tone="sujet" label={(ar ? "الموضوع" : "Sujet") + several(s.sujets.length, i)} />
+                ))}
+                {s.sujets.length === 0 && (
+                  <span className="pill bg-ink/5 text-muted">
+                    <Hourglass size={14} weight="fill" />
+                    {ar ? "الموضوع غير متوفر بعد" : "Sujet pas encore disponible"}
+                  </span>
+                )}
+                {s.corriges.map((f, i) => (
+                  <PdfLink key={f.file} f={f} tone="corrige" label={(ar ? "التصحيح" : "Corrigé") + several(s.corriges.length, i)} />
+                ))}
+                {s.corriges.length === 0 && (
+                  <span className="pill bg-ink/5 text-muted">
+                    <Hourglass size={14} weight="fill" />
+                    {ar ? "التصحيح غير متوفر بعد" : "Corrigé pas encore disponible"}
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
+          <button
+            onClick={() => setAnnee(null)}
+            className="press flex cursor-pointer items-center gap-1 px-1 text-xs font-semibold text-muted hover:text-ink"
+          >
+            <CaretUp size={13} weight="bold" />
+            {ar ? "إغلاق السنة" : "Fermer l'année"}
+          </button>
+        </div>
+      )}
+
+      {index && index.recueils.length > 0 && (
+        <div className="mt-4 border-t border-ink/5 pt-3">
+          <div className="mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold text-muted">
+            <Books size={14} weight="bold" />
+            {ar ? "مجموعات" : "Recueils"}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {index.recueils.map((r) => (
+              <a
+                key={r.file}
+                href={pdfUrl(r.file)}
+                target="_blank"
+                rel="noopener"
+                className="pill press cursor-pointer bg-[#f6eee3] text-ink"
+              >
+                <FilePdf size={15} weight="bold" />
+                {r.annees
+                  ? `${r.kind === "corrige" ? (ar ? "تصحيحات" : "Corrigés") : ar ? "حوليات" : "Annales"} ${r.annees.replace("-", "–")}`
+                  : ar
+                    ? "كل الحوليات"
+                    : "Toutes les annales"}
+                <span className="text-[11px] font-normal opacity-60">{mo(r.bytes)}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
