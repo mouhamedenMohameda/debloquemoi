@@ -51,6 +51,17 @@ jobs:
           node-version: 22
       - run: node --test src/lib/rappels.test.ts
 
+  telephone:
+    # Numéro WhatsApp : +222, 00222, chiffres arabes… donnent la même forme
+    # que le serveur (auth-api, phone_norm.py).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test src/lib/phone.test.ts
+
   latex:
     # Test « rendu fidèle » : chaque formule des annales (rag-service) doit
     # sortir du nettoyeur LaTeX exactement comme elle y est entrée.
