@@ -6,8 +6,6 @@ import {
   BookBookmark,
   BookOpen,
   Camera,
-  CaretDown,
-  Check,
   CheckCircle,
   Checks,
   ClockCounterClockwise,
@@ -28,7 +26,6 @@ import {
 } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, AppState, Image, Modal, Platform, Pressable, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BacBlancCarte } from "@/components/bacBlanc/BacBlancCarte";
 import { FurtherReading } from "@/components/FurtherReading";
@@ -84,6 +81,8 @@ type HintResponse = {
   /** Matière réellement utilisée par le serveur (physique ↔ chimie corrigé). */
   subject_id?: string;
   subject_switched?: boolean;
+  /** Vrai quand la matière a été détectée d'après l'exercice (subjectId "auto"). */
+  subject_auto?: boolean;
 };
 
 type OcrResponse = { text: string; usage?: Usage; credits?: number };
@@ -138,9 +137,20 @@ export default function Home() {
   const [subjectNote, setSubjectNote] = useState<string | null>(null);
   const SUBJECT = getSubject(subjectId) ?? APP_SUBJECTS[0];
   const [chapterId, setChapterId] = useState(SUBJECT.chapters[0].id);
-  const [chapterOpen, setChapterOpen] = useState(false);
   const [mode, setMode] = useState<AppMode>("correct");
+  // Une seule entrée « Corriger mon exercice » : la matière est détectée par le
+  // serveur (subjectId "auto"). L'élève ne la choisit que pour corriger une
+  // détection fausse (« Ce n'est pas la bonne matière ? ») : elle reste alors
+  // verrouillée jusqu'au prochain exercice.
+  const [subjectLocked, setSubjectLocked] = useState(false);
+  const subjectRequest = subjectLocked
+    ? { subjectId: SUBJECT.id, subjectLocked: true }
+    : { subjectId: "auto", subjectLocked: false };
   const [exercise, setExercise] = useState("");
+  // Énoncé effacé : le prochain exercice repart en détection automatique.
+  useEffect(() => {
+    if (!exercise.trim()) setSubjectLocked(false);
+  }, [exercise]);
   const [exercisePreview, setExercisePreview] = useState(false);
   const [correction, setCorrection] = useState("");
   const [correctionPreview, setCorrectionPreview] = useState(false);
@@ -201,6 +211,7 @@ export default function Home() {
   const remainingOcrCalls = Math.max(0, credits - pendingCount);
 
   function fullReset() {
+    setSubjectLocked(false);
     setSubjectNote(null);
     setGroups([]);
     setError(null);
@@ -295,6 +306,7 @@ export default function Home() {
     setCurrentSessionId(s.id);
     const sub = getSubject(s.subjectId) ?? APP_SUBJECTS[0];
     setSubjectId(sub.id);
+    setSubjectLocked(false);
     setMode(copieAllowed(sub.id) ? s.mode : "correct");
     setChapterId(sub.chapters.some((c) => c.id === s.chapterId) ? s.chapterId : sub.chapters[0].id);
     setExercise(s.exercise);
@@ -466,8 +478,7 @@ export default function Home() {
       try {
         const data = await api.post<HintResponse>("/api/hint", {
           exercise,
-          subjectId: SUBJECT.id,
-          chapterId,
+          ...subjectRequest,
           level: FAN_LEVEL,
           previousHints: [],
           focusQuestion: focusLabel,
@@ -519,8 +530,7 @@ export default function Home() {
     try {
       const data = await api.post<HintResponse>("/api/hint", {
         exercise,
-        subjectId: SUBJECT.id,
-        chapterId,
+        ...subjectRequest,
         level,
         previousHints: currentHints.filter((h) => h.level < level).map((h) => h.text),
         focusQuestion: focusQuestion.trim() || undefined,
@@ -556,23 +566,37 @@ export default function Home() {
     }
   }
 
-  // Changement de matière : chapitre remis au premier, et « Ma copie »
-  // abandonnée hors maths (en physique-chimie, l'IA corrige l'exercice).
+  // Matière forcée par l'élève (« Ce n'est pas la bonne matière ? ») : la
+  // correction affichée est retirée, il la relance dans la bonne matière.
+  // « Ma copie » reste réservée aux maths.
   function switchSubject(id: string) {
     const sub = getSubject(id);
-    if (!sub || id === subjectId) return;
+    if (!sub) return;
     setSubjectId(id);
     setChapterId(sub.chapters[0].id);
+    setSubjectLocked(true);
     if (!copieAllowed(id)) setMode("correct");
     setGroups([]);
     setError(null);
     setNoCredits(false);
-    setSubjectNote(null);
+    const name = (ar ? SUBJECT_SHORT_AR : SUBJECT_SHORT_FR)[id] ?? sub.name;
+    setSubjectNote(ar ? `المادة: ${name}. أعد طلب التصحيح.` : `Matière choisie : ${name}. Relance la correction.`);
   }
 
   // Le serveur a reconnu un exercice d'une autre matière (chimie envoyée sous
   // « Physique », ou l'inverse) : l'onglet suit, la correction reste affichée.
   function adoptSubject(data: HintResponse) {
+    // Matière détectée : retenue pour l'affichage et l'historique, sans avis.
+    if (data.subject_auto && typeof data.subject_id === "string") {
+      const d = getSubject(data.subject_id);
+      if (d && APP_SUBJECTS.some((x) => x.id === d.id)) {
+        setSubjectId(d.id);
+        setChapterId(d.chapters[0].id);
+        if (!copieAllowed(d.id)) setMode("correct");
+        setSubjectNote(null);
+      }
+      return;
+    }
     if (!data.subject_switched || typeof data.subject_id !== "string") return;
     const sub = getSubject(data.subject_id);
     if (!sub || sub.id === subjectId) return;
@@ -615,16 +639,6 @@ export default function Home() {
               fullReset();
               setHistoryOpen(false);
             }}
-          />
-          <ChapterPicker
-            visible={chapterOpen}
-            chapters={SUBJECT.chapters}
-            selected={chapterId}
-            onSelect={(id) => {
-              setChapterId(id);
-              setChapterOpen(false);
-            }}
-            onClose={() => setChapterOpen(false)}
           />
         </>
       }
@@ -679,23 +693,8 @@ export default function Home() {
       <BacBlancCarte />
 
       <Surface className="p-4">
-        {/* Matière */}
-        <View className="mb-3 flex-row gap-1 rounded-[19px] p-1" style={{ backgroundColor: "rgba(27,27,31,0.05)" }}>
-          {APP_SUBJECTS.map((x) => (
-            <ModeTab key={x.id} active={subjectId === x.id} onPress={() => switchSubject(x.id)}>
-              <Text
-                numberOfLines={1}
-                className="text-[13px] font-bold"
-                style={{ color: subjectId === x.id ? colors.brand : colors.muted }}
-              >
-                {(ar ? SUBJECT_SHORT_AR : SUBJECT_SHORT_FR)[x.id] ?? x.name}
-              </Text>
-            </ModeTab>
-          ))}
-        </View>
-
         {/* Mode : segmenté (« Ma copie » en maths uniquement) */}
-        {copieAllowed(subjectId) ? (
+        {copieAllowed(subjectLocked || groups.length > 0 ? subjectId : "math") ? (
         <View className="mb-4 flex-row gap-1 rounded-[19px] p-1" style={{ backgroundColor: "rgba(27,27,31,0.05)" }}>
           <ModeTab active={mode === "correct"} onPress={() => switchMode("correct")}>
             <Lightbulb size={18} weight={mode === "correct" ? "fill" : "regular"} color={mode === "correct" ? colors.brand : colors.muted} />
@@ -711,20 +710,6 @@ export default function Home() {
           </ModeTab>
         </View>
         ) : null}
-
-        {/* Chapitre */}
-        <Pressable
-          onPress={() => setChapterOpen(true)}
-          accessibilityLabel={t.home.fieldChapter}
-          className="mb-3 flex-row items-center gap-3 rounded-[18px] px-4 py-3"
-          style={{ backgroundColor: colors.field }}
-        >
-          <BookBookmark size={19} weight="duotone" color={colors.fieldIcon} />
-          <Text numberOfLines={1} className="flex-1 text-[15px] font-semibold text-ink">
-            {t.chapters[chapterId as keyof typeof t.chapters] || chapterId}
-          </Text>
-          <CaretDown size={16} weight="bold" color={colors.muted} />
-        </Pressable>
 
         {/* Énoncé */}
         <TextArea
@@ -1063,6 +1048,28 @@ export default function Home() {
         </Surface>
       ) : (
         <View className="mt-6 gap-6">
+          {/* Matière détectée, et moyen de la corriger */}
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text className="text-[13px] font-semibold text-ink">
+              {ar
+                ? `صُحِّح في ${SUBJECT_SHORT_AR[SUBJECT.id] ?? SUBJECT.name}.`
+                : `Corrigé en ${(SUBJECT_SHORT_FR[SUBJECT.id] ?? SUBJECT.name).toLowerCase()}.`}
+            </Text>
+            <Text className="text-[13px] text-muted">{ar ? "ليست المادة الصحيحة؟" : "Ce n'est pas la bonne matière ?"}</Text>
+            {APP_SUBJECTS.filter((x) => x.id !== SUBJECT.id).map((x) => (
+              <Pressable
+                key={x.id}
+                onPress={() => switchSubject(x.id)}
+                disabled={busy}
+                accessibilityRole="button"
+                className={`rounded-full border border-line px-3 py-1 active:scale-[0.97] ${busy ? "opacity-50" : ""}`}
+              >
+                <Text className="text-[13px] font-bold" style={{ color: colors.brand }}>
+                  {(ar ? SUBJECT_SHORT_AR : SUBJECT_SHORT_FR)[x.id] ?? x.name}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
           {groups.map((group) => {
             const isCurrent = group.focusKey === currentKey;
             return (
@@ -1520,62 +1527,5 @@ function UsageRow({ label, credits }: { label: string; credits: number }) {
       <Text numberOfLines={1} className="flex-1 text-xs text-ink">{label}</Text>
       <Text className="min-w-[80px] text-end text-[12px] font-bold text-brand">{creditLabel(credits, locale === "ar")}</Text>
     </View>
-  );
-}
-
-/** Liste des chapitres (le <select> du site). */
-function ChapterPicker({
-  visible,
-  chapters,
-  selected,
-  onSelect,
-  onClose,
-}: {
-  visible: boolean;
-  chapters: { id: string; name: string }[];
-  selected: string;
-  onSelect: (id: string) => void;
-  onClose: () => void;
-}) {
-  const insets = useSafeAreaInsets();
-  const { t } = useTranslation();
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable className="flex-1" style={{ backgroundColor: "rgba(27,27,31,0.3)" }} onPress={onClose} />
-      <View className="max-h-[75%] rounded-t-[32px] bg-background" style={{ paddingBottom: insets.bottom + 12 }}>
-        <View className="flex-row items-center justify-between px-5 pb-2 pt-5">
-          <View className="flex-row items-center gap-2">
-            <BookBookmark size={20} weight="duotone" color={colors.brand} />
-            <Text className="text-lg font-bold text-ink">{t.home.fieldChapter}</Text>
-          </View>
-          <Pressable
-            onPress={onClose}
-            accessibilityLabel={t.common.close}
-            className="h-9 w-9 items-center justify-center rounded-full bg-white"
-            style={shadowSoft}
-          >
-            <X size={16} weight="bold" color={colors.muted} />
-          </Pressable>
-        </View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 8 }}>
-          {chapters.map((c) => {
-            const active = c.id === selected;
-            return (
-              <Pressable
-                key={c.id}
-                onPress={() => onSelect(c.id)}
-                className="mb-1 flex-row items-center justify-between rounded-2xl px-4 py-3"
-                style={{ backgroundColor: active ? "rgba(194,65,12,0.1)" : "transparent" }}
-              >
-                <Text className={`text-[15px] ${active ? "font-bold text-brand" : "text-ink"}`}>
-                  {t.chapters[c.id as keyof typeof t.chapters] || c.name}
-                </Text>
-                {active ? <Check size={18} weight="bold" color={colors.brand} /> : null}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-    </Modal>
   );
 }
