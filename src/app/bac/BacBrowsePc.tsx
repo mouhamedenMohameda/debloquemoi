@@ -49,6 +49,7 @@ export function BacBrowsePc({ filiere }: { filiere: string }) {
   const lang = ar ? "ar" : "fr";
   const [index, setIndex] = useState<Index | null>(null);
   const [annee, setAnnee] = useState<number | null>(null);
+  const [session, setSession] = useState<Session>("normale");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -74,6 +75,18 @@ export function BacBrowsePc({ filiere }: { filiere: string }) {
   if (index && index.years.length === 0 && index.recueils.length === 0) return null;
 
   const yearInfo = index?.years.find((y) => y.annee === annee);
+  const sessionInfo = yearInfo?.sessions.find((s) => s.session === session) ?? yearInfo?.sessions[0];
+
+  // Comme les maths : la session normale d'abord quand l'année en a une.
+  function pickYear(y: number) {
+    if (y === annee) {
+      setAnnee(null);
+      return;
+    }
+    setAnnee(y);
+    const info = index?.years.find((x) => x.annee === y);
+    setSession(info?.sessions.some((s) => s.session === "normale") ? "normale" : "complementaire");
+  }
   const several = (n: number, i: number) => (n > 1 ? ` ${i + 1}` : "");
 
   return (
@@ -109,7 +122,7 @@ export function BacBrowsePc({ filiere }: { filiere: string }) {
             return (
               <button
                 key={y.annee}
-                onClick={() => setAnnee(on ? null : y.annee)}
+                onClick={() => pickYear(y.annee)}
                 aria-pressed={on}
                 className={`pill press cursor-pointer tabular-nums ${on ? "bg-ink text-white" : "bg-[#f6eee3] text-ink"}`}
               >
@@ -120,36 +133,64 @@ export function BacBrowsePc({ filiere }: { filiere: string }) {
         </div>
       )}
 
-      {yearInfo && (
-        <div className="animate-in mt-4 space-y-2.5">
-          {yearInfo.sessions.map((s) => (
-            <div key={s.session} className="rounded-2xl bg-white/70 p-4">
-              <div className="font-display text-[15px] font-bold text-ink">{SESSION_LABEL[lang][s.session]}</div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {s.sujets.map((f, i) => (
-                  <PdfLink key={f.file} f={f} tone="sujet" label={(ar ? "الموضوع" : "Sujet") + several(s.sujets.length, i)} />
-                ))}
-                {s.sujets.length === 0 && (
-                  <span className="pill bg-ink/5 text-muted">
-                    <Hourglass size={14} weight="fill" />
-                    {ar ? "الموضوع غير متوفر بعد" : "Sujet pas encore disponible"}
-                  </span>
-                )}
-                {s.corriges.map((f, i) => (
-                  <PdfLink key={f.file} f={f} tone="corrige" label={(ar ? "التصحيح" : "Corrigé") + several(s.corriges.length, i)} />
-                ))}
-                {s.corriges.length === 0 && (
-                  <span className="pill bg-ink/5 text-muted">
-                    <Hourglass size={14} weight="fill" />
-                    {ar ? "التصحيح غير متوفر بعد" : "Corrigé pas encore disponible"}
-                  </span>
-                )}
+      {yearInfo && sessionInfo && (
+        <div className="animate-in mt-4">
+          {/* Sessions : mêmes pastilles que les annales de maths (BacBrowse). */}
+          {yearInfo.sessions.length > 1 && (
+            <div className="mb-3 flex gap-2">
+              {yearInfo.sessions.map((s) => (
+                <button
+                  key={s.session}
+                  onClick={() => setSession(s.session)}
+                  aria-pressed={sessionInfo.session === s.session}
+                  className={`pill press cursor-pointer ${sessionInfo.session === s.session ? "bg-brand text-white" : "bg-brand/10 text-brand"}`}
+                >
+                  {SESSION_LABEL[lang][s.session]}
+                </button>
+              ))}
+            </div>
+          )}
+          {yearInfo.sessions.length === 1 && (
+            <p className="mb-3 px-1 text-sm font-semibold text-ink">{SESSION_LABEL[lang][yearInfo.sessions[0].session]}</p>
+          )}
+
+          <div className="rounded-2xl bg-white/70 p-4">
+            <div className="flex items-start gap-3">
+              <span className="icon-tile h-10 w-10 bg-brand/10 text-brand">
+                <FilePdf size={21} weight="duotone" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="font-display text-[15px] font-bold text-ink">
+                  {ar ? "امتحان الفيزياء والكيمياء" : "Épreuve de physique-chimie"}
+                </div>
+                <div className="truncate text-xs text-muted">{ar ? "الموضوع والتصحيح بصيغة PDF" : "Sujet et corrigé en PDF"}</div>
               </div>
             </div>
-          ))}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {sessionInfo.sujets.map((f, i) => (
+                <PdfLink key={f.file} f={f} tone="sujet" label={(ar ? "الموضوع" : "Sujet") + several(sessionInfo.sujets.length, i)} />
+              ))}
+              {sessionInfo.sujets.length === 0 && (
+                <span className="pill bg-ink/5 text-muted">
+                  <Hourglass size={14} weight="fill" />
+                  {ar ? "الموضوع قادم قريباً" : "Sujet bientôt"}
+                </span>
+              )}
+              {sessionInfo.corriges.map((f, i) => (
+                <PdfLink key={f.file} f={f} tone="corrige" label={(ar ? "التصحيح" : "Corrigé") + several(sessionInfo.corriges.length, i)} />
+              ))}
+              {sessionInfo.corriges.length === 0 && (
+                <span className="pill bg-ink/5 text-muted">
+                  <Hourglass size={14} weight="fill" />
+                  {ar ? "التصحيح قادم قريباً" : "Corrigé bientôt"}
+                </span>
+              )}
+            </div>
+          </div>
+
           <button
             onClick={() => setAnnee(null)}
-            className="press flex cursor-pointer items-center gap-1 px-1 text-xs font-semibold text-muted hover:text-ink"
+            className="press mt-3 flex cursor-pointer items-center gap-1 px-1 text-xs font-semibold text-muted hover:text-ink"
           >
             <CaretUp size={13} weight="bold" />
             {ar ? "إغلاق السنة" : "Fermer l'année"}
