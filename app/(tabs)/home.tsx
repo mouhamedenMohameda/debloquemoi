@@ -81,6 +81,9 @@ type HintResponse = {
   credits?: number;
   debited_credits?: number;
   exercise_pass?: string | null;
+  /** Matière réellement utilisée par le serveur (physique ↔ chimie corrigé). */
+  subject_id?: string;
+  subject_switched?: boolean;
 };
 
 type OcrResponse = { text: string; usage?: Usage; credits?: number };
@@ -132,6 +135,7 @@ export default function Home() {
 
   const [noCredits, setNoCredits] = useState(false);
   const [subjectId, setSubjectId] = useState(APP_SUBJECTS[0].id);
+  const [subjectNote, setSubjectNote] = useState<string | null>(null);
   const SUBJECT = getSubject(subjectId) ?? APP_SUBJECTS[0];
   const [chapterId, setChapterId] = useState(SUBJECT.chapters[0].id);
   const [chapterOpen, setChapterOpen] = useState(false);
@@ -197,6 +201,7 @@ export default function Home() {
   const remainingOcrCalls = Math.max(0, credits - pendingCount);
 
   function fullReset() {
+    setSubjectNote(null);
     setGroups([]);
     setError(null);
     setNoCredits(false);
@@ -471,6 +476,7 @@ export default function Home() {
           exercisePass: pass ?? undefined,
         });
         if (typeof data.credits === "number") setCredits(data.credits);
+        adoptSubject(data);
         if (typeof data.exercise_pass === "string" && data.exercise_pass) {
           pass = data.exercise_pass;
           void saveExercisePass(exercise, data.exercise_pass);
@@ -522,6 +528,7 @@ export default function Home() {
         correction: mode === "explain" ? correction : undefined,
       });
       if (typeof data.credits === "number") setCredits(data.credits);
+      adoptSubject(data);
       const newHint: Hint = {
         level,
         text: data.hint,
@@ -560,6 +567,24 @@ export default function Home() {
     setGroups([]);
     setError(null);
     setNoCredits(false);
+    setSubjectNote(null);
+  }
+
+  // Le serveur a reconnu un exercice d'une autre matière (chimie envoyée sous
+  // « Physique », ou l'inverse) : l'onglet suit, la correction reste affichée.
+  function adoptSubject(data: HintResponse) {
+    if (!data.subject_switched || typeof data.subject_id !== "string") return;
+    const sub = getSubject(data.subject_id);
+    if (!sub || sub.id === subjectId) return;
+    setSubjectId(sub.id);
+    setChapterId(sub.chapters[0].id);
+    if (!copieAllowed(sub.id)) setMode("correct");
+    const name = sub.id === "chimie" ? (ar ? "الكيمياء" : "chimie") : ar ? "الفيزياء" : "physique";
+    setSubjectNote(
+      ar
+        ? `هذا التمرين من مادة ${name}، فصُحِّح على هذا الأساس.`
+        : `Cet exercice est un exercice de ${name} : il a été corrigé comme tel.`,
+    );
   }
 
   function switchMode(next: AppMode) {
@@ -975,6 +1000,13 @@ export default function Home() {
             ) : null}
           </View>
         </View>
+
+        {subjectNote ? (
+          <View className="mt-4 flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(14,165,233,0.1)" }}>
+            <Info size={18} weight="fill" color="#0284c7" />
+            <Text className="flex-1 text-sm font-medium" style={{ color: "#075985" }}>{subjectNote}</Text>
+          </View>
+        ) : null}
 
         {error && noCredits && !CAN_BUY_CREDITS ? (
           <NoCreditsHelp className="mt-4" />
@@ -1407,19 +1439,39 @@ function ImagePreviewList({
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const count = previews.length;
+  // Photo agrandie : l'élève garde sous les yeux la figure de son énoncé
+  // pendant qu'il lit la correction (la transcription n'en donne qu'un texte).
+  const [zoomed, setZoomed] = useState<number | null>(null);
   if (count === 0 && !ocrLoading) return null;
   return (
     <View className="mt-2 gap-2">
+      <Modal visible={zoomed !== null && !!previews[zoomed]} transparent animationType="fade" onRequestClose={() => setZoomed(null)}>
+        <Pressable
+          onPress={() => setZoomed(null)}
+          accessibilityLabel={ar ? "إغلاق" : "Fermer"}
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.85)", alignItems: "center", justifyContent: "center", padding: 12 }}
+        >
+          {zoomed !== null && previews[zoomed] ? (
+            <Image source={{ uri: previews[zoomed] }} style={{ width: "100%", height: "100%" }} resizeMode="contain" />
+          ) : null}
+        </Pressable>
+      </Modal>
       {count > 0 ? (
         <View className="flex-row items-center justify-between gap-2">
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4 }}>
             {previews.map((src, i) => (
-              <View key={i} className="h-20 w-20 overflow-hidden rounded-2xl bg-white" style={shadowSoft}>
+              <Pressable
+                key={i}
+                onPress={() => setZoomed(i)}
+                accessibilityLabel={ar ? `تكبير الصورة ${i + 1}` : `Agrandir la photo ${i + 1}`}
+                className="h-20 w-20 overflow-hidden rounded-2xl bg-white"
+                style={shadowSoft}
+              >
                 <Image source={{ uri: src }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
                 <View className="absolute bottom-0.5 end-0.5 rounded px-1" style={{ backgroundColor: "rgba(0,0,0,0.6)" }}>
                   <Text className="text-[10px] font-bold text-white">{i + 1}</Text>
                 </View>
-              </View>
+              </Pressable>
             ))}
           </ScrollView>
           <Pressable
