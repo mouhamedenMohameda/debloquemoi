@@ -223,7 +223,7 @@ export function BacClient({
     try {
       window.sessionStorage.setItem(
         "debloquemoi:prefill",
-        JSON.stringify({ exercise: text, subjectId: result?.matiere_id === "math" ? "math" : undefined }),
+        JSON.stringify({ exercise: text, subjectId: subjectForHints(result?.matiere_id, result?.chapitre) }),
       );
     } catch {
       /* stockage indisponible : l'élève recollera l'énoncé */
@@ -558,4 +558,14 @@ export function ErrorNote({ message }: { message: string }) {
       {message}
     </p>
   );
+}
+
+// Chapitres de chimie de la base (matière « pc ») : le reste est de la physique.
+const CHAPITRES_CHIMIE = new Set(["Cinétique chimique", "Acides et bases", "Chimie organique"]);
+
+/** Matière de la page de correction pour un exercice reconnu (« pc » → physique ou chimie). */
+function subjectForHints(matiere?: string, chapitre?: string | null): string | undefined {
+  if (matiere === "math") return "math";
+  if (matiere === "pc") return chapitre && CHAPITRES_CHIMIE.has(chapitre) ? "chimie" : "physique";
+  return undefined;
 }

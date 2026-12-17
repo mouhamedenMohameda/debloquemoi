@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { APP_SUBJECTS, SUBJECTS } from "@/lib/subjects";
+import { APP_SUBJECTS, SUBJECTS, copieAllowed } from "@/lib/subjects";
 import dynamic from "next/dynamic";
 import { detectSubQuestions } from "@/lib/sub-questions";
 import { EXERCISE_PRICE_CREDITS, EXERCISE_REUSED_PRICE_CREDITS } from "@/lib/exercise-price";
@@ -222,6 +222,18 @@ export default function HomeClient({
   );
   const [chapterId, setChapterId] = useState(subject.chapters[0].id);
   const [mode, setMode] = useState<AppMode>("correct");
+
+  // Changement de matière : chapitre remis au premier, et « Ma copie »
+  // abandonnée hors maths (en physique-chimie, l'IA corrige l'exercice).
+  function changeSubject(id: string) {
+    const s = SUBJECTS.find((x) => x.id === id);
+    if (!s || id === subjectId) return;
+    setSubjectId(id);
+    setChapterId(s.chapters[0].id);
+    if (!copieAllowed(id)) setMode("correct");
+    setGroups([]);
+    setError(null);
+  }
   const [exercise, setExercise] = useState("");
   // Mode "explain" : la correction existante fournie par l'élève
   const [correction, setCorrection] = useState("");
@@ -1000,7 +1012,8 @@ export default function HomeClient({
             
             <section className="surface p-4 sm:p-5 lg:sticky lg:top-20">
 
-              {/* Mode : segmenté */}
+              {/* Mode : segmenté (« Ma copie » en maths uniquement) */}
+              {copieAllowed(subjectId) && (
               <div className="mb-4 grid grid-cols-2 gap-1 rounded-[1.2rem] bg-ink/[0.05] p-1" role="tablist">
                 
                 {/* Mode Indices */}
@@ -1047,6 +1060,7 @@ export default function HomeClient({
                   {locale === "ar" ? "ورقتي" : "Ma copie"}
                 </button>
               </div>
+              )}
 
               {/* Bêta : réponse guidée (discussion courte) au lieu de la correction complète */}
               {guidedBeta && (
@@ -1070,7 +1084,16 @@ export default function HomeClient({
               )}
 
               {/* Subject & Chapter Selects */}
-              <div className="mb-3">
+              <div className="mb-3 space-y-3">
+                <SelectField
+                  label={t.home.fieldSubject}
+                  value={subjectId}
+                  onChange={changeSubject}
+                  options={APP_SUBJECTS.map((x) => ({
+                    value: x.id,
+                    label: t.subjects[x.id as keyof typeof t.subjects] || x.name,
+                  }))}
+                />
                 <SelectField
                   label={t.home.fieldChapter}
                   value={chapterId}

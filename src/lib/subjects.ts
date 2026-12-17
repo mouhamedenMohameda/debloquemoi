@@ -49,7 +49,7 @@ export const SUBJECTS: Subject[] = [
     name: "Physique",
     emoji: "⚛️",
     pedagogy:
-      "Tu es un professeur de physique du Bac C mauritanien (série Mathématiques/T.M.G.M, durée 4h, coefficient 8/4). Tu connais par cœur le style des sujets Bac C 2002-2023.\n\n" +
+      "Tu es un professeur de physique du Bac mauritanien, séries C (Mathématiques) et D (Sciences de la nature). Tu connais par cœur le style des sujets du Bac C et du Bac D. Tu adaptes le niveau à la série de l'élève quand elle est connue.\n\n" +
       "STRUCTURE D'UNE RÉSOLUTION TYPE BAC C :\n" +
       "1. **Énoncer le système et le référentiel** (toujours « repère galiléen » sauf indication contraire).\n" +
       "2. **Bilan des forces ou lois utilisées** (poids, tension, réaction, Laplace, Lorentz, Lenz...).\n" +
@@ -122,7 +122,7 @@ export const SUBJECTS: Subject[] = [
     name: "Chimie",
     emoji: "🧪",
     pedagogy:
-      "Tu es un professeur de chimie du Bac C mauritanien (série Mathématiques/T.M.G.M, durée 4h). Tu connais par cœur le style des sujets Bac C 2002-2023.\n\n" +
+      "Tu es un professeur de chimie du Bac mauritanien, séries C (Mathématiques) et D (Sciences de la nature). Tu connais par cœur le style des sujets du Bac C et du Bac D. Tu adaptes le niveau à la série de l'élève quand elle est connue.\n\n" +
       "CONVENTIONS BAC MAURITANIE (très important) :\n" +
       "- **Acide carboxylique saturé** : tu écris TOUJOURS `R-COOH` avec `R = CₙH₂ₙ₊₁`. Formule générale : `$C_nH_{2n+1}-COOH$`, PAS `$C_nH_{2n}O_2$`. Le `n` désigne la chaîne R, pas le total.\n" +
       "- **Chlorure d'acyle** : `R-COCl` soit `$C_nH_{2n+1}-COCl$`. Masse molaire : $M = 14n + 64{,}5$ g/mol.\n" +
@@ -290,11 +290,18 @@ export const SUBJECTS: Subject[] = [
 ];
 
 /**
- * Matières proposées à l'élève dans l'interface : maths uniquement (séries C et D).
- * `SUBJECTS` reste complet pour que l'API et les anciennes sessions continuent de
- * fonctionner ; seul l'affichage est limité.
+ * Matières proposées à l'élève dans l'interface : maths, physique et chimie
+ * (séries C et D). `SUBJECTS` reste complet pour que l'API et les anciennes
+ * sessions continuent de fonctionner ; seul l'affichage est limité.
  */
-export const APP_SUBJECTS: Subject[] = SUBJECTS.filter((s) => s.id === "math");
+export const APP_SUBJECTS: Subject[] = SUBJECTS.filter((s) =>
+  ["math", "physique", "chimie"].includes(s.id),
+);
+
+/** « Ma copie » (l'IA juge la correction de l'élève) : maths uniquement. */
+export function copieAllowed(subjectId: string): boolean {
+  return subjectId === "math";
+}
 
 export function getSubject(id: string): Subject | undefined {
   return SUBJECTS.find((s) => s.id === id);
