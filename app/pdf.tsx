@@ -112,6 +112,10 @@ export default function PdfScreen() {
               key={attempt}
               source={{ uri: url }}
               originWhitelist={["https://*"]}
+              // Sans cette valeur, la nouvelle architecture de React Native passe 0 :
+              // le défilement s'arrête dès qu'on lève le doigt (lent et saccadé).
+              // « normal » = l'élan de Safari.
+              decelerationRate="normal"
               onLoadEnd={() => {
                 shown.current = true;
                 setState((s) => (s.status === "error" ? s : { status: "ready" }));
