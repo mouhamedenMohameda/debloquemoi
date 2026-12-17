@@ -14,13 +14,14 @@ import { INTEGRATION } from "./integration";
 import { LIMITES } from "./limites";
 import { LN_EXP } from "./ln-exp";
 import { MAGNETISME_INDUCTION } from "./magnetisme-induction";
+import { ONDES } from "./ondes";
 import { OSCILLATIONS_MECANIQUES } from "./oscillations-mecaniques";
 import { PROBABILITES } from "./probabilites";
 import { SIMILITUDES } from "./similitudes";
 import { SUITES } from "./suites";
 
 /** Chapitres de départ du bac blanc quotidien (voir src/lib/bac-blanc-store.ts). */
-export const CHAPITRES: ChapitreBanque[] = [ARITHMETIQUE, COMPLEXES, LN_EXP, LIMITES, INTEGRATION, SUITES, EQUATIONS_DIFFERENTIELLES, PROBABILITES, SIMILITUDES, CONIQUES, CINETIQUE, ACIDES_BASES, CHIMIE_ORGANIQUE, CINEMATIQUE_NEWTON, CHAMPS_UNIFORMES, GRAVITATION, OSCILLATIONS_MECANIQUES, MAGNETISME_INDUCTION, CIRCUITS_RLC];
+export const CHAPITRES: ChapitreBanque[] = [ARITHMETIQUE, COMPLEXES, LN_EXP, LIMITES, INTEGRATION, SUITES, EQUATIONS_DIFFERENTIELLES, PROBABILITES, SIMILITUDES, CONIQUES, CINETIQUE, ACIDES_BASES, CHIMIE_ORGANIQUE, CINEMATIQUE_NEWTON, CHAMPS_UNIFORMES, GRAVITATION, OSCILLATIONS_MECANIQUES, MAGNETISME_INDUCTION, CIRCUITS_RLC, ONDES];
 
 export function chapitreParId(id: string): ChapitreBanque | undefined {
   return CHAPITRES.find((c) => c.id === id);
