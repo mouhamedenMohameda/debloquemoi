@@ -21,7 +21,7 @@ import { exerciseCharge } from "@/lib/exercise-price";
 import { exerciseIdentities, paidScope } from "@/lib/paid-key";
 import { alreadyPaid, markPaid } from "@/lib/paid-ledger";
 import { CostBudget, estimateTokens } from "@/lib/cost-budget";
-import { getChapter, getSubject } from "@/lib/subjects";
+import { copieAllowed, getChapter, getSubject } from "@/lib/subjects";
 import { ajouterRappels } from "@/lib/rappels";
 import { getJwt, getSession } from "@/lib/session";
 import { getLocaleServer } from "@/lib/i18n";
@@ -167,7 +167,9 @@ export async function POST(req: NextRequest) {
     : publishedChapter
       ? "ai_verified_chapter"
       : "ai";
-  const isExplain = !!correction?.trim() && correction.trim().length >= 3;
+  // « Ma copie » (jugement de la correction de l'élève) : maths uniquement.
+  // En physique-chimie, l'IA corrige l'exercice, elle ne juge pas la copie.
+  const isExplain = copieAllowed(subject.id) && !!correction?.trim() && correction.trim().length >= 3;
 
   // Photo d'une partie seulement de l'exercice reconnu (une question, par
   // exemple) : on ne corrige que ce qui est sur la photo, jamais tout l'exercice.

@@ -21,7 +21,7 @@ function ragBlock(ragContext?: string, lowConfidence?: boolean): string {
   }
   return [
     "=== DOCUMENTS DE RÉFÉRENCE ===",
-    "Voici des extraits du programme officiel et de corrigés Bac C mauritaniens",
+    "Voici des extraits du programme officiel et de corrigés du Bac mauritanien (C et D)",
     "(manuels ESSEBIL, IPN, Naturix, sujets/corrigés Bac 2010-2023). Chaque",
     "extrait est précédé d'un identifiant `[#N]` (#1, #2, …) que tu DOIS",
     "utiliser pour citer la source dès que tu t'appuies dessus.",
