@@ -9,6 +9,7 @@ import {
   jourDe,
   nettoyerEtats,
   NIVEAUX,
+  parMatiere,
   poidsEtat,
   repondre,
   seanceDuJour,
@@ -59,6 +60,15 @@ function banque(): ChapitreBanque {
     exercices: [],
   } as unknown as ChapitreBanque;
 }
+
+test("parMatiere : maths puis physique-chimie, chapitres sans matière rangés en maths", () => {
+  const chs: { id: string; matiere?: string }[] = [{ id: "cinetique", matiere: "pc" }, { id: "complexes" }, { id: "suites", matiere: "maths" }];
+  eq(
+    parMatiere(chs).map((g) => [g.nom, g.chapitres.map((c) => c.id)]),
+    [["Maths", ["complexes", "suites"]], ["Physique-chimie", ["cinetique"]]],
+  );
+  eq(parMatiere<{ id: string; matiere?: string }>([{ id: "complexes" }]).length, 1);
+});
 
 test("jourDe : date de Nouakchott au format AAAA-MM-JJ", () => {
   eq(jourDe(new Date("2026-12-15T23:30:00Z")), "2026-12-15");
