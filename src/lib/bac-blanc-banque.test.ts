@@ -6,15 +6,20 @@ import katex from "katex";
 // La justesse mathématique des bonnes réponses se vérifie avec
 // scripts/verifier-qcm.py (sympy).
 type Banque = import("./bac-blanc").ChapitreBanque;
-const { ARITHMETIQUE }: { ARITHMETIQUE: Banque } = await import(
-  new URL("../data/bac-blanc/arithmetique.ts", import.meta.url).href
-);
-const { COMPLEXES }: { COMPLEXES: Banque } = await import(
-  new URL("../data/bac-blanc/complexes.ts", import.meta.url).href
-);
+const { chargerChapitresDeDepart, texteIndex } = await import(new URL("./bac-blanc-depart.test-util.ts", import.meta.url).href);
 const { KATEX_MACROS } = await import(new URL("./latex-sanitize.ts", import.meta.url).href);
 
-const CHAPITRES = [ARITHMETIQUE, COMPLEXES];
+const CHAPITRES: (Banque & { exportNom: string })[] = await chargerChapitresDeDepart();
+
+test("chaque fichier de src/data/bac-blanc est listé dans index.ts, sans identifiant en double", async () => {
+  const index: string = await texteIndex();
+  for (const c of CHAPITRES) assert.match(index, new RegExp(`\\b${c.exportNom}\\b`), `${c.exportNom} absent de index.ts`);
+  const ids = CHAPITRES.map((c) => c.id);
+  assert.equal(new Set(ids).size, ids.length, "chapitres en double");
+  const qcmIds = CHAPITRES.flatMap((c) => [...c.qcm.map((q) => q.id), ...c.exercices.map((e) => e.id)]);
+  assert.equal(new Set(qcmIds).size, qcmIds.length, "identifiant de QCM ou d'exercice en double entre chapitres");
+  for (const c of CHAPITRES) assert.ok(c.matiere === undefined || c.matiere === "maths" || c.matiere === "pc", c.id);
+});
 
 /** Formules $…$ et $$…$$ d'un texte. */
 function formules(texte: string): { tex: string; bloc: boolean }[] {

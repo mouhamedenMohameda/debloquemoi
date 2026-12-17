@@ -219,22 +219,46 @@ def _():
     return bary and cst == -16 and Rational(-8 - cst, 2) == 4
 
 def charger_ids():
+    """Identifiants des QCM de tous les chapitres de src/data/bac-blanc (sauf index.ts)."""
     code = r"""
-const a = await import(new URL('./src/data/bac-blanc/arithmetique.ts', 'file://' + process.cwd() + '/').href);
-const c = await import(new URL('./src/data/bac-blanc/complexes.ts', 'file://' + process.cwd() + '/').href);
-console.log(JSON.stringify([...a.ARITHMETIQUE.qcm, ...c.COMPLEXES.qcm].map(q => q.id)));
+import { readdirSync } from 'node:fs';
+const dossier = new URL('./src/data/bac-blanc/', 'file://' + process.cwd() + '/');
+const ids = [];
+for (const f of readdirSync(dossier).filter((f) => f.endsWith('.ts') && f !== 'index.ts').sort()) {
+  const mod = await import(new URL(f, dossier).href);
+  for (const v of Object.values(mod)) if (v && Array.isArray(v.qcm)) ids.push(...v.qcm.map((q) => q.id));
+}
+console.log(JSON.stringify(ids));
 """
     out = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, check=True)
     return json.loads(out.stdout)
 
+def charger_controles_chapitres():
+    """Contrôles des autres chapitres : un module par chapitre dans scripts/qcm_checks/."""
+    import importlib, pathlib
+    dossier = pathlib.Path(__file__).resolve().parent / "qcm_checks"
+    sys.path.insert(0, str(dossier))
+    import commun
+    for f in sorted(dossier.glob("*.py")):
+        if f.stem != "commun":
+            importlib.import_module(f.stem)
+    for qid, f in commun.C.items():
+        if qid in C:
+            raise ValueError(f"contrôle en double : {qid}")
+        C[qid] = f
+
 def main():
+    charger_controles_chapitres()
     ids = charger_ids()
     faux, cours, ok = [], [], 0
     for qid in ids:
         f = C.get(qid)
         if f is None:
             faux.append((qid, "pas de contrôle")); continue
-        res = f()
+        try:
+            res = f()
+        except Exception as e:
+            faux.append((qid, f"exception {e!r}")); continue
         if res == COURS: cours.append(qid)
         elif res is True or res == True: ok += 1
         else: faux.append((qid, "calcul différent"))
