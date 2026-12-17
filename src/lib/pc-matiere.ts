@@ -79,3 +79,56 @@ export function pcSubjectFor(
   }
   return pcSubjectFromText(exercise) ?? requested;
 }
+
+// ─── Matière détectée automatiquement (une seule entrée « Corriger ») ──────
+//
+// L'élève n'a plus à choisir maths, physique ou chimie : la matière vient de
+// l'exercice reconnu dans les annales, sinon de son texte. Un lien « Ce n'est
+// pas la bonne matière ? » sous la réponse permet de la forcer.
+
+export type AppSubject = "math" | "physique" | "chimie";
+
+/** Marques propres aux maths (absentes des sujets de physique-chimie). */
+const MATH: RegExp[] = [
+  w(String.raw`\bsuites?\s+(?:num[ée]riques?|g[ée]om[ée]triques?|arithm[ée]tiques?|\(?\s*[uvw]_?\{?n)|\b[uvw]_\{?n\s*\+\s*1\b|\(\s*[uvw]_\{?n\}?\s*\)`),
+  w(String.raw`\\lim\b|\blimites?\s+(?:de\s+[fgh]\b|en\s+[+-]?\s*(?:\\infty|∞|l['’]infini))`),
+  w(String.raw`\bint[ée]grales?\b|\bprimitives?\b|\\int\b`),
+  w(String.raw`\bnombres?\s+complexes?\b|\bplan\s+complexe\b|\baffixes?\b|\bforme\s+(?:alg[ée]brique|trigonom[ée]trique)\b`),
+  w(String.raw`\bprobabilit[ée]s?\b|\bvariable\s+al[ée]atoire\b|\bloi\s+binomiale\b|\bespérance\b|\burnes?\b`),
+  w(String.raw`\bfonctions?\s+(?:[fgh]\b|num[ée]riques?|logarithmes?|exponentielles?)|\b[fgh]\s*\(\s*x\s*\)\s*=`),
+  w(String.raw`\btableau\s+de\s+variations?\b|\basymptotes?\b|\bcourbe\s+repr[ée]sentative\b|\bbranches?\s+infinies?\b|\bd[ée]rivabilit[ée]\b|\bcontinuit[ée]\b`),
+  w(String.raw`\bPGCD\b|\bcongruen(?:ce|t)s?\b|\bmodulo\b|\bnombres?\s+premiers?\b|\bdivisibilit[ée]\b|\bdiophantienne\b`),
+  w(String.raw`\bsimilitudes?\b|\bhomoth[ée]ties?\b|\brotation\s+de\s+centre\b|\bbarycentre\b|\bproduit\s+scalaire\b|\bconiques?\b|\bellipses?\b|\bhyperboles?\b`),
+  w(String.raw`\br[ée]currence\b|\bmatrices?\b|\bbijection\b|\bensemble\s+de\s+d[ée]finition\b|\bdomaine\s+de\s+d[ée]finition\b`),
+];
+
+/**
+ * Matière de l'exercice d'après son texte (maths, physique ou chimie), ou
+ * null si rien ne ressort (texte trop court, autant de maths que de
+ * physique-chimie).
+ */
+export function subjectFromText(text: string): AppSubject | null {
+  const t = text ?? "";
+  const m = hits(t, MATH);
+  const c = hits(t, CHIMIE);
+  const p = hits(t, PHYSIQUE);
+  if (m > c + p) return "math";
+  if (c + p > m) return c > p ? "chimie" : "physique";
+  return null;
+}
+
+/**
+ * Matière à utiliser quand l'élève n'en a pas choisi : l'exercice reconnu
+ * dans les annales décide seul (maths, ou physique/chimie par son chapitre),
+ * sinon le texte, sinon les maths.
+ */
+export function autoSubjectFor(
+  exercise: string,
+  known?: { matiere_id?: string | null; chapitre?: string | null } | null,
+): AppSubject {
+  if (known?.matiere_id === "math") return "math";
+  if (known?.matiere_id === "pc" && known.chapitre) {
+    return CHAPITRE_CHIMIE.test(known.chapitre) ? "chimie" : "physique";
+  }
+  return subjectFromText(exercise) ?? "math";
+}

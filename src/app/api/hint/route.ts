@@ -22,7 +22,7 @@ import { exerciseIdentities, paidScope } from "@/lib/paid-key";
 import { alreadyPaid, markPaid } from "@/lib/paid-ledger";
 import { CostBudget, estimateTokens } from "@/lib/cost-budget";
 import { copieAllowed, getChapter, getSubject } from "@/lib/subjects";
-import { pcSubjectFor } from "@/lib/pc-matiere";
+import { autoSubjectFor, pcSubjectFor } from "@/lib/pc-matiere";
 import { ajouterRappels } from "@/lib/rappels";
 import { getJwt, getSession } from "@/lib/session";
 import { getLocaleServer } from "@/lib/i18n";
@@ -61,7 +61,10 @@ export const runtime = "nodejs";
 
 type Body = {
   exercise: string;
+  /** "auto" : la matière est détectée d'après l'exercice (maths, physique, chimie). */
   subjectId: string;
+  /** Matière choisie à la main par l'élève (« Ce n'est pas la bonne matière ? ») : respectée telle quelle. */
+  subjectLocked?: boolean;
   chapterId?: string;
   /** 1-3 : indices (idée, étape, calcul amorcé) ; 4 : corrigé vérifié (jamais généré par l'IA). */
   level: HintLevel | 4;
@@ -96,6 +99,7 @@ export async function POST(req: NextRequest) {
   const {
     exercise,
     subjectId,
+    subjectLocked = false,
     chapterId,
     level,
     previousHints = [],
@@ -116,7 +120,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Niveau d'indice invalide." }, { status: 400 });
   }
 
-  const requested = getSubject(subjectId);
+  // « auto » : une seule entrée « Corriger mon exercice », la matière est
+  // décidée plus bas d'après l'exercice. Les maths servent de point de départ.
+  const autoSubject = subjectId === "auto";
+  const requested = autoSubject ? getSubject("math") : getSubject(subjectId);
   if (!requested) {
     return NextResponse.json({ error: "Matière inconnue." }, { status: 400 });
   }
@@ -159,9 +166,18 @@ export async function POST(req: NextRequest) {
   // texte), pas seulement par l'onglet choisi. Un exercice de chimie envoyé
   // sous « Physique » est corrigé par le professeur de chimie, et la page
   // change d'onglet (subject_id dans la réponse).
-  const subject = getSubject(pcSubjectFor(requested.id, exercise, publishedChapter)) ?? requested;
-  const subjectSwitched = subject.id !== requested.id;
-  const chapter = chapterId && !subjectSwitched ? getChapter(subject.id, chapterId) : undefined;
+  // Sans matière choisie : maths, physique ou chimie d'après l'exercice
+  // (annales reconnues, sinon texte). Matière forcée par l'élève : respectée.
+  const subjectChoice = autoSubject
+    ? autoSubjectFor(exercise, publishedChapter)
+    : subjectLocked
+      ? requested.id
+      : pcSubjectFor(requested.id, exercise, publishedChapter);
+  const subject = getSubject(subjectChoice) ?? requested;
+  const subjectSwitched = !autoSubject && subject.id !== requested.id;
+  const chapter =
+    chapterId && !autoSubject && !subjectSwitched ? getChapter(subject.id, chapterId) : undefined;
+  if (autoSubject) console.info(`[hint] matière détectée : ${subject.id}`);
   if (subjectSwitched) console.info(`[hint] matière corrigée : ${requested.id} → ${subject.id}`);
   const knownExercise = analysis?.status === "matched" ? analysis.exercise ?? null : null;
   const verifiedCorrection = knownExercise?.correction ?? null;
@@ -266,6 +282,7 @@ export async function POST(req: NextRequest) {
         chapitre: publishedChapter?.chapitre ?? null,
         subject_id: subject.id,
         subject_switched: subjectSwitched,
+        subject_auto: autoSubject,
         rag: emptyRag,
       });
     }
@@ -440,6 +457,7 @@ export async function POST(req: NextRequest) {
       chapitre: publishedChapter?.chapitre ?? null,
       subject_id: subject.id,
       subject_switched: subjectSwitched,
+      subject_auto: autoSubject,
       rag: emptyRag,
     });
   }
@@ -739,6 +757,7 @@ export async function POST(req: NextRequest) {
     // Matière réellement utilisée : l'onglet est corrigé si l'exercice est d'une autre matière.
     subject_id: subject.id,
     subject_switched: subjectSwitched,
+    subject_auto: autoSubject,
     rag: emptyRag,
   });
 }

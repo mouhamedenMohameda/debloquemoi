@@ -58,3 +58,29 @@ test("un exercice reconnu dans les annales décide par son chapitre", () => {
 test("les maths ne sont jamais touchées", () => {
   assert.equal(pcSubjectFor("math", CINETIQUE), "math");
 });
+
+// ─── Matière automatique ───────────────────────────────────────────────────
+const { subjectFromText, autoSubjectFor }: Mod = await import(new URL("./pc-matiere.ts", import.meta.url).href);
+
+const FONCTION = `Soit f la fonction définie sur ]0 ; +∞[ par f(x) = x - 1 + ln(x)/x. 1. Calculer \\lim_{x \\to 0} f(x) et interpréter. 2. Dresser le tableau de variations de f. 3. Montrer que la droite y = x - 1 est une asymptote à la courbe représentative de f.`;
+const SUITE = `On considère la suite (u_n) définie par u_0 = 1 et u_{n+1} = 2u_n + 3. 1. Montrer par récurrence que u_n > 0. 2. On pose v_n = u_n + 3 ; montrer que (v_n) est une suite géométrique.`;
+const COMPLEXES = `Dans le plan complexe, on considère les points A, B d'affixes z_A = 1 + i et z_B = 2. Écrire z_A sous forme trigonométrique. Déterminer la similitude directe qui transforme A en B.`;
+
+test("sans matière choisie : maths, physique ou chimie d'après le texte", () => {
+  assert.equal(subjectFromText(FONCTION), "math");
+  assert.equal(subjectFromText(SUITE), "math");
+  assert.equal(subjectFromText(COMPLEXES), "math");
+  assert.equal(subjectFromText(CINETIQUE), "chimie");
+  assert.equal(subjectFromText(ESTER), "chimie");
+  assert.equal(subjectFromText(RAILS), "physique");
+  assert.equal(subjectFromText(RL), "physique");
+  assert.equal(subjectFromText("Calculer x."), null);
+});
+
+test("sans matière choisie : l'exercice reconnu décide, sinon les maths par défaut", () => {
+  assert.equal(autoSubjectFor(CINETIQUE, { matiere_id: "math", chapitre: "Suites" }), "math");
+  assert.equal(autoSubjectFor(FONCTION, { matiere_id: "pc", chapitre: "Cinétique chimique" }), "chimie");
+  assert.equal(autoSubjectFor(FONCTION, { matiere_id: "pc", chapitre: "Ondes mécaniques" }), "physique");
+  assert.equal(autoSubjectFor(RAILS), "physique");
+  assert.equal(autoSubjectFor("Calculer x."), "math");
+});

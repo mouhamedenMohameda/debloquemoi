@@ -122,6 +122,8 @@ const LEVEL_BUTTON: Record<HintLevel, string> = {
 };
 
 const FOCUS_KEY_ALL = "__all__";
+const SUBJECT_NAME_FR: Record<string, string> = { math: "Maths", physique: "Physique", chimie: "Chimie" };
+const SUBJECT_NAME_AR: Record<string, string> = { math: "الرياضيات", physique: "الفيزياء", chimie: "الكيمياء" };
 const HISTORY_KEY_PREFIX = "debloquemoi_sessions_v1:";
 const MAX_SESSIONS = 50;
 
@@ -222,24 +224,50 @@ export default function HomeClient({
   );
   const [chapterId, setChapterId] = useState(subject.chapters[0].id);
   const [mode, setMode] = useState<AppMode>("correct");
+  // Une seule entrée « Corriger mon exercice » : la matière est détectée par le
+  // serveur (subjectId "auto"). L'élève ne la choisit que pour corriger une
+  // détection fausse (« Ce n'est pas la bonne matière ? ») : elle est alors
+  // verrouillée jusqu'au prochain exercice.
+  const [subjectLocked, setSubjectLocked] = useState(false);
+  const subjectRequest = subjectLocked
+    ? { subjectId, subjectLocked: true }
+    : { subjectId: "auto", subjectLocked: false };
 
-  // Changement de matière : chapitre remis au premier, et « Ma copie »
-  // abandonnée hors maths (en physique-chimie, l'IA corrige l'exercice).
+  // Matière forcée par l'élève : la correction affichée est retirée, il la
+  // relance dans la bonne matière. « Ma copie » reste réservée aux maths.
   function changeSubject(id: string) {
     const s = SUBJECTS.find((x) => x.id === id);
-    if (!s || id === subjectId) return;
+    if (!s) return;
     setSubjectId(id);
     setChapterId(s.chapters[0].id);
+    setSubjectLocked(true);
     if (!copieAllowed(id)) setMode("correct");
     setGroups([]);
     setError(null);
-    setSubjectNote(null);
+    const ar = locale === "ar";
+    const name = (ar ? SUBJECT_NAME_AR : SUBJECT_NAME_FR)[id] ?? s.name;
+    setSubjectNote(
+      ar
+        ? `المادة: ${name}. أعد طلب التصحيح.`
+        : `Matière choisie : ${name}. Relance la correction.`,
+    );
   }
 
   // Le serveur a reconnu un exercice d'une autre matière (chimie envoyée sous
   // « Physique », ou l'inverse) : l'onglet suit, la correction reste affichée.
   const [subjectNote, setSubjectNote] = useState<string | null>(null);
-  function adoptSubject(data: { subject_switched?: boolean; subject_id?: unknown }) {
+  function adoptSubject(data: { subject_switched?: boolean; subject_auto?: boolean; subject_id?: unknown }) {
+    // Matière détectée : retenue pour l'affichage et l'historique, sans avis.
+    if (data.subject_auto && typeof data.subject_id === "string") {
+      const d = APP_SUBJECTS.find((x) => x.id === data.subject_id);
+      if (d) {
+        setSubjectId(d.id);
+        setChapterId(d.chapters[0].id);
+        if (!copieAllowed(d.id)) setMode("correct");
+        setSubjectNote(null);
+      }
+      return;
+    }
     if (!data.subject_switched || typeof data.subject_id !== "string") return;
     const s = APP_SUBJECTS.find((x) => x.id === data.subject_id);
     if (!s || s.id === subjectId) return;
@@ -255,6 +283,10 @@ export default function HomeClient({
     );
   }
   const [exercise, setExercise] = useState("");
+  // Énoncé effacé : le prochain exercice repart en détection automatique.
+  useEffect(() => {
+    if (!exercise.trim()) setSubjectLocked(false);
+  }, [exercise]);
   // Mode "explain" : la correction existante fournie par l'élève
   const [correction, setCorrection] = useState("");
   const [focusQuestion, setFocusQuestion] = useState("");
@@ -329,6 +361,7 @@ export default function HomeClient({
   const canSubmit = exercise.trim().length >= 1;
 
   function fullReset() {
+    setSubjectLocked(false);
     setGroups([]);
     setError(null);
     setSubjectNote(null);
@@ -641,6 +674,7 @@ export default function HomeClient({
     setMode(s.mode);
     setSubjectId(s.subjectId);
     setChapterId(s.chapterId);
+    setSubjectLocked(false);
     setExercise(s.exercise);
     setCorrection(s.correction ?? "");
     setFocusQuestion(s.focusQuestion);
@@ -710,8 +744,7 @@ export default function HomeClient({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             exercise,
-            subjectId,
-            chapterId,
+            ...subjectRequest,
             level: FAN_LEVEL,
             previousHints: [],
             focusQuestion: focusLabel,
@@ -787,8 +820,7 @@ export default function HomeClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           exercise,
-          subjectId,
-          chapterId,
+          ...subjectRequest,
           level,
           previousHints: currentHints
             .filter((h) => h.level < level)
@@ -1036,7 +1068,7 @@ export default function HomeClient({
             <section className="surface p-4 sm:p-5 lg:sticky lg:top-20">
 
               {/* Mode : segmenté (« Ma copie » en maths uniquement) */}
-              {copieAllowed(subjectId) && (
+              {copieAllowed(subjectLocked || groups.length > 0 ? subjectId : "math") && (
               <div className="mb-4 grid grid-cols-2 gap-1 rounded-[1.2rem] bg-ink/[0.05] p-1" role="tablist">
                 
                 {/* Mode Indices */}
@@ -1105,28 +1137,6 @@ export default function HomeClient({
                   {locale === "ar" ? "الإجابة الموجهة (تجريبي)" : "Réponse guidée (bêta)"}
                 </button>
               )}
-
-              {/* Subject & Chapter Selects */}
-              <div className="mb-3 space-y-3">
-                <SelectField
-                  label={t.home.fieldSubject}
-                  value={subjectId}
-                  onChange={changeSubject}
-                  options={APP_SUBJECTS.map((x) => ({
-                    value: x.id,
-                    label: t.subjects[x.id as keyof typeof t.subjects] || x.name,
-                  }))}
-                />
-                <SelectField
-                  label={t.home.fieldChapter}
-                  value={chapterId}
-                  onChange={setChapterId}
-                  options={subject.chapters.map((c) => ({
-                    value: c.id,
-                    label: t.chapters[c.id as keyof typeof t.chapters] || c.name,
-                  }))}
-                />
-              </div>
 
               {/* Statement Input Box */}
               <div
@@ -1585,6 +1595,27 @@ export default function HomeClient({
             {groups.length > 0 && (
               <div className="space-y-6">
                 
+                {/* Matière détectée, et moyen de la corriger */}
+                <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+                  <span className="font-semibold text-ink">
+                    {locale === "ar"
+                      ? `صُحِّح في ${SUBJECT_NAME_AR[subjectId] ?? subjectId}.`
+                      : `Corrigé en ${(SUBJECT_NAME_FR[subjectId] ?? subjectId).toLowerCase()}.`}
+                  </span>
+                  <span>{locale === "ar" ? "ليست المادة الصحيحة؟" : "Ce n'est pas la bonne matière ?"}</span>
+                  {APP_SUBJECTS.filter((x) => x.id !== subjectId).map((x) => (
+                    <button
+                      key={x.id}
+                      type="button"
+                      onClick={() => changeSubject(x.id)}
+                      disabled={loading}
+                      className="press cursor-pointer rounded-full border border-ink/10 px-3 py-1 font-bold text-brand hover:bg-brand/5 disabled:opacity-50"
+                    >
+                      {(locale === "ar" ? SUBJECT_NAME_AR : SUBJECT_NAME_FR)[x.id] ?? x.name}
+                    </button>
+                  ))}
+                </div>
+
                 {/* Hints Timeline */}
                 <div className="space-y-6">
                   {groups.map((group, gi) => (
@@ -1725,37 +1756,6 @@ export default function HomeClient({
 }
 
 /* ---------- Sub-components ---------- */
-
-function SelectField({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  options: { value: string; label: string }[];
-}) {
-  return (
-    <label className="field-wrap relative flex flex-col">
-      <span className="sr-only">{label}</span>
-      <BookBookmark size={19} weight="duotone" className="field-icon" />
-      <select
-        value={value}
-        aria-label={label}
-        onChange={(e) => onChange(e.target.value)}
-        className="field cursor-pointer appearance-none !py-3 font-semibold"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
 
 function ModeTab({
   active,
