@@ -6,7 +6,7 @@ import { BrandButton, Text } from "@/components/ui";
 import { previewDirection, questionsLabel } from "@/lib/archivePreview";
 import { relativeTime, sessionTitle, type SavedSession } from "@/lib/history";
 import { useTranslation } from "@/lib/i18n";
-import { SUBJECTS } from "@/lib/subjects";
+import { APP_SUBJECTS, SUBJECTS } from "@/lib/subjects";
 import { colors, shadowSoft } from "@/lib/theme";
 
 /** Retire l'emoji de tête des libellés traduits (l'icône est dessinée à part). */
@@ -36,7 +36,7 @@ export function HistoryDrawer({
   const { t, locale } = useTranslation();
   const ar = locale === "ar";
   const list = [...sessions]
-    .filter((s) => s.subjectId === "math")
+    .filter((s) => APP_SUBJECTS.some((x) => x.id === s.subjectId))
     .sort((a, b) => b.updatedAt - a.updatedAt);
 
   function confirmDelete(id: string) {

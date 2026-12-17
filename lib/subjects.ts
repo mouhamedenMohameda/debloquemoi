@@ -105,3 +105,23 @@ export const SUBJECTS: Subject[] = [
 export function getSubject(id: string): Subject | undefined {
   return SUBJECTS.find((s) => s.id === id);
 }
+
+/** Matières proposées dans l'app (comme APP_SUBJECTS sur le site). */
+export const APP_SUBJECTS: Subject[] = SUBJECTS.filter((s) =>
+  ["math", "physique", "chimie"].includes(s.id),
+);
+
+/** « Ma copie » (l'IA juge la correction de l'élève) : maths uniquement. */
+export function copieAllowed(subjectId: string): boolean {
+  return subjectId === "math";
+}
+
+// Chapitres de chimie de la base (matière « pc ») : le reste est de la physique.
+const CHAPITRES_CHIMIE = new Set(["Cinétique chimique", "Acides et bases", "Chimie organique"]);
+
+/** Matière de l'écran de correction pour un exercice reconnu (« pc » → physique ou chimie). */
+export function subjectForHints(matiere?: string, chapitre?: string | null): string | undefined {
+  if (matiere === "math") return "math";
+  if (matiere === "pc") return chapitre && CHAPITRES_CHIMIE.has(chapitre) ? "chimie" : "physique";
+  return undefined;
+}

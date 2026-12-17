@@ -46,6 +46,7 @@ import { TabScreen } from "@/components/TabScreen";
 import { BrandGradient, Surface, Text, TextInput } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { setPending } from "@/lib/exerciseStore";
+import { subjectForHints } from "@/lib/subjects";
 import { useTranslation } from "@/lib/i18n";
 import { isNoCreditsError } from "@/lib/noCredits";
 import { useCanBuyCredits } from "@/lib/storePolicy";
@@ -185,7 +186,7 @@ export default function Annales() {
   }
 
   function goToHints() {
-    setPending({ exercise: text, subjectId: result?.matiere_id === "math" ? "math" : undefined });
+    setPending({ exercise: text, subjectId: subjectForHints(result?.matiere_id, result?.chapitre) });
     router.navigate("/(tabs)/home");
   }
 
