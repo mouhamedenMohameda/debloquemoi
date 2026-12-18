@@ -104,4 +104,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test src/lib/prompts-bac.test.ts
+      - run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/prompts-bac.test.ts

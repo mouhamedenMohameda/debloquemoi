@@ -107,8 +107,9 @@ export type { BacQuestions, BacQuestionMatch, BacDefinition } from "./prompts";
 const QUESTIONS_TIMEOUT_MS = 4000;
 
 /**
- * Questions de l'exercice déjà tombées au bac (mêmes données), avec la réponse
- * de leur corrigé, et définitions du bac demandées (rag-service
+ * Questions de l'exercice déjà tombées au bac, avec la réponse de leur corrigé
+ * (officiel ou non, données identiques ou non), les définitions du bac demandées,
+ * le chapitre et la forme du correcteur pour les types de questions (rag-service
  * POST /catalog/questions, mêmes en-têtes qu'analyzeExercise). Seuls les
  * exercices validés des chapitres publiés de la série répondent.
  * Tolérant aux erreurs : `null` si le service est absent, lent ou en erreur

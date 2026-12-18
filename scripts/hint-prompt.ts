@@ -11,9 +11,19 @@
  * Même construction que la route (buildCorrectionMessages) : pas de chapitre
  * choisi, aucun indice précédent, contexte vide. Seule différence : le calcul
  * Newton (appel réseau, maths) n'est pas fait.
+ * Champs lus : questions, definitions, et s'ils sont là chapitre et methode
+ * (forme du correcteur pour les types de questions présents).
  * Node ≥ 22.18 (types effacés), sans npm install.
  */
 import { readFileSync } from "node:fs";
+
+// src/lib n'a pas de "type" dans package.json (Next.js) : Node signalerait
+// l'import du module ESM ci-dessous. Seul cet avertissement est tu (les .ts
+// importés ensuite sont déclarés ESM par registerTsResolve).
+process.removeAllListeners("warning");
+process.on("warning", (w: Error & { code?: string }) => {
+  if (w.code !== "MODULE_TYPELESS_PACKAGE_JSON") process.stderr.write(`${w.name}: ${w.message}\n`);
+});
 
 type Util = typeof import("../src/lib/resolve-ts.test-util");
 type Prompts = typeof import("../src/lib/prompts");
@@ -51,7 +61,12 @@ const raw = JSON.parse(readFileSync(questionsFile, "utf8")) as Partial<import(".
 // Réponse de /catalog/questions, ou {} (rien de reconnu) : comme un échec du service.
 const bac =
   raw && Array.isArray(raw.questions) && Array.isArray(raw.definitions)
-    ? { questions: raw.questions, definitions: raw.definitions }
+    ? {
+        questions: raw.questions,
+        definitions: raw.definitions,
+        chapitre: typeof raw.chapitre === "string" ? raw.chapitre : null,
+        methode: Array.isArray(raw.methode) ? raw.methode.filter((l): l is string => typeof l === "string") : [],
+      }
     : null;
 
 // Comme la route : focus de l'élève, sinon toutes les questions de l'énoncé.

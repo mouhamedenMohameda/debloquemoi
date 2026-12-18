@@ -533,8 +533,9 @@ export async function POST(req: NextRequest) {
   // ─── 4c. Questions déjà tombées au bac et définitions du bac ─────────
   // Seulement sur le chemin IA sans corrigé de l'exercice (un exercice reconnu
   // en entier garde son corrigé, rien ne change). rag-service reconnaît
-  // strictement chaque question (mêmes données) et renvoie la réponse de son
-  // corrigé, à reprendre telle quelle, plus les définitions demandées.
+  // chaque question (texte et contexte de l'annale ; une donnée changée ne
+  // retire que les questions qui en dépendent) et renvoie la réponse de son
+  // corrigé, les définitions demandées et la forme du correcteur (methode).
   // Best-effort : en cas d'erreur, la correction se fait sans.
   const bacQuestions =
     !isExplainMode && !verifiedCorrection && filiere && subject.id !== "svt"

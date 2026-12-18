@@ -6,7 +6,7 @@ export type AppMode = "correct" | "explain";
 
 // ─── Questions du bac (rag-service POST /catalog/questions) ───────────────
 
-/** Question d'annale reconnue (mêmes données) et réponse de son corrigé. */
+/** Question d'annale reconnue et réponse de son corrigé. */
 export type BacQuestionMatch = {
   id: string;
   key: string;
@@ -16,21 +16,28 @@ export type BacQuestionMatch = {
   exercice_numero: string | number;
   question: string;
   answer: string;
-  /** faux = corrigé non officiel (ne jamais le présenter comme officiel). */
+  /** faux = corrigé non officiel BacUp (ne jamais le présenter comme officiel). */
   officielle: boolean;
   score: number;
+  /** vrai = l'élève a exactement les données du sujet ; faux = une donnée diffère (la question n'en dépend pas). */
+  donnees_identiques?: boolean;
 };
 
 export type BacDefinition = {
   concept: string;
   definition: string;
   source: string;
+  /** vrai = phrase d'un corrigé officiel ; faux = corrigé non officiel ou formulation BacUp à valider. */
   officielle: boolean;
 };
 
 export type BacQuestions = {
-  questions: { label: string; type: string; match: BacQuestionMatch | null }[];
+  questions: { label: string; key?: string; type: string; match: BacQuestionMatch | null }[];
   definitions: BacDefinition[];
+  /** Chapitre des exercices reconnus, sinon détecté dans le texte. */
+  chapitre?: string | null;
+  /** Forme du correcteur pour les types de questions présents (et le chapitre). */
+  methode?: string[];
 };
 
 /** Au-delà, les réponses suivantes ne sont pas reprises (budget du prompt). */
@@ -55,9 +62,15 @@ function bacRef(m: BacQuestionMatch): string {
   return `Bac ${m.annee ?? "?"} – session ${sess} – série ${m.serie} – exercice ${m.exercice_numero}, question ${m.key}`;
 }
 
+/** « corrigé officiel » ou « corrigé non officiel BacUp » (jamais l'un pour l'autre). */
+export function corrigeKind(officielle: boolean): string {
+  return officielle ? "corrigé officiel" : "corrigé non officiel BacUp";
+}
+
 /**
  * Bloc « RÉPONSES DES CORRIGÉS DU BAC » : les questions de l'énoncé déjà tombées
- * au bac (mêmes données), avec la réponse du corrigé à reprendre.
+ * au bac, avec la réponse du corrigé à reprendre. « mêmes données » seulement
+ * quand le service le dit (donnees_identiques) ; corrigé officiel ou non.
  * `citeBac` : la règle d'honnêteté autorise-t-elle à citer le sujet ? Sur le
  * chemin IA (aucun corrigé d'exercice servi), non.
  */
@@ -66,65 +79,71 @@ export function bacAnswersBlock(bac?: BacQuestions | null, citeBac = false): str
   if (!items.length) return "";
   const lines = [
     "=== RÉPONSES DES CORRIGÉS DU BAC ===",
-    "Ces questions de l'énoncé sont déjà tombées au bac, avec les mêmes données. Pour chacune : la question telle qu'elle a été posée, puis la réponse du corrigé.",
-    "CONSIGNE : reprends cette réponse — même résultat, même formulation, même longueur. Ne la rallonge JAMAIS : aucun rappel de cours, aucune théorie, aucune vérification ajoutés. Adapte-la seulement si une donnée de l'énoncé de l'élève diffère (nom, valeur, notation), en gardant la même forme.",
+    "Ces questions de l'énoncé sont déjà tombées au bac. Pour chacune : la question telle qu'elle a été posée, puis la réponse du corrigé.",
+    "CONSIGNE : reprends cette réponse — même résultat, même formulation, même longueur. Ne la rallonge JAMAIS : aucun rappel de cours, aucune théorie, aucune vérification ajoutés. Adapte-la seulement si une donnée de l'énoncé de l'élève diffère (nom, valeur, notation), en gardant la même forme. Un corrigé non officiel BacUp peut contenir une erreur : vérifie-le.",
     citeBac
-      ? "Tu peux citer la source indiquée, et seulement elle. Un corrigé marqué « non officiel » n'est jamais présenté comme officiel."
+      ? "Tu peux citer la source indiquée, et seulement elle. Un corrigé non officiel n'est jamais présenté comme officiel."
       : "Ne dis pas que ces questions sont tombées au bac, ne cite ni année, ni série, ni numéro d'exercice, et ne parle pas de corrigé (règle d'honnêteté) : écris simplement la réponse.",
     "",
   ];
   for (const { label, match: m } of items) {
-    lines.push(`--- ${label ? `Question « ${label} » de l'élève` : "La question de l'élève"} ---`);
+    const data =
+      m.donnees_identiques === true ? "mêmes données" : m.donnees_identiques === false ? "une donnée de l'élève diffère" : "";
+    lines.push(
+      `--- ${label ? `Question « ${label} » de l'élève` : "La question de l'élève"} (${[data, corrigeKind(m.officielle)].filter(Boolean).join(" ; ")}) ---`,
+    );
     if (citeBac) lines.push(`Source : ${bacRef(m)}${m.officielle ? "" : " (corrigé non officiel)"}`);
-    lines.push("Question du bac :", m.question.trim(), "Réponse du corrigé :", m.answer.trim(), "");
+    lines.push("Question du bac :", m.question.trim(), `Réponse du ${corrigeKind(m.officielle)} :`, m.answer.trim(), "");
   }
   lines.push("=== FIN DES RÉPONSES DES CORRIGÉS ===", "");
   return lines.join("\n");
 }
 
-/** Bloc « DÉFINITIONS DU BAC » : la définition à écrire telle quelle quand une question la demande. */
+/** Bloc « DÉFINITIONS DU BAC » : la définition à écrire quand une question la demande. */
 export function bacDefinitionsBlock(bac?: BacQuestions | null): string {
   const defs = (bac?.definitions ?? []).filter((d) => d.definition?.trim());
   if (!defs.length) return "";
   return [
     "=== DÉFINITIONS DU BAC ===",
-    "L'énoncé demande ces définitions. Écris chacune TELLE QUELLE, mot pour mot (c'est la forme attendue par le correcteur), puis traite la suite de la question s'il y en a une. Pas de définition plus longue, pas de théorie ajoutée (pas de Brønsted, de Kb, de pKb… si la question ne les demande pas).",
-    ...defs.map((d) => `- ${d.concept} : ${d.definition.trim()}`),
+    "L'énoncé demande ces définitions. Écris chacune TELLE QUELLE, mot pour mot (forme attendue par le correcteur), puis traite la suite de la question. Pas de théorie ajoutée. Une « formulation BacUp à valider » n'est pas un corrigé officiel : corrige-la si elle est inexacte, sans la rallonger.",
+    ...defs.map((d) => `- ${d.concept} (${d.officielle ? "corrigé officiel" : "formulation BacUp à valider"}) : ${d.definition.trim()}`),
     "=== FIN DES DÉFINITIONS ===",
     "",
   ].join("\n");
 }
 
 /**
- * Style des corrigés du bac mauritanien (docs/types-de-questions-bac.md du
- * rag-service) : principes et forme attendue par type de question. S'applique
- * toujours, y compris aux questions jamais tombées.
+ * Principes du correcteur du bac mauritanien (docs/types-de-questions-bac.md du
+ * rag-service), toujours dans le prompt. La forme par type de question vient du
+ * service (champ `methode` de /catalog/questions : seulement les types présents
+ * dans l'énoncé, et le chapitre) : voir correcteurStyle.
  */
-export const CORRECTEUR_STYLE = `=== STYLE DU CORRECTEUR DU BAC (toujours) ===
-Le correcteur note la réponse à la question posée, pas le cours. Rédige chaque réponse comme son corrigé :
-1. Réponds à la question posée, rien de plus : aucun rappel de théorie, de constante ou de cas général que la question ne demande pas.
-2. Définir / énoncer / qu'appelle-t-on : la phrase du cours, UNE phrase (deux au plus) — sujet + « est » + la propriété qui distingue ; la formule seulement si elle est demandée.
-3. Justifier / expliquer : UNE phrase avec l'argument décisif, introduit par « car », « puisque » ou « d'après ».
-4. Calculer / déterminer : formule littérale, application numérique (« A.N : »), résultat en gras avec son unité (chiffres significatifs en physique-chimie).
-5. Montrer / vérifier / établir : le calcul ou le raisonnement qui mène exactement au résultat donné, recopié à la fin. En physique-chimie, « établir » = loi utilisée + projection + expression.
-6. En déduire : une à trois lignes qui utilisent le résultat précédent (« d'après 2.1… ») ; ne refais pas la question précédente.
-Forme attendue par type :
-- Nommer : le nom en gras, avec au plus un mot de justification (« chaîne à 4 carbones : **acide butanoïque** »).
-- Écrire une équation : l'équation équilibrée (F.S.D si demandé), sans phrase ; demi-équations seulement en oxydoréduction.
-- Identifier une courbe : le choix + « car » + le critère visible sur la courbe.
-- Préciser la nature / caractériser : la nature et ses éléments caractéristiques, avec la propriété qui le prouve.
-- Comparer : le calcul qui décide (écart, rapport), puis la conclusion.
-- Tracer / construire : tableau de valeurs ou étapes, éléments remarquables, puis la figure.
-- Tableau de variation : signe de la dérivée justifié, limites aux bornes, puis le tableau.
-- Résoudre : la méthode en une ligne, le calcul, l'ensemble des solutions S = {…}.
-- QCM / vrai-faux : la ou les bonnes réponses, avec une justification d'une ligne au plus.
-- Discussion graphique : l'équation ramenée à f(x) = expression de m, puis les cas selon m.
-- Probabilités : le tableau de la loi (total = 1), puis E(X).
-Longueur : celle du barème (0,25 pt ≈ une ligne ; 0,5 pt ≈ deux lignes ; 1 pt ≈ formule + calcul + résultat). Un commentaire ne rapporte aucun point.
-Exemples de corrigés officiels :
-« Définir une base forte et une base faible. » → « Une base forte est toute espèce chimique qui réagit totalement avec l'eau en donnant OH⁻. Une base faible est toute espèce qui ne réagit pas totalement avec l'eau en donnant OH⁻. »
-« Identifier la courbe. » → « La courbe (1) correspond au dosage d'une base forte par un acide fort car elle présente un point d'inflexion à l'équivalence et le pH_E = 7. »
-En maths, la rigueur des démonstrations reste entière : chaque affirmation d'un calcul ou d'une preuve est justifiée.`;
+export const CORRECTEUR_STYLE = `=== STYLE DU CORRECTEUR DU BAC ===
+Réponds comme le corrigé du bac : la question posée, rien de plus, sans rappel de cours non demandé.
+- Définir : la phrase du cours. Justifier : un argument (« car »). En déduire : partir du résultat précédent.
+- Calculer : formule, A.N, résultat en gras avec unité. Montrer que : finir par le résultat demandé.
+- Longueur du barème : 0,25 pt ≈ une ligne ; 1 pt ≈ formule + calcul + résultat.`;
+
+/** Au-delà, les lignes `methode` suivantes ne sont pas reprises (budget du prompt). */
+const METHODE_MAX_CHARS = 600;
+
+/** Bloc STYLE : principes + forme du correcteur pour les types de cet énoncé (et le chapitre). */
+export function correcteurStyle(bac?: BacQuestions | null, chapterKnown = false): string {
+  const methode: string[] = [];
+  let used = 0;
+  for (const l of (bac?.methode ?? []).map((x) => x.trim()).filter(Boolean).slice(0, 4)) {
+    // trop long : la ligne sans son exemple, sinon rien
+    const line = used + l.length <= METHODE_MAX_CHARS ? l : l.split(" Exemple : ")[0];
+    if (used + line.length > METHODE_MAX_CHARS) continue;
+    methode.push(line);
+    used += line.length;
+  }
+  const chap = !chapterKnown && bac?.chapitre?.trim() ? `Chapitre : ${bac.chapitre.trim()}.` : "";
+  if (!methode.length && !chap) return CORRECTEUR_STYLE;
+  return [CORRECTEUR_STYLE, chap, methode.length ? "Pour les questions de cet énoncé :" : "", ...methode.map((l) => `- ${l}`)]
+    .filter(Boolean)
+    .join("\n");
+}
 
 /** Les figures n'arrivent à l'IA que sous forme de description texte. */
 export function describeFigures(t: string): string {
@@ -219,9 +238,9 @@ export function buildSystemPrompt(
     bacAnswersBlock(bac, citeBac),
     bacDefinitionsBlock(bac),
     `=== TYPE DE RÉPONSE ===`,
-    `Le message de l'élève contient un bloc « TA TÂCHE » qui fixe les questions à traiter. Tu le respectes à la lettre, il prime sur toute autre consigne : tu rédiges la correction complète et juste, dans la forme du corrigé du bac, sans rien inventer.`,
+    `Le message de l'élève contient un bloc « TA TÂCHE » qui fixe les questions à traiter. Tu le respectes à la lettre, il prime sur toute autre consigne : tu rédiges la correction complète et juste, sans rien inventer.`,
     ``,
-    CORRECTEUR_STYLE,
+    correcteurStyle(bac, Boolean(chapter)),
     ``,
     `=== PROTOCOLE DE LECTURE OBLIGATOIRE ===`,
     `Avant de répondre, tu DOIS :`,
@@ -234,7 +253,6 @@ export function buildSystemPrompt(
     // Maths : repères [[rappel:NXX]] vers les fiches de 5e et 6e (lib/rappels.ts).
     subject.id === "math" ? `${REGLE_RAPPELS}\n` : "",
     `=== INTERDICTIONS STRICTES (calculs et démonstrations) ===`,
-    `Elles visent les calculs et les démonstrations. Elles ne rallongent JAMAIS une question de cours (définir, énoncer, nommer) ni une justification : celles-ci restent en une ou deux phrases.`,
     `Tu ne dois JAMAIS, sous aucun prétexte, écrire :`,
     `❌ "On utilise la propriété des logarithmes" → tu DOIS nommer la propriété ET l'énoncer en entier.`,
     `❌ "Par les règles de dérivation" → tu DOIS dire LAQUELLE (composée, produit, quotient...) et l'énoncer.`,
@@ -245,11 +263,10 @@ export function buildSystemPrompt(
     ``,
     `=== RÈGLES PÉDAGOGIQUES ===`,
     subject.id === "math"
-      ? `1. Dans un calcul ou une démonstration, tu n'utilises JAMAIS un théorème/formule/propriété sans le rappeler explicitement la première fois (énoncé complet, pas juste son nom).`
-      : `1. Dans un calcul, tu nommes la loi ou la formule utilisée en une ligne avant de l'appliquer (« D'après la 2e loi de Newton… », « A.N : … »), sans réciter le cours.`,
-    `   Une question de cours se traite par la phrase du cours, une justification par l'argument décisif : aucun rappel de théorie non demandé.`,
+      ? `1. Tu n'utilises JAMAIS un théorème/formule/propriété sans le rappeler explicitement la première fois (énoncé complet, pas juste son nom).`
+      : `1. Dans un calcul, tu nommes la loi utilisée en une ligne avant de l'appliquer, sans réciter le cours.`,
     `2. Tu ne rappelles JAMAIS deux fois la même chose dans la même réponse. Réfère-toi-y simplement.`,
-    `3. Dans un calcul ou une démonstration, tu démontres TOUT : "f(x) < x" se prouve en étudiant g(x) = f(x) - x. "f(x) ~ ln(2x) en +∞" se prouve par factorisation et passage à la limite.`,
+    `3. Dans une correction complète, tu démontres TOUT : "f(x) < x" se prouve en étudiant g(x) = f(x) - x. "f(x) ~ ln(2x) en +∞" se prouve par factorisation et passage à la limite.`,
     `4. Tu choisis la méthode la PLUS SIMPLE qui aboutit. Préférer la dérivée d'une composée à L'Hôpital. Préférer une factorisation à un développement de Taylor.`,
     ``,
     `Sois bienveillant, encourageant, mais ABSOLUMENT RIGOUREUX.`,
@@ -260,12 +277,12 @@ export function buildSystemPrompt(
 
 // Correction en UNE étape : chaque demande renvoie la correction complète.
 // (HintLevel est conservé pour la compatibilité des clients et de l'historique.)
-const FULL_CORRECTION = `C'est la CORRECTION COMPLÈTE, rédigée comme le corrigé du bac (voir STYLE DU CORRECTEUR DU BAC) : chaque réponse a la forme et la longueur attendues pour son type de question.
+const FULL_CORRECTION = `C'est la CORRECTION COMPLÈTE, rédigée comme le corrigé du bac.
 Pour chaque question à traiter :
-1. Question de cours (définir, énoncer, nommer) : la réponse du cours en une ou deux phrases, rien d'autre ; justification : l'argument décisif en une phrase. Question présente dans le bloc « RÉPONSES DES CORRIGÉS DU BAC » : la réponse du corrigé reprise telle quelle.
-2. Calcul ou démonstration : nomme en une ligne la méthode et la loi, le théorème ou la formule utilisés (en maths, énoncé complet la première fois), puis fais TOUS les calculs, ligne par ligne, sans sauter d'étape ; chaque affirmation est justifiée.
+1. Question de cours : une ou deux phrases. Calcul : la méthode et la loi en une ligne (en maths, énoncé complet la première fois).
+2. Fais TOUS les calculs, ligne par ligne, sans sauter d'étape ; chaque affirmation est justifiée.
 3. Termine par le résultat de la question, mis en évidence en gras.
-4. En maths, ajoute une vérification courte seulement quand elle est utile (valeur testée, cohérence du signe) ; jamais sur une question de cours.
+4. En maths, une vérification courte quand elle est utile ; jamais sur une question de cours.
 Les formules sont en LaTeX ($...$ et $$...$$). Pas d'introduction ni de conclusion générale.
 Si l'énoncé est incomplet ou illisible pour une question, dis-le et n'invente aucune donnée.
 Pour un QCM, donne la bonne réponse et justifie-la (et pourquoi les autres sont fausses si c'est rapide).
