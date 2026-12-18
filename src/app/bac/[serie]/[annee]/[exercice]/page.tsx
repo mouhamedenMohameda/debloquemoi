@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { LockSimple, SealCheck, TextAa } from "@phosphor-icons/react/dist/ssr";
+import { ArrowLeft, ArrowRight, LockSimple, SealCheck, TextAa } from "@phosphor-icons/react/dist/ssr";
 
 import { MathText } from "@/components/MathText";
 import { PublicPage } from "@/components/PublicPage";
@@ -69,11 +69,15 @@ export default async function ExercicePage({ params }: Props) {
       : extraitCorrige(e.correction)
     : null;
   const url = exerciceUrl(f, annee, e.exercice_numero, session);
-  const autres = sessions.flatMap((s) =>
-    s.exercises
-      .filter((x) => x.available && x.id !== e.id)
-      .map((x) => ({ x, session: s.session })),
+  // Exercices en ligne de l'année, dans l'ordre du sujet (session normale puis complémentaire).
+  const enLigne = sessions.flatMap((s) =>
+    s.exercises.filter((x) => x.available).map((x) => ({ x, session: s.session })),
   );
+  const rang = enLigne.findIndex(({ x }) => x.id === e.id);
+  const precedent = rang > 0 ? enLigne[rang - 1] : null;
+  const suivant = rang >= 0 && rang < enLigne.length - 1 ? enLigne[rang + 1] : null;
+  const autres = enLigne.filter(({ x }) => x.id !== e.id);
+  const nom = (n: string | number, s: AnnalesSession) => `Exercice ${n}${s === "complementaire" ? " (compl.)" : ""}`;
 
   return (
     <PublicPage
@@ -139,6 +143,33 @@ export default async function ExercicePage({ params }: Props) {
         )}
       </section>
 
+      {(precedent || suivant) && (
+        <nav aria-label="Exercice précédent et suivant" className="mt-8 flex items-center justify-between gap-3">
+          {precedent ? (
+            <Link
+              href={exerciceUrl(f, annee, precedent.x.exercice_numero, precedent.session)}
+              rel="prev"
+              className="surface surface-hover press flex items-center gap-2 px-4 py-3 text-sm font-semibold"
+            >
+              <ArrowLeft size={16} weight="bold" />
+              {nom(precedent.x.exercice_numero, precedent.session)}
+            </Link>
+          ) : (
+            <span />
+          )}
+          {suivant && (
+            <Link
+              href={exerciceUrl(f, annee, suivant.x.exercice_numero, suivant.session)}
+              rel="next"
+              className="surface surface-hover press flex items-center gap-2 px-4 py-3 text-sm font-semibold"
+            >
+              {nom(suivant.x.exercice_numero, suivant.session)}
+              <ArrowRight size={16} weight="bold" />
+            </Link>
+          )}
+        </nav>
+      )}
+
       {autres.length > 0 && (
         <section className="mt-10">
           <h2 className="font-display text-lg font-extrabold">
@@ -148,8 +179,7 @@ export default async function ExercicePage({ params }: Props) {
             {autres.map(({ x, session: s }) => (
               <li key={x.id}>
                 <Link href={exerciceUrl(f, annee, x.exercice_numero, s)} className="pill press bg-ink/5 text-ink">
-                  Exercice {x.exercice_numero}
-                  {s === "complementaire" ? " (compl.)" : ""}
+                  {nom(x.exercice_numero, s)}
                 </Link>
               </li>
             ))}
