@@ -9,6 +9,7 @@ import katex from "katex";
 import "katex/contrib/mhchem";
 
 import { KATEX_MACROS, sanitizeLatex } from "./latex-sanitize";
+import { boxedSentence, readableTex, splitTextMath } from "./tex-text";
 
 // Même découpage que remark-math / balanceBraces : $$…$$ puis $…$ (sans \n).
 const MATH_RE = /(?<!\\)\$\$([\s\S]+?)\$\$|(?<![\\$])\$([^$\n]+?)\$/g;
@@ -60,9 +61,18 @@ function replaceFormula(text: string, bad: MathError, good: string): string {
   });
 }
 
+/** Remplace la formule `bad` (délimiteurs compris) par un texte quelconque. */
+function replaceFormulaRaw(text: string, bad: MathError, raw: string): string {
+  return text.replace(MATH_RE, (full, d: string | undefined, i: string | undefined) => {
+    const display = d !== undefined;
+    if (display !== bad.display || (d ?? i ?? "").trim() !== bad.tex) return full;
+    return raw;
+  });
+}
+
 /**
  * Dernier filet : une formule irréparable est montrée comme du texte neutre
- * (code inline) au lieu du rouge KaTeX. L'information reste lisible.
+ * lisible (sans LaTeX brut ni code) au lieu du rouge KaTeX.
  */
 function neutralize(text: string, errors: MathError[]): string {
   let out = text;
@@ -73,11 +83,12 @@ function neutralize(text: string, errors: MathError[]): string {
       if (idx >= 0) out = out.slice(0, idx) + out.slice(idx + 2);
       continue;
     }
-    const plain = e.tex.replace(/`/g, "'").replace(/\s+/g, " ");
+    // Texte lisible, jamais le LaTeX brut (illisible pour l'élève).
+    const plain = readableTex(e.tex).replace(/[`*_$]/g, "");
     out = out.replace(MATH_RE, (full, d: string | undefined, i: string | undefined) => {
       const display = d !== undefined;
       if (display !== e.display || (d ?? i ?? "").trim() !== e.tex) return full;
-      return display ? `\n\n\`${plain}\`\n\n` : `\`${plain}\``;
+      return display ? `\n\n${plain}\n\n` : plain;
     });
   }
   return out;
@@ -109,6 +120,23 @@ export async function ensureValidMath(
   let errors = findMathErrors(text);
   const initialErrors = errors.length;
   let repaired = 0;
+
+  // Réparations sans IA : phrase encadrée → phrase en gras ; maths sorties de \text{…}.
+  for (const e of errors) {
+    if (e.tex === "$$") continue;
+    const bold = boxedSentence(e.tex);
+    if (bold !== null && !findMathErrors(bold).length) {
+      text = replaceFormulaRaw(text, e, e.display ? `\n\n${bold}\n\n` : bold);
+      repaired++;
+      continue;
+    }
+    const split = splitTextMath(e.tex);
+    if (split !== e.tex && !compile(split, e.display)) {
+      text = replaceFormula(text, e, split);
+      repaired++;
+    }
+  }
+  if (repaired) errors = findMathErrors(text);
 
   for (let round = 0; round < maxRounds && repair && errors.length; round++) {
     const fixable = errors.filter((e) => e.tex !== "$$");
