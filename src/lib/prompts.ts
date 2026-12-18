@@ -402,6 +402,7 @@ export function buildExplainSystemPrompt(
     `- Toute commande LaTeX DOIT être dans \`$...$\` ou \`$$...$$\`.`,
     `- Environnements (aligned, cases, matrix) → enveloppe dans \`$$...$$\`.`,
     `- VÉRIFIE que chaque \`{\` a son \`}\` (très important pour \`\\boxed{...}\`).`,
+    `- \`\\boxed{...}\` encadre UN résultat (valeur, formule), jamais une phrase. Une conclusion en phrase s'écrit en **gras** hors des \`$\`. Dans \`\\text{...}\`, que des mots : pas d'indice, d'exposant ni de \`\\ce\`.`,
     `- Markdown : chaque titre \`###\`, séparateur \`---\`, et \`$$\` sur SA PROPRE LIGNE, jamais collé à du texte.`,
     `- JAMAIS de \`$\` à l'intérieur d'un autre \`$\` ou \`$$\` (pas de "math dans la math").`,
     ``,

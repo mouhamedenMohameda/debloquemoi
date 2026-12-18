@@ -239,8 +239,8 @@ export async function POST(req: NextRequest) {
   const footer =
     publishedChapter && (publishedChapter.notions ?? []).some((n) => n.years.length > 0)
       ? ar
-        ? "\n\n---\n*سبق أن جاء في الباكالوريا : انظر «حولياتي».*"
-        : "\n\n---\n*Déjà tombé au bac : voir « Mes annales ».*"
+        ? "\n\n---\n*سبق أن جاء هذا الفصل في الباكالوريا : انظر «حولياتي».*"
+        : "\n\n---\n*Ce chapitre est déjà tombé au bac : voir « Mes annales ».*"
       : "";
 
   // Lignes « Ça vient de la 5e/6e » : repères de l'IA + repérage sans IA,

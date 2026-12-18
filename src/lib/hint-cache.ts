@@ -84,7 +84,9 @@ export function hintCacheKey(k: HintCacheKeyInput): string {
     // v4 : clé « même exercice », copie liée à l'élève, corrigé dans la clé.
     // v5 : style du correcteur du bac, réponses des corrigés des questions déjà
     // tombées et définitions du bac — les longues réponses d'avant ne sont plus resservies.
-    v: 5,
+    // v6 : phrases encadrées réparées sans IA (avant v6, elles étaient gardées
+    // en LaTeX brut dans le cache).
+    v: 6,
     ex: k.exerciseId
       ? `id:${k.exerciseId}`
       : k.canonId

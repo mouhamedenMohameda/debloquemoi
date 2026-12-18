@@ -101,6 +101,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python3 scripts/export-annales.py rag-service/content > "$RUNNER_TEMP/annales.json"
+      - run: node --test src/lib/tex-text.test.ts
       - run: node --test src/lib/latex-sanitize.test.ts
         env:
           ANNALES_JSON: ${{ runner.temp }}/annales.json
