@@ -1,6 +1,5 @@
 /**
- * Référencement : adresse du site, métadonnées communes, chapitres publics
- * et adresses des pages d'annales (/bac/serie-c/2024/exercice-2…).
+ * Référencement : adresse du site, métadonnées communes et adresses des pages d'annales (/bac/serie-c/2024/exercice-2…).
  */
 import type { Metadata } from "next";
 
@@ -85,107 +84,6 @@ export const SESSION_LABEL: Record<AnnalesSession, string> = {
   normale: "Session normale",
   complementaire: "Session complémentaire",
 };
-
-// ── Chapitres ──────────────────────────────────────────────────────────────
-
-export type ChapitrePublic = {
-  slug: string;
-  label: string;
-  /** Une phrase pour la page et sa description. */
-  intro: string;
-  /** Repère le chapitre dans l'intitulé donné par le catalogue (sans accents, minuscules). */
-  match: RegExp;
-};
-
-export const CHAPITRES: ChapitrePublic[] = [
-  {
-    slug: "fonctions-ln-exp",
-    label: "Fonctions ln et exp",
-    intro: "Logarithme népérien, exponentielle, études de fonctions et équations avec ln et exp.",
-    match: /logarithm|exponentiel|\bln\b|\bexp\b/,
-  },
-  {
-    slug: "suites",
-    label: "Suites",
-    intro: "Suites arithmétiques, géométriques et récurrentes, limites et raisonnement par récurrence.",
-    match: /\bsuites?\b/,
-  },
-  {
-    slug: "calcul-integral",
-    label: "Calcul intégral",
-    intro: "Primitives, intégrales, intégration par parties et calculs d'aires.",
-    match: /integra|primitive/,
-  },
-  {
-    slug: "nombres-complexes",
-    label: "Nombres complexes",
-    intro: "Forme algébrique et exponentielle, équations dans ℂ, racines n-ièmes et géométrie.",
-    match: /complexe/,
-  },
-  {
-    slug: "limites-continuite",
-    label: "Limites et continuité",
-    intro: "Limites, asymptotes, continuité et théorème des valeurs intermédiaires.",
-    match: /limite|continuite/,
-  },
-  {
-    slug: "etude-de-fonctions",
-    label: "Étude de fonctions",
-    intro: "Dérivées, variations, tableaux et courbes représentatives.",
-    match: /etude de fonction|fonctions? numerique|derivab|variation/,
-  },
-  {
-    slug: "similitudes",
-    label: "Similitudes",
-    intro: "Similitudes directes et indirectes, isométries et transformations du plan.",
-    match: /similitude|isometri|transformation/,
-  },
-  {
-    slug: "arithmetique",
-    label: "Arithmétique",
-    intro: "Divisibilité, PGCD, congruences et équations diophantiennes.",
-    match: /arithmetique|divisib|congruence|pgcd/,
-  },
-  {
-    slug: "coniques",
-    label: "Coniques",
-    intro: "Paraboles, ellipses et hyperboles : foyers, directrices et équations.",
-    match: /conique|parabole|ellipse|hyperbole/,
-  },
-  {
-    slug: "probabilites",
-    label: "Probabilités",
-    intro: "Dénombrement, probabilités conditionnelles, variables aléatoires et loi binomiale.",
-    match: /probabilit|denombrement|aleatoire/,
-  },
-  {
-    slug: "equations-differentielles",
-    label: "Équations différentielles",
-    intro: "Équations différentielles du premier et du second ordre.",
-    match: /differentielle/,
-  },
-  {
-    slug: "geometrie-dans-l-espace",
-    label: "Géométrie dans l'espace",
-    intro: "Droites, plans, produit scalaire et produit vectoriel dans l'espace.",
-    match: /espace|vectoriel/,
-  },
-];
-
-function plain(s: string): string {
-  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-}
-
-/** Les chapitres publics que couvre l'intitulé du catalogue (souvent un seul). */
-export function chapitresDe(intitule: string | null | undefined): ChapitrePublic[] {
-  if (!intitule) return [];
-  const p = plain(intitule);
-  return CHAPITRES.filter((c) => c.match.test(p));
-}
-
-export function chapitreParSlug(slug: string): ChapitrePublic | undefined {
-  return CHAPITRES.find((c) => c.slug === slug);
-}
 
 // ── Données structurées ────────────────────────────────────────────────────
 

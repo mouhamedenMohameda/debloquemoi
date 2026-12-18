@@ -9,7 +9,7 @@ import { FileText, Hourglass } from "@phosphor-icons/react/dist/ssr";
 
 import { PublicPage } from "@/components/PublicPage";
 import { anneeSerie, indexSerie } from "@/lib/annales-public";
-import { anneeUrl, chapitresDe, exerciceUrl, pageMetadata, parseSerie, serieSlug, SESSION_LABEL, type Serie } from "@/lib/seo";
+import { anneeUrl, exerciceUrl, pageMetadata, parseSerie, serieSlug, SESSION_LABEL, type Serie } from "@/lib/seo";
 
 type Props = { params: Promise<{ serie: string; annee: string }> };
 
@@ -60,7 +60,6 @@ export default async function AnneePage({ params }: Props) {
           <h2 className="font-display text-xl font-extrabold">{SESSION_LABEL[s.session]}</h2>
           <ul className="mt-3 space-y-2">
             {s.exercises.map((e) => {
-              const chap = chapitresDe(e.chapitre).map((c) => c.label).join(", ") || e.chapitre || "";
               const inner = (
                 <>
                   <span className={`icon-tile h-10 w-10 ${e.available ? "bg-brand/10 text-brand" : "bg-ink/5 text-muted"}`}>
@@ -72,7 +71,7 @@ export default async function AnneePage({ params }: Props) {
                       {e.available && e.correction ? " – corrigé" : ""}
                     </span>
                     <span className="block truncate text-xs text-muted">
-                      {e.available ? chap : "En cours de vérification par un professeur"}
+                      {e.available ? e.chapitre ?? "" : "En cours de vérification par un professeur"}
                     </span>
                   </span>
                 </>

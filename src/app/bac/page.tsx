@@ -12,17 +12,17 @@ import { getJwt, getSession } from "@/lib/session";
 
 import { GuestBar } from "@/components/GuestBar";
 import { indexSerie } from "@/lib/annales-public";
-import { anneeUrl, CHAPITRES, pageMetadata, serieSlug, type Serie } from "@/lib/seo";
+import { anneeUrl, pageMetadata, serieSlug, type Serie } from "@/lib/seo";
 import { BacClient } from "./BacClient";
 
 export const metadata: Metadata = pageMetadata({
   title: "Annales bac C et D Mauritanie – Maths corrigées | BacUp",
   description:
-    "Annales de maths du bac C et D en Mauritanie : sujets année par année, corrigés détaillés et recherche par chapitre. Gratuit, sans compte.",
+    "Annales de maths du bac C et D en Mauritanie : sujets année par année, corrigés détaillés et recherche par photo. Gratuit, sans compte.",
   path: "/bac",
 });
 
-/** Liens rendus côté serveur vers chaque année et chaque chapitre : Google
+/** Liens rendus côté serveur vers chaque année : Google
  *  suit des liens, pas les boutons de BacClient. */
 async function AnnalesLinks() {
   const series: Serie[] = ["C", "D"];
@@ -52,20 +52,6 @@ async function AnnalesLinks() {
           )}
         </div>
       ))}
-      <div className="mt-3">
-        <Link href="/chapitres" className="font-semibold text-brand hover:underline">
-          Par chapitre
-        </Link>
-        <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-muted">
-          {CHAPITRES.map((c) => (
-            <li key={c.slug}>
-              <Link href={`/chapitres/${c.slug}`} className="hover:text-ink">
-                {c.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
     </nav>
   );
 }

@@ -15,7 +15,6 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 
 import { RevealOnScroll } from "./RevealOnScroll";
-import { CHAPITRES } from "@/lib/seo";
 import { BrandMark, BrandName } from "@/components/BrandMark";
 
 
@@ -212,6 +211,20 @@ function Steps() {
 /* ───────────────────────── Chapitres ───────────────────────── */
 
 /** BacUp ne couvre que les maths du bac C et D : on montre les chapitres, pas d'autres matières. */
+const CHAPITRES = [
+  "Fonctions ln et exp",
+  "Suites",
+  "Calcul intégral",
+  "Nombres complexes",
+  "Limites et continuité",
+  "Étude de fonctions",
+  "Similitudes",
+  "Arithmétique",
+  "Coniques",
+  "Probabilités",
+  "Équations différentielles",
+  "Géométrie dans l'espace",
+];
 
 function Chapters() {
   return (
@@ -226,14 +239,9 @@ function Chapters() {
           </h2>
           <p className="mt-2 text-muted">Les chapitres qui tombent au bac, avec les annales corrigées.</p>
           <ul className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
-            {CHAPITRES.map((c) => (
-              <li key={c.slug}>
-                <Link
-                  href={`/chapitres/${c.slug}`}
-                  className="surface surface-hover press block !rounded-full px-4 py-2 text-sm font-semibold"
-                >
-                  {c.label}
-                </Link>
+            {CHAPITRES.map((label) => (
+              <li key={label} className="surface !rounded-full px-4 py-2 text-sm font-semibold">
+                {label}
               </li>
             ))}
           </ul>
@@ -294,9 +302,6 @@ function Footer() {
           </Link>
           <Link href="/bac/serie-d" className="hover:text-ink">
             Annales bac D
-          </Link>
-          <Link href="/chapitres" className="hover:text-ink">
-            Chapitres
           </Link>
           <Link href="/confidentialite" className="hover:text-ink">
             Confidentialité

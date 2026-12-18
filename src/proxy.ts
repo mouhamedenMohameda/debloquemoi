@@ -26,7 +26,6 @@ const PUBLIC_PATHS = new Set<string>([
   "/register",
   "/forgot-password",
   "/bac",
-  "/chapitres",
   "/confidentialite",
   "/robots.txt",
   "/sitemap.xml",
@@ -42,9 +41,8 @@ const PUBLIC_PREFIXES = [
   "/static",
   // Fiches de rappel de 5e et 6e : ouvertes aussi depuis l'appli (navigateur).
   "/rappels",
-  // Pages publiques des annales (/bac/serie-c/2024…) et des chapitres.
+  // Pages publiques des annales (/bac/serie-c/2024…).
   "/bac/",
-  "/chapitres/",
   // Icônes et image de partage générées par Next (icon.png, opengraph-image.png…).
   "/icon",
   "/apple-icon",

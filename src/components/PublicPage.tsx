@@ -1,5 +1,5 @@
 /**
- * Cadre des pages publiques indexées (annales, chapitres) : barre visiteur si
+ * Cadre des pages publiques indexées (annales) : barre visiteur si
  * pas de compte, fil d'Ariane visible + BreadcrumbList pour Google, et un
  * appel à l'action en bas.
  */
