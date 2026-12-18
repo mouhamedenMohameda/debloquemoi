@@ -4,6 +4,165 @@ import { REGLE_RAPPELS } from "./rappels";
 export type HintLevel = 1 | 2 | 3;
 export type AppMode = "correct" | "explain";
 
+// ─── Questions du bac (rag-service POST /catalog/questions) ───────────────
+
+/** Question d'annale reconnue et réponse de son corrigé. */
+export type BacQuestionMatch = {
+  id: string;
+  key: string;
+  annee: number | null;
+  session: string;
+  serie: string;
+  exercice_numero: string | number;
+  question: string;
+  answer: string;
+  /** faux = corrigé non officiel BacUp (ne jamais le présenter comme officiel). */
+  officielle: boolean;
+  score: number;
+  /** vrai = l'élève a exactement les données du sujet ; faux = une donnée diffère (la question n'en dépend pas). */
+  donnees_identiques?: boolean;
+};
+
+export type BacDefinition = {
+  concept: string;
+  definition: string;
+  source: string;
+  /** vrai = phrase d'un corrigé officiel ; faux = corrigé non officiel ou formulation BacUp à valider. */
+  officielle: boolean;
+};
+
+export type BacQuestions = {
+  questions: { label: string; key?: string; type: string; match: BacQuestionMatch | null }[];
+  definitions: BacDefinition[];
+  /** Chapitre des exercices reconnus, sinon détecté dans le texte. */
+  chapitre?: string | null;
+  /** Forme du correcteur pour les types de questions présents (et le chapitre). */
+  methode?: string[];
+};
+
+/** Au-delà, les réponses suivantes ne sont pas reprises (budget du prompt). */
+const BAC_ANSWERS_MAX_CHARS = 12000;
+
+/** Questions reconnues, dans l'ordre de l'énoncé, dans la limite du budget. */
+export function matchedBacQuestions(bac?: BacQuestions | null): { label: string; match: BacQuestionMatch }[] {
+  const out: { label: string; match: BacQuestionMatch }[] = [];
+  let used = 0;
+  for (const q of bac?.questions ?? []) {
+    const m = q.match;
+    if (!m || !m.answer?.trim()) continue;
+    used += m.answer.length + m.question.length;
+    if (used > BAC_ANSWERS_MAX_CHARS) break;
+    out.push({ label: q.label, match: m });
+  }
+  return out;
+}
+
+function bacRef(m: BacQuestionMatch): string {
+  const sess = /compl/i.test(m.session) ? "complémentaire" : "normale";
+  return `Bac ${m.annee ?? "?"} – session ${sess} – série ${m.serie} – exercice ${m.exercice_numero}, question ${m.key}`;
+}
+
+/** « corrigé officiel » ou « corrigé non officiel BacUp » (jamais l'un pour l'autre). */
+export function corrigeKind(officielle: boolean): string {
+  return officielle ? "corrigé officiel" : "corrigé non officiel BacUp";
+}
+
+/**
+ * Bloc « RÉPONSES DES CORRIGÉS DU BAC » : les questions de l'énoncé déjà tombées
+ * au bac, avec la réponse du corrigé à reprendre. « mêmes données » seulement
+ * quand le service le dit (donnees_identiques) ; corrigé officiel ou non.
+ * `citeBac` : la règle d'honnêteté autorise-t-elle à citer le sujet ? Sur le
+ * chemin IA (aucun corrigé d'exercice servi), non.
+ */
+export function bacAnswersBlock(bac?: BacQuestions | null, citeBac = false): string {
+  const items = matchedBacQuestions(bac);
+  if (!items.length) return "";
+  const lines = [
+    "=== RÉPONSES DES CORRIGÉS DU BAC ===",
+    "Ces questions de l'énoncé sont déjà tombées au bac. Pour chacune : la question telle qu'elle a été posée, puis la réponse du corrigé.",
+    "CONSIGNE : reprends cette réponse — même résultat, même formulation, même longueur. Ne la rallonge JAMAIS : aucun rappel de cours, aucune théorie, aucune vérification ajoutés. Adapte-la seulement si une donnée de l'énoncé de l'élève diffère (nom, valeur, notation), en gardant la même forme. Un corrigé non officiel BacUp peut contenir une erreur : vérifie-le.",
+    citeBac
+      ? "Tu peux citer la source indiquée, et seulement elle. Un corrigé non officiel n'est jamais présenté comme officiel."
+      : "Ne dis pas que ces questions sont tombées au bac, ne cite ni année, ni série, ni numéro d'exercice, et ne parle pas de corrigé (règle d'honnêteté) : écris simplement la réponse.",
+    "",
+  ];
+  for (const { label, match: m } of items) {
+    const data =
+      m.donnees_identiques === true ? "mêmes données" : m.donnees_identiques === false ? "une donnée de l'élève diffère" : "";
+    lines.push(
+      `--- ${label ? `Question « ${label} » de l'élève` : "La question de l'élève"} (${[data, corrigeKind(m.officielle)].filter(Boolean).join(" ; ")}) ---`,
+    );
+    if (citeBac) lines.push(`Source : ${bacRef(m)}${m.officielle ? "" : " (corrigé non officiel)"}`);
+    lines.push("Question du bac :", m.question.trim(), `Réponse du ${corrigeKind(m.officielle)} :`, m.answer.trim(), "");
+  }
+  lines.push("=== FIN DES RÉPONSES DES CORRIGÉS ===", "");
+  return lines.join("\n");
+}
+
+/** Bloc « DÉFINITIONS DU BAC » : la définition à écrire quand une question la demande. */
+export function bacDefinitionsBlock(bac?: BacQuestions | null): string {
+  const defs = (bac?.definitions ?? []).filter((d) => d.definition?.trim());
+  if (!defs.length) return "";
+  return [
+    "=== DÉFINITIONS DU BAC ===",
+    "L'énoncé demande ces définitions. Écris chacune TELLE QUELLE, mot pour mot (forme attendue par le correcteur), puis traite la suite de la question. Pas de théorie ajoutée. Une « formulation BacUp à valider » n'est pas un corrigé officiel : corrige-la si elle est inexacte, sans la rallonger.",
+    ...defs.map((d) => `- ${d.concept} (${d.officielle ? "corrigé officiel" : "formulation BacUp à valider"}) : ${d.definition.trim()}`),
+    "=== FIN DES DÉFINITIONS ===",
+    "",
+  ].join("\n");
+}
+
+/**
+ * Principes du correcteur du bac mauritanien (docs/types-de-questions-bac.md du
+ * rag-service), toujours dans le prompt. La forme par type de question vient du
+ * service (champ `methode` de /catalog/questions : seulement les types présents
+ * dans l'énoncé, et le chapitre) : voir correcteurStyle.
+ */
+export const CORRECTEUR_STYLE = `=== STYLE DU CORRECTEUR DU BAC ===
+Réponds comme le corrigé du bac : la question posée, rien de plus, sans rappel de cours non demandé.
+- Définir : la phrase du cours. Justifier : un argument (« car »). En déduire : partir du résultat précédent.
+- Calculer : formule, A.N, résultat en gras avec unité. Montrer que : finir par le résultat demandé.
+- Longueur du barème : 0,25 pt ≈ une ligne ; 1 pt ≈ formule + calcul + résultat.`;
+
+/** Au-delà, les lignes `methode` suivantes ne sont pas reprises (budget du prompt). */
+const METHODE_MAX_CHARS = 600;
+
+/** Bloc STYLE : principes + forme du correcteur pour les types de cet énoncé (et le chapitre). */
+export function correcteurStyle(bac?: BacQuestions | null, chapterKnown = false): string {
+  const methode: string[] = [];
+  let used = 0;
+  for (const l of (bac?.methode ?? []).map((x) => x.trim()).filter(Boolean).slice(0, 4)) {
+    // trop long : la ligne sans son exemple, sinon rien
+    const line = used + l.length <= METHODE_MAX_CHARS ? l : l.split(" Exemple : ")[0];
+    if (used + line.length > METHODE_MAX_CHARS) continue;
+    methode.push(line);
+    used += line.length;
+  }
+  const chap = !chapterKnown && bac?.chapitre?.trim() ? `Chapitre : ${bac.chapitre.trim()}.` : "";
+  if (!methode.length && !chap) return CORRECTEUR_STYLE;
+  return [CORRECTEUR_STYLE, chap, methode.length ? "Pour les questions de cet énoncé :" : "", ...methode.map((l) => `- ${l}`)]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** Les figures n'arrivent à l'IA que sous forme de description texte. */
+export function describeFigures(t: string): string {
+  return t
+    .replace(/!\[([^\]]*)\]\(\/api\/figures\/[^\s)]+(?:\s+"([^"]*)")?\)/g, (_m, leg: string, title?: string) => {
+      const alt = (title ?? "").split("|")[1]?.trim();
+      return `[FIGURE — tu ne la vois pas, tu n'as que sa description : ${[leg, alt].filter(Boolean).join(" ; ") || "sans description"}. Ne dis jamais que tu vois la figure.]`;
+    })
+    // Figure dessinée par le site : l'IA n'a pas besoin de l'adresse encodée.
+    .replace(/!\[[^\]]*\]\(\/api\/plot\?s=[A-Za-z0-9_-]+\)/g, "[Figure tracée par le site à partir des valeurs ci-dessus.]");
+}
+
+/** Règle d'honnêteté ajoutée au prompt système : `examRef` = seule référence au bac autorisée. */
+export function honestyRule(examRef: string | null): string {
+  return examRef
+    ? `\n\nRÈGLE D'HONNÊTETÉ : la seule référence au bac que tu peux citer est « ${examRef} ».`
+    : "\n\nRÈGLE D'HONNÊTETÉ : ne cite AUCUN sujet du bac (année, série, numéro d'exercice), n'affirme jamais qu'un exercice ou une méthode « est tombé au bac » et n'invente aucune source.";
+}
+
 
 function ragBlock(ragContext?: string, lowConfidence?: boolean): string {
   if (!ragContext || ragContext.trim().length === 0) {
@@ -65,6 +224,10 @@ export function buildSystemPrompt(
   chapter?: Chapter,
   ragContext?: string,
   lowConfidence?: boolean,
+  /** Questions déjà tombées et définitions du bac (rag-service /catalog/questions). */
+  bac?: BacQuestions | null,
+  /** La règle d'honnêteté autorise-t-elle à citer le sujet d'annale ? */
+  citeBac = false,
 ): string {
   return [
     subject.pedagogy,
@@ -72,8 +235,12 @@ export function buildSystemPrompt(
     `Tu réponds toujours en français.`,
     ``,
     ragBlock(ragContext, lowConfidence),
+    bacAnswersBlock(bac, citeBac),
+    bacDefinitionsBlock(bac),
     `=== TYPE DE RÉPONSE ===`,
-    `Le message de l'élève contient un bloc « TA TÂCHE » qui fixe les questions à traiter. Tu le respectes à la lettre, il prime sur toute autre consigne : tu rédiges la correction complète, juste et détaillée, sans rien inventer.`,
+    `Le message de l'élève contient un bloc « TA TÂCHE » qui fixe les questions à traiter. Tu le respectes à la lettre, il prime sur toute autre consigne : tu rédiges la correction complète et juste, sans rien inventer.`,
+    ``,
+    correcteurStyle(bac, Boolean(chapter)),
     ``,
     `=== PROTOCOLE DE LECTURE OBLIGATOIRE ===`,
     `Avant de répondre, tu DOIS :`,
@@ -85,7 +252,7 @@ export function buildSystemPrompt(
     ``,
     // Maths : repères [[rappel:NXX]] vers les fiches de 5e et 6e (lib/rappels.ts).
     subject.id === "math" ? `${REGLE_RAPPELS}\n` : "",
-    `=== INTERDICTIONS STRICTES ===`,
+    `=== INTERDICTIONS STRICTES (calculs et démonstrations) ===`,
     `Tu ne dois JAMAIS, sous aucun prétexte, écrire :`,
     `❌ "On utilise la propriété des logarithmes" → tu DOIS nommer la propriété ET l'énoncer en entier.`,
     `❌ "Par les règles de dérivation" → tu DOIS dire LAQUELLE (composée, produit, quotient...) et l'énoncer.`,
@@ -95,7 +262,9 @@ export function buildSystemPrompt(
     `❌ Écrire le tableau de variation avant d'avoir calculé : f'(x), son signe, et les limites aux bornes.`,
     ``,
     `=== RÈGLES PÉDAGOGIQUES ===`,
-    `1. Tu n'utilises JAMAIS un théorème/formule/propriété sans le rappeler explicitement la première fois (énoncé complet, pas juste son nom).`,
+    subject.id === "math"
+      ? `1. Tu n'utilises JAMAIS un théorème/formule/propriété sans le rappeler explicitement la première fois (énoncé complet, pas juste son nom).`
+      : `1. Dans un calcul, tu nommes la loi utilisée en une ligne avant de l'appliquer, sans réciter le cours.`,
     `2. Tu ne rappelles JAMAIS deux fois la même chose dans la même réponse. Réfère-toi-y simplement.`,
     `3. Dans une correction complète, tu démontres TOUT : "f(x) < x" se prouve en étudiant g(x) = f(x) - x. "f(x) ~ ln(2x) en +∞" se prouve par factorisation et passage à la limite.`,
     `4. Tu choisis la méthode la PLUS SIMPLE qui aboutit. Préférer la dérivée d'une composée à L'Hôpital. Préférer une factorisation à un développement de Taylor.`,
@@ -108,18 +277,23 @@ export function buildSystemPrompt(
 
 // Correction en UNE étape : chaque demande renvoie la correction complète.
 // (HintLevel est conservé pour la compatibilité des clients et de l'historique.)
-const FULL_CORRECTION = `C'est la CORRECTION COMPLÈTE, rédigée comme une copie modèle du bac.
+const FULL_CORRECTION = `C'est la CORRECTION COMPLÈTE, rédigée comme le corrigé du bac.
 Pour chaque question à traiter :
-1. Rappelle en une phrase la méthode et, la première fois, le théorème ou la formule utilisés (énoncé complet).
+1. Question de cours : une ou deux phrases. Calcul : la méthode et la loi en une ligne (en maths, énoncé complet la première fois).
 2. Fais TOUS les calculs, ligne par ligne, sans sauter d'étape ; chaque affirmation est justifiée.
 3. Termine par le résultat de la question, mis en évidence en gras.
-4. Ajoute une vérification courte quand elle est utile (valeur testée, cohérence du signe, cas particulier).
+4. En maths, une vérification courte quand elle est utile ; jamais sur une question de cours.
 Les formules sont en LaTeX ($...$ et $$...$$). Pas d'introduction ni de conclusion générale.
 Si l'énoncé est incomplet ou illisible pour une question, dis-le et n'invente aucune donnée.
 Pour un QCM, donne la bonne réponse et justifie-la (et pourquoi les autres sont fausses si c'est rapide).
 Si une question n'a pas de solution (hypothèse contradictoire), montre-le au lieu d'inventer un résultat.`;
 
-function buildTaskBlock(_level: HintLevel, focus: string | undefined, questions?: string[]): string {
+function buildTaskBlock(
+  _level: HintLevel,
+  focus: string | undefined,
+  questions?: string[],
+  bacLabels?: string[],
+): string {
   const scope = focus
     ? `UNIQUEMENT la partie « ${focus} » de l'énoncé. N'aborde aucune autre question. Si tu as besoin du résultat d'une question précédente, écris : "*On admet le résultat de la question X : ...*" sans le redémontrer.`
     : "TOUTES les questions de l'énoncé, dans l'ordre, sans en sauter aucune (y compris les sous-questions a), b)…).";
@@ -136,13 +310,17 @@ N'en fusionne aucun, n'en saute aucun, n'en ajoute aucun. Si une question dépen
       : `CHAQUE question sous son titre, avec la numérotation de l'énoncé : \`## Question 1°\`, \`## Question 2° a)\`…, suivi de sa correction.
 Aucune question sans correction. Si l'énoncé ne contient qu'une seule question, corrige-la sans titre.`;
 
+  const bacNote = bacLabels?.length
+    ? `\nQuestions reconnues dans les annales (${bacLabels.map((l) => (l ? `« ${l} »` : "la question")).join(", ")}) : reprends la réponse du corrigé donnée dans « RÉPONSES DES CORRIGÉS DU BAC », sans la rallonger.\n`
+    : "";
+
   return `=== TA TÂCHE (obligatoire, prioritaire sur tout le reste) ===
-Type de réponse : CORRECTION COMPLÈTE, détaillée et structurée
+Type de réponse : CORRECTION COMPLÈTE, dans la forme du corrigé du bac
 Questions à traiter : ${scope}
 
 Format de la réponse :
 ${format}
-
+${bacNote}
 Règles :
 ${FULL_CORRECTION}
 === FIN DE LA TÂCHE ===`;
@@ -157,6 +335,8 @@ export function buildUserPrompt(
   _treatAll = false,
   /** Titres exacts des questions (`## Question 1° a)`…), dans l'ordre de l'énoncé. */
   questions?: string[],
+  /** Numéros des questions reconnues dans les annales (bloc « RÉPONSES DES CORRIGÉS DU BAC »). */
+  bacLabels?: string[],
 ): string {
   const focus = focusQuestion?.trim() || undefined;
 
@@ -172,7 +352,7 @@ export function buildUserPrompt(
 ${exercise}
 """
 
-${buildTaskBlock(level, focus, questions)}${history}`;
+${buildTaskBlock(level, focus, questions, bacLabels)}${history}`;
 }
 
 // === Mode "Expliquer une correction existante" ===
@@ -285,4 +465,46 @@ Explique cette correction en détail, en suivant fidèlement son raisonnement. P
 - Si un saut logique existe, comble-le.
 
 Termine par "## 💡 À retenir" avec les 2-3 points-clés à mémoriser.`;
+}
+
+// === Messages envoyés à l'IA pour une correction (chemin IA, hors explication) ===
+
+export type CorrectionMessagesInput = {
+  subject: Subject;
+  chapter?: Chapter;
+  ragContext?: string;
+  lowConfidence?: boolean;
+  /** Seule référence au bac autorisée (corrigé vérifié de cet exercice), sinon null. */
+  examRef: string | null;
+  exercise: string;
+  level: HintLevel;
+  previousHints: string[];
+  focus?: string;
+  treatAll?: boolean;
+  /** Titres exacts des questions de l'énoncé (vide avec un focus). */
+  questionTitles: string[];
+  /** Questions déjà tombées et définitions du bac (rag-service /catalog/questions). */
+  bac?: BacQuestions | null;
+};
+
+/**
+ * Les deux messages (système, élève) de la correction, exactement comme la
+ * route /api/hint les envoie (scripts/hint-prompt.ts s'en sert hors ligne).
+ * Une question d'annale n'est jamais citée : la règle d'honnêteté n'autorise
+ * que `examRef` (le sujet reconnu en entier), pas les autres annales.
+ */
+export function buildCorrectionMessages(i: CorrectionMessagesInput): { system: string; user: string } {
+  const bac = i.bac ?? null;
+  return {
+    system: buildSystemPrompt(i.subject, i.chapter, i.ragContext, i.lowConfidence, bac, false) + honestyRule(i.examRef),
+    user: buildUserPrompt(
+      describeFigures(i.exercise),
+      i.level,
+      i.previousHints,
+      i.focus,
+      i.treatAll ?? false,
+      i.questionTitles,
+      matchedBacQuestions(bac).map((q) => q.label),
+    ),
+  };
 }

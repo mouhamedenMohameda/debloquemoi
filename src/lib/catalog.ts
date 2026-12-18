@@ -8,6 +8,7 @@
 import "server-only";
 
 import { replaceFigureBlocks } from "./figure";
+import type { BacQuestions } from "./prompts";
 import { withAnnaleFigures } from "./sub-questions";
 import { FIGURES_ANNALES } from "@/data/figures-annales";
 
@@ -97,6 +98,48 @@ export async function analyzeExercise(filiere: string, text: string, statement?:
   const out = (await res.json()) as AnalyzeResult;
   if (out.exercise) out.exercise = { ...out.exercise, enonce: drawn(out.exercise.enonce) ?? "", correction: drawnCorrection(out.exercise.id, out.exercise.correction) };
   return out;
+}
+
+// ── Questions déjà tombées au bac (réponse du corrigé) et définitions ──────
+
+export type { BacQuestions, BacQuestionMatch, BacDefinition } from "./prompts";
+
+const QUESTIONS_TIMEOUT_MS = 4000;
+
+/**
+ * Questions de l'exercice déjà tombées au bac, avec la réponse de leur corrigé
+ * (officiel ou non, données identiques ou non), les définitions du bac demandées,
+ * le chapitre et la forme du correcteur pour les types de questions (rag-service
+ * POST /catalog/questions, mêmes en-têtes qu'analyzeExercise). Seuls les
+ * exercices validés des chapitres publiés de la série répondent.
+ * Tolérant aux erreurs : `null` si le service est absent, lent ou en erreur
+ * (la correction se fait alors sans).
+ */
+export async function matchQuestions(
+  filiere: string,
+  text: string,
+  matiere?: "math" | "pc",
+): Promise<BacQuestions | null> {
+  if (!S2S_KEY || !text || text.trim().length < 3) return null;
+  try {
+    const res = await fetch(`${BASE}/catalog/questions`, {
+      method: "POST",
+      headers: { "X-Api-Key": S2S_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify(matiere ? { filiere, text: text.slice(0, 20000), matiere } : { filiere, text: text.slice(0, 20000) }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(QUESTIONS_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      console.error(`[catalog] /catalog/questions : HTTP ${res.status}`);
+      return null;
+    }
+    const out = (await res.json()) as BacQuestions;
+    if (!out || !Array.isArray(out.questions) || !Array.isArray(out.definitions)) return null;
+    return out;
+  } catch (e) {
+    console.error("[catalog] /catalog/questions indisponible", e instanceof Error ? e.message : e);
+    return null;
+  }
 }
 
 // ── Recherche par question écrite (V1) ─────────────────────────────────────
