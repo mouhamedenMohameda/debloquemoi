@@ -1,20 +1,22 @@
 /**
  * /bac/serie-c/2024/exercice-2 (ou exercice-2-complementaire) — page publique :
  * l'énoncé et le corrigé d'un exercice vérifié, formules rendues par KaTeX
- * dans le HTML (lisibles par Google).
+ * dans le HTML (lisibles par Google). Sans compte, seul le début du corrigé
+ * est envoyé ; la suite est réservée aux élèves connectés.
  */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { SealCheck, TextAa } from "@phosphor-icons/react/dist/ssr";
+import { LockSimple, SealCheck, TextAa } from "@phosphor-icons/react/dist/ssr";
 
 import { MathText } from "@/components/MathText";
 import { PublicPage } from "@/components/PublicPage";
 import { anneeSerie } from "@/lib/annales-public";
 import type { AnnalesSession } from "@/lib/catalog";
+import { extraitCorrige } from "@/lib/corrige-extrait";
+import { getSession } from "@/lib/session";
 import {
   anneeUrl,
-  chapitresDe,
   exerciceSlug,
   exerciceUrl,
   pageMetadata,
@@ -48,7 +50,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const r = await resolve(params);
   if (!r) return {};
   const { f, annee, session, e } = r;
-  const chap = chapitresDe(e.chapitre).map((c) => c.label).join(", ") || e.chapitre;
+  const chap = e.chapitre;
   return pageMetadata({
     title: `${titre(f, annee, session, e.exercice_numero, !!e.correction)} | BacUp`,
     description: `Énoncé${e.correction ? " et corrigé détaillé" : ""} de l'exercice ${e.exercice_numero} du bac ${f} ${annee} de maths en Mauritanie${chap ? ` (${chap})` : ""}.`,
@@ -60,7 +62,12 @@ export default async function ExercicePage({ params }: Props) {
   const r = await resolve(params);
   if (!r) notFound();
   const { f, annee, session, e, sessions } = r;
-  const chapitres = chapitresDe(e.chapitre);
+  const eleve = await getSession();
+  const corrige = e.correction
+    ? eleve
+      ? { debut: e.correction, coupe: false }
+      : extraitCorrige(e.correction)
+    : null;
   const url = exerciceUrl(f, annee, e.exercice_numero, session);
   const autres = sessions.flatMap((s) =>
     s.exercises
@@ -83,12 +90,7 @@ export default async function ExercicePage({ params }: Props) {
       </h1>
       <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
         <span>{SESSION_LABEL[session]}</span>
-        {chapitres.map((c) => (
-          <Link key={c.slug} href={`/chapitres/${c.slug}`} className="pill press bg-brand/10 text-brand">
-            {c.label}
-          </Link>
-        ))}
-        {chapitres.length === 0 && e.chapitre && <span>· {e.chapitre}</span>}
+        {e.chapitre && <span>· {e.chapitre}</span>}
       </p>
 
       <section className="mt-6">
@@ -106,10 +108,32 @@ export default async function ExercicePage({ params }: Props) {
           <SealCheck size={20} weight="fill" className="text-teal-600" />
           Corrigé
         </h2>
-        {e.correction ? (
-          <div className="mt-3 rounded-2xl bg-[#fff8ef] p-4">
-            <MathText copie text={e.correction} />
-          </div>
+        {corrige ? (
+          <>
+            {corrige.debut && (
+              <div className="mt-3 rounded-2xl bg-[#fff8ef] p-4">
+                <MathText copie text={corrige.debut} />
+              </div>
+            )}
+            {corrige.coupe && (
+              <div className="surface mt-3 flex flex-col items-center gap-2 p-5 text-center">
+                <LockSimple size={24} weight="duotone" className="text-brand" />
+                <p className="font-display font-bold">La suite du corrigé est réservée aux élèves inscrits.</p>
+                <p className="text-sm text-muted">Le compte est gratuit, avec 10 crédits offerts.</p>
+                <div className="mt-1 flex flex-wrap justify-center gap-2">
+                  <Link href="/register" className="btn-brand !rounded-full !px-5 !py-2.5 !text-sm">
+                    Demander un compte
+                  </Link>
+                  <Link
+                    href="/login"
+                    className="press rounded-full px-4 py-2.5 text-sm font-semibold text-muted hover:text-ink"
+                  >
+                    Se connecter
+                  </Link>
+                </div>
+              </div>
+            )}
+          </>
         ) : (
           <p className="mt-2 text-sm text-muted">Le corrigé de cet exercice arrive bientôt.</p>
         )}

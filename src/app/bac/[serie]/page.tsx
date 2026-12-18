@@ -9,7 +9,7 @@ import { CalendarBlank } from "@phosphor-icons/react/dist/ssr";
 
 import { PublicPage } from "@/components/PublicPage";
 import { indexSerie } from "@/lib/annales-public";
-import { anneeUrl, CHAPITRES, pageMetadata, parseSerie, serieSlug, SESSION_LABEL } from "@/lib/seo";
+import { anneeUrl, pageMetadata, parseSerie, serieSlug, SESSION_LABEL } from "@/lib/seo";
 
 type Props = { params: Promise<{ serie: string }> };
 
@@ -62,17 +62,6 @@ export default async function SeriePage({ params }: Props) {
             </li>
           );
         })}
-      </ul>
-
-      <h2 className="font-display mt-10 text-xl font-extrabold">Réviser par chapitre</h2>
-      <ul className="mt-3 flex flex-wrap gap-2">
-        {CHAPITRES.map((c) => (
-          <li key={c.slug}>
-            <Link href={`/chapitres/${c.slug}`} className="pill press bg-brand/10 text-brand">
-              {c.label}
-            </Link>
-          </li>
-        ))}
       </ul>
     </PublicPage>
   );

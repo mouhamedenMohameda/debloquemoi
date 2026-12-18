@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import { exercicesSerie, indexSerie } from "@/lib/annales-public";
-import { anneeUrl, CHAPITRES, exerciceUrl, serieSlug, SITE_URL, type Serie } from "@/lib/seo";
+import { anneeUrl, exerciceUrl, serieSlug, SITE_URL, type Serie } from "@/lib/seo";
 
 // Régénéré toutes les heures : les nouveaux exercices vérifiés y entrent seuls.
 export const revalidate = 3600;
@@ -11,8 +11,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const out: MetadataRoute.Sitemap = [
     { url: url("/"), changeFrequency: "weekly", priority: 1 },
     { url: url("/bac"), changeFrequency: "weekly", priority: 0.9 },
-    { url: url("/chapitres"), changeFrequency: "monthly", priority: 0.7 },
-    ...CHAPITRES.map((c) => ({ url: url(`/chapitres/${c.slug}`), changeFrequency: "weekly" as const, priority: 0.7 })),
     { url: url("/confidentialite"), changeFrequency: "yearly", priority: 0.2 },
   ];
 
