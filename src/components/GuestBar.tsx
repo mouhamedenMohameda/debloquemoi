@@ -12,7 +12,7 @@ export async function GuestBar() {
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--background)]/75 backdrop-blur-xl">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
-        <Link href="/landing" className="press flex shrink-0 items-center gap-2.5" aria-label="BacUp">
+        <Link href="/" className="press flex shrink-0 items-center gap-2.5" aria-label="BacUp">
           <span className="bg-brand flex h-9 w-9 items-center justify-center rounded-[0.9rem] shadow-[0_6px_16px_-6px_rgba(194,65,12,0.8)]">
             <BrandMark size={20} />
           </span>

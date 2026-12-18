@@ -16,15 +16,20 @@ const COOKIE_NAME = process.env.SESSION_COOKIE_NAME ?? "debloquemoi_session";
 
 const MUST_CHANGE_COOKIE = "dm_must_change";
 
-// Chemins publics (pas besoin d'être connecté). /bac et /landing : aperçu
-// gratuit des contenus vérifiés (annales, corrigés) — sans IA.
+// Chemins publics (pas besoin d'être connecté). / : présentation pour un
+// visiteur (l'appli pour un élève connecté). /bac : aperçu gratuit des
+// contenus vérifiés (annales, corrigés) — sans IA. robots.txt et sitemap.xml
+// doivent rester lisibles par Google.
 const PUBLIC_PATHS = new Set<string>([
+  "/",
   "/login",
   "/register",
   "/forgot-password",
-  "/landing",
   "/bac",
+  "/chapitres",
   "/confidentialite",
+  "/robots.txt",
+  "/sitemap.xml",
 ]);
 
 // Préfixes publics (assets, internals Next, API routes, etc.).
@@ -37,6 +42,14 @@ const PUBLIC_PREFIXES = [
   "/static",
   // Fiches de rappel de 5e et 6e : ouvertes aussi depuis l'appli (navigateur).
   "/rappels",
+  // Pages publiques des annales (/bac/serie-c/2024…) et des chapitres.
+  "/bac/",
+  "/chapitres/",
+  // Icônes et image de partage générées par Next (icon.png, opengraph-image.png…).
+  "/icon",
+  "/apple-icon",
+  "/opengraph-image",
+  "/twitter-image",
 ];
 
 function isPublic(pathname: string): boolean {
@@ -61,6 +74,12 @@ async function hasValidSession(req: NextRequest): Promise<boolean> {
 
 export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
+
+  // Ancienne adresse de la présentation : une seule URL pour Google, « / ».
+  if (pathname === "/landing" || pathname === "/landing/") {
+    return NextResponse.redirect(new URL("/" + search, req.url), 301);
+  }
+
   const loggedIn = await hasValidSession(req);
 
   // Mot de passe temporaire : rien d'autre tant qu'il n'est pas remplacé.
@@ -82,8 +101,6 @@ export async function proxy(req: NextRequest) {
   }
 
   if (!loggedIn) {
-    // Visiteur sur l'accueil : présentation + aperçu gratuit plutôt que le login.
-    if (pathname === "/") return NextResponse.redirect(new URL("/landing", req.url));
     const url = new URL("/login", req.url);
     // Garde l'URL d'origine pour rediriger après login (à brancher plus tard)
     url.searchParams.set("next", pathname + search);
@@ -94,6 +111,9 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Applique à tout, sauf assets et API internes spécifiques (gérés par PUBLIC_PREFIXES).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // Applique à tout, sauf assets, fichiers lus par les robots et icônes :
+  // ils ne doivent jamais être redirigés vers /login.
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|icon.png|apple-icon.png|opengraph-image|twitter-image).*)",
+  ],
 };

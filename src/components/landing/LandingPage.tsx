@@ -1,5 +1,8 @@
+/**
+ * Présentation de BacUp, servie à l'adresse « / » aux visiteurs sans compte
+ * (l'ancienne adresse /landing redirige en 301 vers « / »).
+ */
 import Link from "next/link";
-import type { Metadata } from "next";
 import {
   ArrowRight,
   Camera,
@@ -12,15 +15,11 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 
 import { RevealOnScroll } from "./RevealOnScroll";
+import { CHAPITRES } from "@/lib/seo";
 import { BrandMark, BrandName } from "@/components/BrandMark";
 
-export const metadata: Metadata = {
-  title: "BacUp · Les maths du bac C et D, indice par indice",
-  description:
-    "Photographie ton exercice de maths du bac C ou D. Reçois d'abord un indice, puis la correction étape par étape si tu veux. Annales corrigées gratuites.",
-};
 
-export default function LandingPage() {
+export function LandingPage() {
   return (
     <div className="app-bg min-h-[100dvh] text-ink antialiased">
       <Nav />
@@ -59,7 +58,7 @@ function Nav() {
   return (
     <header className="sticky top-0 z-40 bg-[var(--background)]/70 backdrop-blur-xl">
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-5">
-        <Link href="/landing" className="press shrink-0" aria-label="BacUp">
+        <Link href="/" className="press shrink-0" aria-label="BacUp">
           <Logo hideNameOnTiny />
         </Link>
         <div className="flex items-center gap-2">
@@ -213,20 +212,6 @@ function Steps() {
 /* ───────────────────────── Chapitres ───────────────────────── */
 
 /** BacUp ne couvre que les maths du bac C et D : on montre les chapitres, pas d'autres matières. */
-const CHAPITRES = [
-  "Fonctions ln et exp",
-  "Suites",
-  "Calcul intégral",
-  "Nombres complexes",
-  "Limites et continuité",
-  "Étude de fonctions",
-  "Similitudes",
-  "Arithmétique",
-  "Coniques",
-  "Probabilités",
-  "Équations différentielles",
-  "Géométrie dans l'espace",
-];
 
 function Chapters() {
   return (
@@ -241,9 +226,14 @@ function Chapters() {
           </h2>
           <p className="mt-2 text-muted">Les chapitres qui tombent au bac, avec les annales corrigées.</p>
           <ul className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
-            {CHAPITRES.map((label) => (
-              <li key={label} className="surface !rounded-full px-4 py-2 text-sm font-semibold">
-                {label}
+            {CHAPITRES.map((c) => (
+              <li key={c.slug}>
+                <Link
+                  href={`/chapitres/${c.slug}`}
+                  className="surface surface-hover press block !rounded-full px-4 py-2 text-sm font-semibold"
+                >
+                  {c.label}
+                </Link>
               </li>
             ))}
           </ul>
@@ -298,7 +288,16 @@ function Footer() {
     <footer className="px-5 pb-10">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 border-t border-[var(--line)] pt-8 text-sm text-muted sm:flex-row">
         <Logo small />
-        <span className="flex items-center gap-4">
+        <span className="flex flex-wrap items-center justify-center gap-4">
+          <Link href="/bac/serie-c" className="hover:text-ink">
+            Annales bac C
+          </Link>
+          <Link href="/bac/serie-d" className="hover:text-ink">
+            Annales bac D
+          </Link>
+          <Link href="/chapitres" className="hover:text-ink">
+            Chapitres
+          </Link>
           <Link href="/confidentialite" className="hover:text-ink">
             Confidentialité
           </Link>

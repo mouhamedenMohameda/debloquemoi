@@ -4,6 +4,7 @@ import "./globals.css";
 import { Header } from "@/components/Header";
 import { getLocaleServer } from "@/lib/i18n";
 import { LanguageProvider } from "@/components/LanguageProvider";
+import { SITE_NAME, SITE_URL } from "@/lib/seo";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,9 +17,14 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "BacUp — Bac Mauritanie",
   description:
     "Indices progressifs et corrections pour les bacheliers mauritaniens.",
+  applicationName: SITE_NAME,
+  // Partage WhatsApp, Facebook, TikTok : l'image vient de opengraph-image.png.
+  openGraph: { siteName: SITE_NAME, locale: "fr_FR", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {
