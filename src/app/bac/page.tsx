@@ -30,7 +30,7 @@ async function AnnalesLinks() {
   return (
     <nav aria-labelledby="annales-liens" className="mx-auto w-full max-w-3xl px-4 pb-10 text-sm">
       <h2 id="annales-liens" className="font-display text-lg font-extrabold">
-        Annales bac C et D Mauritanie – Maths corrigées
+        Choisis ta série et ton année
       </h2>
       {series.map((f, i) => (
         <div key={f} className="mt-3">
