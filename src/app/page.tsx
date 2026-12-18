@@ -1,19 +1,56 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
 import { AuthApiError, creditsMe } from "@/lib/auth-api";
 import { betaMode, hasBetaAccess } from "@/lib/guided-chat";
 import { betaMode as bacBlancMode } from "@/lib/bac-blanc";
 import { accesBacBlanc, chapitresVisibles, profilBacBlanc, resumeChapitre } from "@/lib/bac-blanc-acces";
 import { getJwt, getSession } from "@/lib/session";
+import { JsonLd } from "@/components/JsonLd";
+import { LandingPage } from "@/components/landing/LandingPage";
+import { pageMetadata, SITE_NAME, SITE_URL } from "@/lib/seo";
 import HomeClient from "./HomeClient";
 
-export const metadata = {
-  title: "BacUp",
+const TITLE = "BacUp – Maths bac C et D Mauritanie : annales corrigées et indices";
+const DESCRIPTION =
+  "Annales corrigées du bac C et D de Mauritanie en maths, gratuites. Photographie ton exercice : un indice d'abord, puis la correction étape par étape.";
+
+// « / » : la présentation pour un visiteur (et Google), l'appli pour un élève connecté.
+export async function generateMetadata(): Promise<Metadata> {
+  if (await getSession()) return { title: "BacUp" };
+  return pageMetadata({ title: TITLE, description: DESCRIPTION, path: "/" });
+}
+
+const SITE_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: `${SITE_URL}/icon.png`,
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      inLanguage: "fr",
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+  ],
 };
 
 export default async function Page() {
   const session = await getSession();
-  if (!session) redirect("/login");
+  if (!session) {
+    return (
+      <>
+        <JsonLd data={SITE_LD} />
+        <LandingPage />
+      </>
+    );
+  }
 
   // Crédits BacUp : limitent le nombre de photos en attente
   // (1 crédit par photo). En cas d'erreur, on démarre prudemment à 0.

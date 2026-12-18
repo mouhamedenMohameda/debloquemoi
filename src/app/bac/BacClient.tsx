@@ -239,9 +239,19 @@ export function BacClient({
         <span className="float-y bg-brand-grad mx-auto flex h-16 w-16 items-center justify-center rounded-[1.4rem] text-white shadow-[0_16px_32px_-12px_rgba(194, 65, 12,0.75)]">
           <GraduationCap size={32} weight="fill" />
         </span>
-        <h1 className="font-display mt-5 text-[1.7rem] font-extrabold text-ink">
-          {ar ? "في أي شعبة أنت؟" : "Tu es en quelle série ?"}
-        </h1>
+        {guest && !changingFiliere ? (
+          <>
+            {/* Visiteur (et Google) : un titre qui dit ce que contient la page. */}
+            <h1 className="font-display mt-5 text-[1.7rem] font-extrabold leading-tight text-ink">
+              {ar ? "حوليات الباكالوريا C و D – الرياضيات مع التصحيح" : "Annales bac C et D Mauritanie – Maths corrigées"}
+            </h1>
+            <p className="mt-2 text-lg font-semibold text-ink">{ar ? "في أي شعبة أنت؟" : "Tu es en quelle série ?"}</p>
+          </>
+        ) : (
+          <h1 className="font-display mt-5 text-[1.7rem] font-extrabold text-ink">
+            {ar ? "في أي شعبة أنت؟" : "Tu es en quelle série ?"}
+          </h1>
+        )}
         <div className="mt-7 grid grid-cols-2 gap-3">
           {(["C", "D"] as const).map((f) => {
             const Ico = f === "C" ? MathOperations : Leaf;
