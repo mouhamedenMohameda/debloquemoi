@@ -50,8 +50,12 @@ const PUBLIC_PREFIXES = [
   "/twitter-image",
 ];
 
+// Fichier de validation Google Search Console (public/googleXXXX.html).
+const GOOGLE_VERIFICATION_RE = /^\/google[0-9a-f]+\.html$/;
+
 function isPublic(pathname: string): boolean {
   if (PUBLIC_PATHS.has(pathname)) return true;
+  if (GOOGLE_VERIFICATION_RE.test(pathname)) return true;
   return PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
 }
 
