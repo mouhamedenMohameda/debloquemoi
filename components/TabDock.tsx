@@ -47,7 +47,7 @@ export function TabDock({ state, navigation }: BottomTabBarProps) {
       <View
         className="flex-row items-center justify-around rounded-[26px] border border-white/60 px-1.5 py-1.5"
         style={{
-          backgroundColor: "rgba(255,255,255,0.92)",
+          backgroundColor: "#ffffff",
           shadowColor: "#1b1b1f",
           shadowOpacity: 0.18,
           shadowRadius: 24,
