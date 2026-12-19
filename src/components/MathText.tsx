@@ -121,6 +121,21 @@ export function MathText({ text, copie = false }: { text: string; copie?: boolea
               );
             },
             hr: () => <hr className="my-4 border-slate-200" />,
+            // Sujet en PDF (badge « tombée au bac ») ou autre site : nouvel
+            // onglet, pour ne pas quitter la correction. « voir le rappel » : même onglet.
+            a: ({ href, children }) => {
+              const url = typeof href === "string" ? href : "";
+              const away = /^https?:\/\//i.test(url) || /^\/api\/bac\/[^?#]*\.pdf(?:[?#]|$)/i.test(url);
+              return (
+                <a
+                  href={url}
+                  className="font-medium text-indigo-700 underline underline-offset-2"
+                  {...(away ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                >
+                  {children}
+                </a>
+              );
+            },
             // Figures : uniquement nos propres images (static/, /api/figures/ ou /api/plot?…).
             // Markdown : ![légende FR](/api/figures/x.png "légende AR|texte alternatif")
             img: ({ src, alt, title }) => {

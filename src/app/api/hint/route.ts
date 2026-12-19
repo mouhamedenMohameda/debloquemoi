@@ -27,7 +27,9 @@ import { autoSubjectFor, pcSubjectFor } from "@/lib/pc-matiere";
 import { ajouterRappels } from "@/lib/rappels";
 import { getJwt, getSession } from "@/lib/session";
 import { getLocaleServer } from "@/lib/i18n";
-import { analyzeExercise, matchQuestions, type AnalyzeResult } from "@/lib/catalog";
+import { analyzeExercise, matchQuestions, type AnalyzeResult, type BacQuestions } from "@/lib/catalog";
+import { pdfRefs } from "@/lib/annales-sujets";
+import { badgeLine, exerciseBadgeLine, insertBadges, tombeeOf } from "@/lib/bac-badges";
 import { newtonValidateExercise } from "@/lib/newton";
 import {
   buildRepairPrompt,
@@ -235,13 +237,53 @@ export async function POST(req: NextRequest) {
       ? "> ⚠️ **غير مُراجَع** — تصحيح كتبه الذكاء الاصطناعي.\n\n"
       : "> ⚠️ **non vérifié** — correction rédigée par l'IA.\n\n";
   })();
-  // Renvoi discret vers les annales, en bas, seulement s'il y a une correspondance.
-  const footer =
+  // Renvoi discret vers les annales, en bas, seulement s'il y a une correspondance
+  // et qu'aucune question n'a son badge « tombée au bac » (voir withBadges).
+  const chapterFooter =
     publishedChapter && (publishedChapter.notions ?? []).some((n) => n.years.length > 0)
       ? ar
         ? "\n\n---\n*سبق أن جاء هذا الفصل في الباكالوريا : انظر «حولياتي».*"
         : "\n\n---\n*Ce chapitre est déjà tombé au bac : voir « Mes annales ».*"
       : "";
+
+  // Questions de l'énoncé déjà tombées au bac (rag-service /catalog/questions) :
+  // lancé tout de suite, pour le badge sous chaque question (aussi quand la
+  // correction est resservie du cache) et pour les réponses des corrigés du
+  // prompt. Seulement sans corrigé de l'exercice entier ; pas de banque de
+  // questions en SVT. Tolérant aux erreurs (null).
+  const bacQuestionsP: Promise<BacQuestions | null> =
+    !isExplain && !verifiedCorrection && filiere && subject.id !== "svt"
+      ? matchQuestions(filiere, exercise.slice(0, 20000), subject.id === "math" ? "math" : "pc")
+      : Promise.resolve(null);
+
+  /**
+   * Badge « tombée au bac » sous chaque question reconnue, avec le lien vers le
+   * sujet en PDF ; exercice reconnu en entier : une ligne pour l'exercice. Sinon,
+   * le bandeau du chapitre. Ajouté au moment de servir (jamais mis en cache). La
+   * ligne ne parle pas du corrigé : elle ne peut pas le dire officiel.
+   */
+  const withBadges = async (text: string): Promise<string> => {
+    if (isExplain) return text + chapterFooter;
+    try {
+      const bac = await bacQuestionsP;
+      const sujet = async (serie: string, annee: number, session: string) =>
+        (await pdfRefs(analysis?.matiere_id ?? subject.id, serie, annee, session)).sujets_pdf[0] ?? null;
+      const badges: { key: string; line: string }[] = [];
+      for (const q of bac?.questions ?? []) {
+        const t = tombeeOf(q);
+        if (!t?.annee) continue;
+        badges.push({ key: q.key ?? "", line: badgeLine(t, await sujet(t.serie, t.annee, t.session), ar) });
+      }
+      if (badges.length) return insertBadges(text, badges);
+      if (knownExercise?.annee && filiere) {
+        const pdf = await sujet(filiere, knownExercise.annee, knownExercise.session);
+        return `${text.replace(/\s+$/, "")}\n\n${exerciseBadgeLine(knownExercise, filiere.toUpperCase(), pdf, ar)}`;
+      }
+    } catch (e) {
+      console.error("[hint] badge « tombée au bac » indisponible", e instanceof Error ? e.message : e);
+    }
+    return text + chapterFooter;
+  };
 
   // Lignes « Ça vient de la 5e/6e » : repères de l'IA + repérage sans IA,
   // ajoutés au moment de servir (IA, cache ou corrigé vérifié), maths seulement.
@@ -269,7 +311,7 @@ export async function POST(req: NextRequest) {
           : null;
     if (servedCorrection) {
       return NextResponse.json({
-        hint: banner + avecRappels((await ensureValidMath(servedCorrection)).text) + footer,
+        hint: banner + (await withBadges(avecRappels((await ensureValidMath(servedCorrection)).text))),
         level,
         usage: { prompt: 0, completion: 0, total: 0, model: "verified" },
         truncated: false,
@@ -441,7 +483,7 @@ export async function POST(req: NextRequest) {
     await rememberPaid();
     const total = cached.usage_total && cached.usage_total > 0 ? cached.usage_total : 1;
     return NextResponse.json({
-      hint: banner + avecRappels((await ensureValidMath(cached.content)).text) + footer,
+      hint: banner + (await withBadges(avecRappels((await ensureValidMath(cached.content)).text))),
       level,
       usage: { prompt: 0, completion: total, total, model: cached.model || DEFAULT_MODEL },
       truncated: false,
@@ -537,10 +579,7 @@ export async function POST(req: NextRequest) {
   // retire que les questions qui en dépendent) et renvoie la réponse de son
   // corrigé, les définitions demandées et la forme du correcteur (methode).
   // Best-effort : en cas d'erreur, la correction se fait sans.
-  const bacQuestions =
-    !isExplainMode && !verifiedCorrection && filiere && subject.id !== "svt"
-      ? await matchQuestions(filiere, exercise.slice(0, 20000), subject.id === "math" ? "math" : "pc")
-      : null;
+  const bacQuestions = await bacQuestionsP;
   if (bacQuestions) {
     const n = bacQuestions.questions.filter((q) => q.match).length;
     if (n || bacQuestions.definitions.length) {
@@ -748,7 +787,7 @@ export async function POST(req: NextRequest) {
   await rememberPaid();
 
   return NextResponse.json({
-    hint: banner + content + footer,
+    hint: banner + (await withBadges(content)),
     level,
     usage,
     truncated: finishReason === "length",
