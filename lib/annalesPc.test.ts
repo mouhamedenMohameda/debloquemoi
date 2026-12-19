@@ -17,7 +17,7 @@ import {
   recueilLabel,
   sizeLabel,
 } from "./annalesPc";
-import { localMathsIndex, mathSujetLocal, pdfLinks, pdfLinkUrl } from "./annaleSujets";
+import { correctionsMarkdown, localMathsIndex, mathSujetLocal, pdfLinks, pdfLinkUrl, sessionCorrections } from "./annaleSujets";
 import { isViewablePdfUrl, pdfOrigin } from "./pdfViewer";
 
 let ok = 0;
@@ -145,5 +145,18 @@ eq("secours : deux sessions en 2016", d16?.sessions.map((s) => s.session).join("
 eq("secours : lien maurimath", d16?.sessions[1].sujets[0].url, "https://maurimath.net/documents/sbac/BacD2016comp.pdf");
 check("secours : seulement la série D", !loc.years.some((y) => y.sessions.some((s) => s.sujets.some((f) => /BacC|p\da-/.test(f.url ?? "")))));
 eq("titre maths", pdfTitle("C", { annee: 2019, session: "normale", label: "Sujet" }, false, "maths"), "Maths · Bac C 2019 SN · Sujet");
+
+// Corrigé BacUp : corrections de la session, sans énoncé
+const rows = [
+  { exercice_numero: 1, available: true, correction: "  A  " },
+  { exercice_numero: 2, available: false, correction: "caché" },
+  { exercice_numero: 3, available: true, correction: null },
+  { exercice_numero: "4", available: true, correction: "D" },
+];
+const cs = sessionCorrections(rows);
+eq("corrections gardées", cs.map((c) => c.numero).join(","), "1,4");
+eq("une seule page", correctionsMarkdown(cs), "### Exercice 1\n\nA\n\n---\n\n### Exercice 4\n\nD");
+eq("arabe", correctionsMarkdown(cs.slice(1), true), "### التمرين 4\n\nD");
+eq("rien reçu", sessionCorrections(undefined).length, 0);
 
 console.log(`annalesPc : ${ok} tests OK`);
