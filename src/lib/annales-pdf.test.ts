@@ -114,3 +114,20 @@ test("matières : SVT sans correction rédigée", () => {
   assert.ok(!m.hidesStoredCorrection("pc"));
   assert.ok(!m.hidesStoredCorrection("math"));
 });
+
+test("Corrigé BacUp : corrections de la session, sans énoncé", () => {
+  const rows = [
+    { exercice_numero: 1, available: true, correction: "  A  " },
+    { exercice_numero: 2, available: false, correction: "caché" },
+    { exercice_numero: 3, available: true, correction: null },
+    { exercice_numero: "4", available: true, correction: "D" },
+  ];
+  const list = m.sessionCorrections(rows);
+  assert.deepEqual(list, [
+    { numero: "1", correction: "  A  " },
+    { numero: "4", correction: "D" },
+  ]);
+  assert.equal(m.correctionsMarkdown(list), "### Exercice 1\n\nA\n\n---\n\n### Exercice 4\n\nD");
+  assert.equal(m.correctionsMarkdown(list.slice(1), true), "### التمرين 4\n\nD");
+  assert.deepEqual(m.sessionCorrections(undefined), []);
+});

@@ -188,3 +188,19 @@ export function withMaurimath<T extends { years: PdfIndexYear[] }>(index: T, fil
 export function hidesStoredCorrection(matiereId: string | null | undefined): boolean {
   return pdfMatiereOf(matiereId) === "svt";
 }
+
+// ── Corrigé BacUp : les corrections rédigées d'une session, sans énoncé ─────
+
+export type SessionRow = { exercice_numero: string | number; available?: boolean; correction?: string | null };
+
+/** Les corrections rédigées d'une session (exercices vérifiés seulement), dans l'ordre du sujet. */
+export function sessionCorrections(rows: SessionRow[] | null | undefined): { numero: string; correction: string }[] {
+  return (rows ?? [])
+    .filter((r) => r.available !== false && typeof r.correction === "string" && r.correction.trim() !== "")
+    .map((r) => ({ numero: String(r.exercice_numero), correction: r.correction as string }));
+}
+
+/** Une seule page : « Exercice 1 », sa correction, puis l'exercice suivant. */
+export function correctionsMarkdown(list: { numero: string; correction: string }[], ar = false): string {
+  return list.map((c) => `### ${ar ? "التمرين" : "Exercice"} ${c.numero}\n\n${c.correction.trim()}`).join("\n\n---\n\n");
+}
