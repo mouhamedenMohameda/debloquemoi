@@ -21,6 +21,8 @@ export type BacQuestionMatch = {
   score: number;
   /** vrai = l'élève a exactement les données du sujet ; faux = une donnée diffère (la question n'en dépend pas). */
   donnees_identiques?: boolean;
+  /** Nom de la partie dans le sujet quand ce n'est pas « Exercice N » (SVT récente : « QROC »…). */
+  exercice_titre?: string | null;
 };
 
 /** Où une question est déjà tombée au bac, sans la réponse (badge sous la correction). */
