@@ -119,7 +119,7 @@ const QUESTIONS_TIMEOUT_MS = 4000;
 export async function matchQuestions(
   filiere: string,
   text: string,
-  matiere?: "math" | "pc",
+  matiere?: "math" | "pc" | "svt",
 ): Promise<BacQuestions | null> {
   if (!S2S_KEY || !text || text.trim().length < 3) return null;
   try {
