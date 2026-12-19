@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { APP_SUBJECTS, SUBJECTS, copieAllowed } from "@/lib/subjects";
 import dynamic from "next/dynamic";
 import { detectSubQuestions, splitExercises, type StatementExercise } from "@/lib/sub-questions";
-import { EXERCISE_PRICE_CREDITS, EXERCISE_REUSED_PRICE_CREDITS } from "@/lib/exercise-price";
+import { EXERCISE_PRICE_CREDITS, EXERCISE_REUSED_PRICE_CREDITS, allExercisesPrice } from "@/lib/exercise-price";
 import { loadExercisePass, saveExercisePass } from "@/lib/exercise-pass-client";
 import { createWebHistorySync } from "@/lib/history-client";
 import { archivePreview, questionsLabel } from "@/lib/archive-preview";
@@ -820,6 +820,72 @@ export default function HomeClient({
     setLoading(false);
   }
 
+  // « Corriger tous les exercices » d'une photo de plusieurs exercices : chaque
+  // exercice est envoyé seul et payé comme un exercice (prix fixe s'il a au
+  // moins 2 questions, 1 crédit sinon ; moins s'il est déjà corrigé).
+  async function askAllExercises(parts: StatementExercise[]) {
+    if (parts.length < 2) return;
+    setLoading(true);
+    setError(null);
+    for (let i = 0; i < parts.length; i++) {
+      const ex = parts[i];
+      const key = `exo:${i}:${ex.title}`;
+      if (groups.find((g) => g.focusKey === key)?.hints.some((h) => h.level === 4)) continue;
+      setFanProgress({ current: i + 1, total: parts.length, label: ex.title });
+      const whole = detectSubQuestions(ex.text).length >= 2;
+      try {
+        const res = await fetch("/api/hint", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            exercise: ex.text,
+            ...subjectRequest,
+            level: 4,
+            previousHints: [],
+            treatAll: true,
+            wholeExercise: whole,
+            exercisePass: (whole ? loadExercisePass(ex.text) : null) ?? undefined,
+          }),
+        });
+        const data = await res.json();
+        if (whole && typeof data.exercise_pass === "string" && data.exercise_pass) {
+          saveExercisePass(ex.text, data.exercise_pass);
+        }
+        if (!res.ok) {
+          if (data.code === "no_credits") setNoCredits(true);
+          throw new Error(data.error ?? "Erreur");
+        }
+        router.refresh();
+        adoptSubject(data);
+        const newHint: Hint = {
+          level: 4,
+          text: data.hint,
+          usage: data.usage,
+          mode: "correct",
+          similarExam: data.similar_exam ?? null,
+          cached: data.cached === true,
+          debitedCredits: typeof data.debited_credits === "number" ? data.debited_credits : undefined,
+        };
+        setGroups((prev) => [
+          ...prev.filter((g) => g.focusKey !== key),
+          { focusKey: key, focusLabel: ex.title, hints: [newHint] },
+        ]);
+        requestAnimationFrame(() => {
+          lastGroupRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+        });
+      } catch (e) {
+        setError(
+          locale === "ar"
+            ? `خطأ في ${ex.title} : ${e instanceof Error ? e.message : "غير معروف"}`
+            : `Erreur sur ${ex.title} : ${e instanceof Error ? e.message : "inconnue"}`,
+        );
+        break;
+      }
+    }
+    setFanProgress(null);
+    setLoading(false);
+  }
+
   async function askHint(targetLevel?: HintLevel) {
     const level = targetLevel ?? nextLevel;
     if (!level) return;
@@ -1201,6 +1267,40 @@ export default function HomeClient({
                         ? `كل تمرين يُصحَّح ويُدفع وحده (${EXERCISE_PRICE_CREDITS} أرصدة للتمرين كاملاً).`
                         : `Chaque exercice se corrige et se paie à part (${EXERCISE_PRICE_CREDITS} crédits pour un exercice entier).`}
                     </p>
+                    {mode === "correct" && (() => {
+                      const price = allExercisesPrice(exercisesInText.map((ex) => detectSubQuestions(ex.text).length));
+                      return (
+                        <div className="mt-2.5 space-y-1.5">
+                          <button
+                            type="button"
+                            onClick={() => askAllExercises(exercisesInText)}
+                            disabled={loading || ocrLoading}
+                            className="btn-brand w-full"
+                          >
+                            {loading && fanProgress ? (
+                              <>
+                                <Spinner />
+                                <span>{fanProgress.label} ({fanProgress.current}/{fanProgress.total})</span>
+                              </>
+                            ) : (
+                              <>
+                                <Sparkle size={19} weight="fill" />
+                                <span>
+                                  {locale === "ar"
+                                    ? `صحّح التمارين ${exercisesInText.length}`
+                                    : `Corriger les ${exercisesInText.length} exercices`}
+                                </span>
+                              </>
+                            )}
+                          </button>
+                          <p className="text-center text-[12px] font-semibold text-amber-900">
+                            {locale === "ar"
+                              ? `${price} أرصدة على الأكثر (أقل إذا كان تمرين مصححاً من قبل) · يتبقى لك ${credits}`
+                              : `${price} crédits au plus (moins si un exercice est déjà corrigé) · il t'en reste ${credits}`}
+                          </p>
+                        </div>
+                      );
+                    })()}
                   </div>
                 ) : photoExercises.length >= 2 && photoExercises.some((p) => p.text === exercise) ? (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">

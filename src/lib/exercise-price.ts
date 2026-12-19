@@ -33,3 +33,13 @@ export function exerciseCharge(prior: number, reused: boolean): { charge: number
 export function exercisePassKey(exercise: string): string {
   return (exercise ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 }
+
+/**
+ * Prix affiché pour « Corriger tous les exercices » d'une photo de plusieurs
+ * exercices : chaque exercice au prix d'un exercice entier (une question
+ * seule : 1 crédit). `questionCounts` = nombre de questions de chaque exercice.
+ * C'est un maximum : un exercice déjà corrigé ou au corrigé vérifié coûte moins.
+ */
+export function allExercisesPrice(questionCounts: number[]): number {
+  return questionCounts.reduce((sum, n) => sum + (n >= 2 ? EXERCISE_PRICE_CREDITS : 1), 0);
+}

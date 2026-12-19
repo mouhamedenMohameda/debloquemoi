@@ -85,3 +85,16 @@ test("numéros « 1- », « 2/ », « 3-a) », « 4.b) » : une question chacun"
   // « 2-1 » (sous-numérotation de physique) reste une question à part.
   assert.deepEqual(detectSubQuestions("2-1 Calculer la vitesse.\n2-2 En déduire l'énergie."), ["2-1", "2-2"]);
 });
+
+test("« Corriger tous les exercices » : chaque exercice au prix d'un exercice", async () => {
+  const { allExercisesPrice, EXERCISE_PRICE_CREDITS }: typeof import("./exercise-price") = await import(
+    new URL("./exercise-price.ts", import.meta.url).href
+  );
+  const parts = splitExercises(ocr(`${fx.exercice1}\n\n${fx.exercice2}`));
+  const counts = parts.map((p) => detectSubQuestions(p.text).length);
+  assert.deepEqual(counts, [7, 5]);
+  // Bac C 2013 SC, exercices 1 et 2 : 3 + 3 = 6 crédits (plus 1 pour la photo).
+  assert.equal(allExercisesPrice(counts), 2 * EXERCISE_PRICE_CREDITS);
+  // Un exercice d'une seule question se paie comme une question.
+  assert.equal(allExercisesPrice([1, 4]), 1 + EXERCISE_PRICE_CREDITS);
+});
