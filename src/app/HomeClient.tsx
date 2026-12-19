@@ -122,8 +122,8 @@ const LEVEL_BUTTON: Record<HintLevel, string> = {
 };
 
 const FOCUS_KEY_ALL = "__all__";
-const SUBJECT_NAME_FR: Record<string, string> = { math: "Maths", physique: "Physique", chimie: "Chimie" };
-const SUBJECT_NAME_AR: Record<string, string> = { math: "الرياضيات", physique: "الفيزياء", chimie: "الكيمياء" };
+const SUBJECT_NAME_FR: Record<string, string> = { math: "Maths", physique: "Physique", chimie: "Chimie", svt: "SVT" };
+const SUBJECT_NAME_AR: Record<string, string> = { math: "الرياضيات", physique: "الفيزياء", chimie: "الكيمياء", svt: "العلوم الطبيعية" };
 const HISTORY_KEY_PREFIX = "debloquemoi_sessions_v1:";
 const MAX_SESSIONS = 50;
 
@@ -1600,7 +1600,7 @@ export default function HomeClient({
                   <span className="font-semibold text-ink">
                     {locale === "ar"
                       ? `صُحِّح في ${SUBJECT_NAME_AR[subjectId] ?? subjectId}.`
-                      : `Corrigé en ${(SUBJECT_NAME_FR[subjectId] ?? subjectId).toLowerCase()}.`}
+                      : `Corrigé en ${subjectId === "svt" ? "SVT" : (SUBJECT_NAME_FR[subjectId] ?? subjectId).toLowerCase()}.`}
                   </span>
                   <span>{locale === "ar" ? "ليست المادة الصحيحة؟" : "Ce n'est pas la bonne matière ?"}</span>
                   {APP_SUBJECTS.filter((x) => x.id !== subjectId).map((x) => (

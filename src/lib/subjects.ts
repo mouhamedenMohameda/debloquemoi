@@ -291,12 +291,14 @@ export const SUBJECTS: Subject[] = [
 ];
 
 /**
- * Matières proposées à l'élève dans l'interface : maths, physique et chimie
- * (séries C et D). `SUBJECTS` reste complet pour que l'API et les anciennes
- * sessions continuent de fonctionner ; seul l'affichage est limité.
+ * Matières proposées à l'élève dans l'interface : maths, physique, chimie et
+ * SVT (séries C et D). `SUBJECTS` reste complet pour que l'API et les
+ * anciennes sessions continuent de fonctionner ; seul l'affichage est limité.
+ * SVT : correction rédigée par l'IA, badge « tombée au bac » pour les sujets
+ * vérifiés contre leur PDF.
  */
 export const APP_SUBJECTS: Subject[] = SUBJECTS.filter((s) =>
-  ["math", "physique", "chimie"].includes(s.id),
+  ["math", "physique", "chimie", "svt"].includes(s.id),
 );
 
 /** « Ma copie » (l'IA juge la correction de l'élève) : maths uniquement. */
