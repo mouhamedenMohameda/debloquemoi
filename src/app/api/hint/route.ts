@@ -43,6 +43,7 @@ import {
   coverage,
   extractCorrection,
   photoPart,
+  splitExercises,
   questionTitle,
   reorderAnswer,
   replaceSections,
@@ -121,6 +122,28 @@ export async function POST(req: NextRequest) {
   }
   if (![1, 2, 3, 4].includes(level)) {
     return NextResponse.json({ error: "Niveau d'indice invalide." }, { status: 400 });
+  }
+
+  // Plusieurs exercices dans le même texte (photo de deux exercices) : les
+  // questions du 2e se confondraient avec celles du 1er et tout serait corrigé
+  // au prix d'un seul exercice. L'élève choisit l'exercice à corriger ; refusé
+  // ici avant tout débit (anciennes versions de l'appli).
+  const severalExercises = splitExercises(exercise);
+  if (severalExercises.length >= 2) {
+    const n = severalExercises.length;
+    const arEarly = req.headers.get("x-locale")
+      ? req.headers.get("x-locale") === "ar"
+      : (await getLocaleServer()) === "ar";
+    return NextResponse.json(
+      {
+        error: arEarly
+          ? `هذا النص يحتوي على ${n} تمارين. احتفظ بتمرين واحد فقط في النص ثم أعد المحاولة: كل تمرين يُصحَّح وحده.`
+          : `Ce texte contient ${n} exercices. Garde un seul exercice dans le texte, puis relance : chaque exercice se corrige à part.`,
+        code: "several_exercises",
+        exercises: severalExercises.map((e) => e.title),
+      },
+      { status: 422 },
+    );
   }
 
   // « auto » : une seule entrée « Corriger mon exercice », la matière est

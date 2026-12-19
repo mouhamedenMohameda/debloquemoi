@@ -5,8 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { APP_SUBJECTS, SUBJECTS, copieAllowed } from "@/lib/subjects";
 import dynamic from "next/dynamic";
-import { detectSubQuestions } from "@/lib/sub-questions";
-import { EXERCISE_PRICE_CREDITS, EXERCISE_REUSED_PRICE_CREDITS } from "@/lib/exercise-price";
+import { detectSubQuestions, splitExercises, type StatementExercise } from "@/lib/sub-questions";
+import { EXERCISE_PRICE_CREDITS, EXERCISE_REUSED_PRICE_CREDITS, allExercisesPrice } from "@/lib/exercise-price";
 import { loadExercisePass, saveExercisePass } from "@/lib/exercise-pass-client";
 import { createWebHistorySync } from "@/lib/history-client";
 import { archivePreview, questionsLabel } from "@/lib/archive-preview";
@@ -325,6 +325,16 @@ export default function HomeClient({
 
   // Détecte si l'énoncé contient plusieurs sous-questions.
   const subQuestions = useMemo(() => detectSubQuestions(exercise), [exercise]);
+  // Photo (ou texte) de plusieurs exercices : l'élève choisit celui à corriger,
+  // chaque exercice est payé comme un exercice.
+  const exercisesInText = useMemo(() => splitExercises(exercise), [exercise]);
+  const [photoExercises, setPhotoExercises] = useState<StatementExercise[]>([]);
+  function pickExercise(all: StatementExercise[], picked: StatementExercise) {
+    setPhotoExercises(all);
+    setExercise(picked.text);
+    setFocusQuestion("");
+    setTreatAll(true);
+  }
   // Exercice entier déjà payé (passe gardé dans le navigateur) ?
   const [exercisePaid, setExercisePaid] = useState(false);
   useEffect(() => {
@@ -358,7 +368,7 @@ export default function HomeClient({
   );
   const canAskMore = nextLevel !== undefined;
   const hasSolution = generatedLevels.has(4);
-  const canSubmit = exercise.trim().length >= 1;
+  const canSubmit = exercise.trim().length >= 1 && exercisesInText.length < 2;
 
   function fullReset() {
     setSubjectLocked(false);
@@ -366,6 +376,7 @@ export default function HomeClient({
     setError(null);
     setSubjectNote(null);
     setExercise("");
+    setPhotoExercises([]);
     setCorrection("");
     setFocusQuestion("");
     setTreatAll(true); // défaut = traiter tout l'exercice
@@ -809,6 +820,72 @@ export default function HomeClient({
     setLoading(false);
   }
 
+  // « Corriger tous les exercices » d'une photo de plusieurs exercices : chaque
+  // exercice est envoyé seul et payé comme un exercice (prix fixe s'il a au
+  // moins 2 questions, 1 crédit sinon ; moins s'il est déjà corrigé).
+  async function askAllExercises(parts: StatementExercise[]) {
+    if (parts.length < 2) return;
+    setLoading(true);
+    setError(null);
+    for (let i = 0; i < parts.length; i++) {
+      const ex = parts[i];
+      const key = `exo:${i}:${ex.title}`;
+      if (groups.find((g) => g.focusKey === key)?.hints.some((h) => h.level === 4)) continue;
+      setFanProgress({ current: i + 1, total: parts.length, label: ex.title });
+      const whole = detectSubQuestions(ex.text).length >= 2;
+      try {
+        const res = await fetch("/api/hint", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            exercise: ex.text,
+            ...subjectRequest,
+            level: 4,
+            previousHints: [],
+            treatAll: true,
+            wholeExercise: whole,
+            exercisePass: (whole ? loadExercisePass(ex.text) : null) ?? undefined,
+          }),
+        });
+        const data = await res.json();
+        if (whole && typeof data.exercise_pass === "string" && data.exercise_pass) {
+          saveExercisePass(ex.text, data.exercise_pass);
+        }
+        if (!res.ok) {
+          if (data.code === "no_credits") setNoCredits(true);
+          throw new Error(data.error ?? "Erreur");
+        }
+        router.refresh();
+        adoptSubject(data);
+        const newHint: Hint = {
+          level: 4,
+          text: data.hint,
+          usage: data.usage,
+          mode: "correct",
+          similarExam: data.similar_exam ?? null,
+          cached: data.cached === true,
+          debitedCredits: typeof data.debited_credits === "number" ? data.debited_credits : undefined,
+        };
+        setGroups((prev) => [
+          ...prev.filter((g) => g.focusKey !== key),
+          { focusKey: key, focusLabel: ex.title, hints: [newHint] },
+        ]);
+        requestAnimationFrame(() => {
+          lastGroupRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+        });
+      } catch (e) {
+        setError(
+          locale === "ar"
+            ? `خطأ في ${ex.title} : ${e instanceof Error ? e.message : "غير معروف"}`
+            : `Erreur sur ${ex.title} : ${e instanceof Error ? e.message : "inconnue"}`,
+        );
+        break;
+      }
+    }
+    setFanProgress(null);
+    setLoading(false);
+  }
+
   async function askHint(targetLevel?: HintLevel) {
     const level = targetLevel ?? nextLevel;
     if (!level) return;
@@ -1156,6 +1233,87 @@ export default function HomeClient({
                     className="w-full resize-y rounded-[1.2rem] border-[1.5px] border-transparent bg-[#f6eee3] p-4 ps-11 text-[15px] leading-relaxed text-ink outline-none transition focus:border-brand/50 focus:bg-white focus:shadow-[0_0_0_5px_rgba(194, 65, 12,0.1)]"
                   />
                 </div>
+
+                {/* Plusieurs exercices : choisir celui à corriger */}
+                {exercisesInText.length >= 2 ? (
+                  <div className="mt-2 rounded-[1.2rem] border border-amber-300 bg-amber-50 p-3">
+                    <p className="text-[13px] font-bold text-amber-900">
+                      {locale === "ar"
+                        ? `هذا النص يحتوي على ${exercisesInText.length} تمارين. اختر التمرين الذي تريد تصحيحه:`
+                        : `Ce texte contient ${exercisesInText.length} exercices. Choisis celui à corriger :`}
+                    </p>
+                    <div className="mt-2 flex flex-col gap-1.5">
+                      {exercisesInText.map((ex, i) => {
+                        const n = detectSubQuestions(ex.text).length;
+                        return (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => pickExercise(exercisesInText, ex)}
+                            className="press flex w-full cursor-pointer items-center justify-between gap-2 rounded-[0.9rem] bg-white px-3 py-2 text-start text-[13px] font-semibold text-ink"
+                          >
+                            <span className="truncate">{ex.title}</span>
+                            <span className="shrink-0 text-muted">
+                              {locale === "ar"
+                                ? `${n} ${n === 1 ? "سؤال" : "أسئلة"}`
+                                : `${n} question${n > 1 ? "s" : ""}`}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-2 text-[12px] text-amber-900/80">
+                      {locale === "ar"
+                        ? `كل تمرين يُصحَّح ويُدفع وحده (${EXERCISE_PRICE_CREDITS} أرصدة للتمرين كاملاً).`
+                        : `Chaque exercice se corrige et se paie à part (${EXERCISE_PRICE_CREDITS} crédits pour un exercice entier).`}
+                    </p>
+                    {mode === "correct" && (() => {
+                      const price = allExercisesPrice(exercisesInText.map((ex) => detectSubQuestions(ex.text).length));
+                      return (
+                        <div className="mt-2.5 space-y-1.5">
+                          <button
+                            type="button"
+                            onClick={() => askAllExercises(exercisesInText)}
+                            disabled={loading || ocrLoading}
+                            className="btn-brand w-full"
+                          >
+                            {loading && fanProgress ? (
+                              <>
+                                <Spinner />
+                                <span>{fanProgress.label} ({fanProgress.current}/{fanProgress.total})</span>
+                              </>
+                            ) : (
+                              <>
+                                <Sparkle size={19} weight="fill" />
+                                <span>
+                                  {locale === "ar"
+                                    ? `صحّح التمارين ${exercisesInText.length}`
+                                    : `Corriger les ${exercisesInText.length} exercices`}
+                                </span>
+                              </>
+                            )}
+                          </button>
+                          <p className="text-center text-[12px] font-semibold text-amber-900">
+                            {locale === "ar"
+                              ? `${price} أرصدة على الأكثر (أقل إذا كان تمرين مصححاً من قبل) · يتبقى لك ${credits}`
+                              : `${price} crédits au plus (moins si un exercice est déjà corrigé) · il t'en reste ${credits}`}
+                          </p>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                ) : photoExercises.length >= 2 && photoExercises.some((p) => p.text === exercise) ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+                    <span>{locale === "ar" ? "تمارين أخرى في الصورة:" : "Autres exercices de la photo :"}</span>
+                    {photoExercises
+                      .filter((p) => p.text !== exercise)
+                      .map((p, i) => (
+                        <Chip key={i} active={false} onClick={() => pickExercise(photoExercises, p)}>
+                          {p.title}
+                        </Chip>
+                      ))}
+                  </div>
+                ) : null}
 
                 {/* Photo buttons (énoncé) */}
                 <div className="mt-2 grid grid-cols-2 gap-2">
