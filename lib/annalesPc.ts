@@ -1,9 +1,11 @@
 /**
- * Annales en PDF : physique-chimie et SVT (sans React, testé par lib/annalesPc.test.ts).
+ * Annales en PDF : maths, physique-chimie et SVT (sans React, testé par lib/annalesPc.test.ts).
  *
  * Même source que le panneau du site (src/app/bac/BacBrowsePdf.tsx) :
- *   GET  /api/bac/annales-<pc|svt>?filiere=C        → années, sessions, sujets, corrigés, recueils
- *   GET  /api/bac/annales-<pc|svt>/pdf/<fichier>    → le PDF (public, sans connexion)
+ *   GET  /api/bac/annales-<maths|pc|svt>?filiere=C        → années, sessions, sujets, corrigés, recueils
+ *   GET  /api/bac/annales-<maths|pc|svt>/pdf/<fichier>    → le PDF (public, sans connexion)
+ * En maths, une session que l'archive BacUp n'a pas reçoit un lien maurimath.net
+ * (`url`) ; si le site ne répond pas, la liste de la Bibliothèque sert de secours.
  * Le site relaie le rag-service ; l'appli ne parle qu'au site, comme pour les
  * annales de maths.
  *
@@ -11,10 +13,11 @@
  * n'est pas celui du jury) ou « ressaisi » (sujet retapé) : l'élève la voit.
  */
 
-export type PdfMatiere = "pc" | "svt";
+export type PdfMatiere = "maths" | "pc" | "svt";
 export type PdfNote = "nonofficiel" | "ressaisi" | null;
 export type PcSession = "normale" | "complementaire";
-export type PcFile = { file: string; bytes: number; note?: PdfNote };
+/** `url` : lien d'un autre site (maurimath.net) à la place d'un PDF rangé par BacUp. */
+export type PcFile = { file: string; bytes: number; note?: PdfNote; url?: string; source?: string };
 export type PcRecueil = {
   file: string;
   annees: string | null;
@@ -28,7 +31,7 @@ export type AnnalesPcIndex = {
   recueils: PcRecueil[];
 };
 
-const PREFIX: Record<PdfMatiere, string> = { pc: "PC", svt: "SVT" };
+const PREFIX: Record<PdfMatiere, string> = { maths: "MATH", pc: "PC", svt: "SVT" };
 
 /** Seuls les noms rangés par le rag-service (même motif que src/lib/annales-pdf.ts du site). */
 export function annalePdfFileRe(matiere: PdfMatiere): RegExp {
@@ -105,6 +108,7 @@ export function recueilLabel(r: Pick<PcRecueil, "annees" | "kind">, ar = false):
 }
 
 const MATIERE_NAME: Record<PdfMatiere, { fr: string; ar: string }> = {
+  maths: { fr: "Maths", ar: "الرياضيات" },
   pc: { fr: "Physique-chimie", ar: "الفيزياء والكيمياء" },
   svt: { fr: "SVT", ar: "العلوم الطبيعية" },
 };

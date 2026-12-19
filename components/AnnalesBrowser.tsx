@@ -1,6 +1,7 @@
 /**
  * « Parcourir les annales » : une seule carte pour toutes les matières.
- * Un sélecteur Maths / Physique-chimie / SVT, puis une ligne d'années qui défile de
+ * Un sélecteur Maths / Physique-chimie / SVT (sujets et corrigés en PDF, pas
+ * d'exercices retapés), puis une ligne d'années qui défile de
  * côté (YearStrip), puis le contenu de l'année juste dessous.
  *
  * Les panneaux restent montés (les autres cachés) pour garder l'année ouverte
@@ -10,7 +11,6 @@ import { CalendarBlank } from "phosphor-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
-import { BacBrowse } from "@/components/BacBrowse";
 import { BacBrowsePc } from "@/components/BacBrowsePc";
 import { Surface, Text } from "@/components/ui";
 import { useTranslation } from "@/lib/i18n";
@@ -38,13 +38,7 @@ export function AnnalesBrowser({ filiere }: { filiere: string }) {
         <View className="min-w-0 flex-1">
           <Text className="text-[17px] font-bold text-ink">{ar ? "تصفّح الحوليات" : "Parcourir les annales"}</Text>
           <Text className="text-xs text-muted">
-            {matiere === "math"
-              ? ar
-                ? `شعبة ${filiere} · الموضوع PDF والتصحيحات`
-                : `Série ${filiere} · sujet en PDF et corrections`
-              : ar
-                ? `شعبة ${filiere} · المواضيع والتصحيحات بصيغة PDF`
-                : `Série ${filiere} · sujets et corrigés en PDF`}
+            {ar ? `شعبة ${filiere} · المواضيع والتصحيحات بصيغة PDF` : `Série ${filiere} · sujets et corrigés en PDF`}
           </Text>
         </View>
       </View>
@@ -71,7 +65,7 @@ export function AnnalesBrowser({ filiere }: { filiere: string }) {
       </View>
 
       <View style={matiere === "math" ? undefined : { display: "none" }}>
-        <BacBrowse filiere={filiere} embedded />
+        <BacBrowsePc filiere={filiere} matiere="maths" embedded />
       </View>
       <View style={matiere === "pc" ? undefined : { display: "none" }}>
         <BacBrowsePc filiere={filiere} matiere="pc" embedded />
