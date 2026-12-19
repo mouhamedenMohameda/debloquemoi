@@ -12,8 +12,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
 import { MathText } from "@/components/MathText";
 import { useTranslation } from "@/components/LanguageProvider";
+import type { PdfLink } from "@/lib/annales-pdf";
 
 type Msg = { role: "user" | "assistant"; content: string };
 type Annale = {
@@ -23,7 +25,9 @@ type Annale = {
   exercice_numero: string;
   filiere: string | null;
   notion: string;
-  enonce: string;
+  /** Le sujet en PDF : l'énoncé retapé n'est plus envoyé. */
+  sujets_pdf?: PdfLink[];
+  corriges_pdf?: PdfLink[];
   correction: string | null;
   verified: boolean;
 };
@@ -314,7 +318,18 @@ export default function GuideClient({ credits: initialCredits }: { credits: numb
                       {annaleLabel}
                       {annale.notion ? ` · ${annale.notion}` : ""}
                     </p>
-                    <MathText text={annale.enonce} copie />
+                    {(annale.sujets_pdf?.length ?? 0) + (annale.corriges_pdf?.length ?? 0) > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        <AnnalePdfLinks sujets={annale.sujets_pdf} corriges={annale.corriges_pdf} />
+                      </div>
+                    ) : (
+                      <p className="text-[13px] text-muted">
+                        {L(
+                          `Cherche l'exercice ${annale.exercice_numero} du bac ${annale.annee} dans tes annales.`,
+                          `ابحث عن التمرين ${annale.exercice_numero} من باك ${annale.annee} في حولياتك.`,
+                        )}
+                      </p>
+                    )}
                     <p className="mt-2 text-[12px] text-muted">
                       {L("Résous-le sur ton cahier avant de regarder la correction.", "حلّه في دفترك قبل أن تنظر إلى التصحيح.")}
                     </p>

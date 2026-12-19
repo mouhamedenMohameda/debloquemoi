@@ -1,16 +1,18 @@
 /**
  * /bac/serie-c/2024/exercice-2 (ou exercice-2-complementaire) — page publique :
- * l'énoncé et le corrigé d'un exercice vérifié, formules rendues par KaTeX
- * dans le HTML (lisibles par Google). Sans compte, seul le début du corrigé
- * est envoyé ; la suite est réservée aux élèves connectés.
+ * le sujet officiel en PDF (maurimath.net) et le corrigé d'un exercice vérifié,
+ * formules rendues par KaTeX dans le HTML (lisibles par Google). L'énoncé
+ * retapé n'est plus montré (lib/annales-sujets.ts). Sans compte, seul le début
+ * du corrigé est envoyé ; la suite est réservée aux élèves connectés.
  */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft, ArrowRight, LockSimple, SealCheck, TextAa } from "@phosphor-icons/react/dist/ssr";
+import { ArrowLeft, ArrowRight, FilePdf, LockSimple, SealCheck } from "@phosphor-icons/react/dist/ssr";
 
 import { MathText } from "@/components/MathText";
 import { PublicPage } from "@/components/PublicPage";
+import { mathSujet } from "@/lib/annales-pdf";
 import { anneeSerie } from "@/lib/annales-public";
 import type { AnnalesSession } from "@/lib/catalog";
 import { extraitCorrige } from "@/lib/corrige-extrait";
@@ -53,7 +55,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const chap = e.chapitre;
   return pageMetadata({
     title: `${titre(f, annee, session, e.exercice_numero, !!e.correction)} | BacUp`,
-    description: `Énoncé${e.correction ? " et corrigé détaillé" : ""} de l'exercice ${e.exercice_numero} du bac ${f} ${annee} de maths en Mauritanie${chap ? ` (${chap})` : ""}.`,
+    description: `Sujet${e.correction ? " et corrigé détaillé" : ""} de l'exercice ${e.exercice_numero} du bac ${f} ${annee} de maths en Mauritanie${chap ? ` (${chap})` : ""}.`,
     path: exerciceUrl(f, annee, e.exercice_numero, session),
   });
 }
@@ -69,6 +71,7 @@ export default async function ExercicePage({ params }: Props) {
       : extraitCorrige(e.correction)
     : null;
   const url = exerciceUrl(f, annee, e.exercice_numero, session);
+  const sujet = mathSujet(f, annee, session);
   // Exercices en ligne de l'année, dans l'ordre du sujet (session normale puis complémentaire).
   const enLigne = sessions.flatMap((s) =>
     s.exercises.filter((x) => x.available).map((x) => ({ x, session: s.session })),
@@ -99,12 +102,26 @@ export default async function ExercicePage({ params }: Props) {
 
       <section className="mt-6">
         <h2 className="font-display flex items-center gap-2 text-xl font-extrabold">
-          <TextAa size={20} weight="bold" className="text-brand" />
-          Énoncé
+          <FilePdf size={20} weight="bold" className="text-brand" />
+          Sujet
         </h2>
-        <div className="mt-3 rounded-2xl bg-[#fff8ef] p-4">
-          <MathText copie text={e.enonce ?? ""} />
-        </div>
+        {sujet ? (
+          <p className="mt-3 text-sm text-muted">
+            <a
+              href={sujet.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="pill press bg-[#f6eee3] text-ink"
+            >
+              <FilePdf size={15} weight="bold" />
+              Sujet du bac {f} {annee} en PDF
+              <span className="text-[11px] font-normal opacity-60">· {sujet.source}</span>
+            </a>
+            <span className="ms-2">Exercice {e.exercice_numero}.</span>
+          </p>
+        ) : (
+          <p className="mt-2 text-sm text-muted">Le sujet en PDF de cette épreuve n&apos;est pas encore répertorié.</p>
+        )}
       </section>
 
       <section className="mt-8">

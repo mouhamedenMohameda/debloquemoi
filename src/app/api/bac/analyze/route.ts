@@ -1,6 +1,7 @@
 /**
  * POST /api/bac/analyze — texte d'un exercice (lu sur la photo) → exercice du
  * bac reconnu, chapitre, notions, années, cours (chapitres publiés uniquement).
+ * Sans les énoncés retapés : le sujet et le corrigé en PDF (lib/annales-sujets.ts).
  *
  * Gratuit, accessible sans compte : aucune IA n'est appelée ici (la lecture de la photo est facturée
  * par /api/ocr). La série vient du profil de l'élève (auth-api).
@@ -8,6 +9,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { AuthApiError, me } from "@/lib/auth-api";
+import { analyzeForStudents } from "@/lib/annales-sujets";
 import { analyzeExercise, CatalogError } from "@/lib/catalog";
 import { getJwt } from "@/lib/session";
 
@@ -46,7 +48,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    return NextResponse.json(await analyzeExercise(filiere, text.slice(0, 20000)));
+    return NextResponse.json(await analyzeForStudents(await analyzeExercise(filiere, text.slice(0, 20000))));
   } catch (e) {
     if (e instanceof CatalogError) {
       console.error("[bac/analyze]", e.status, e.message);

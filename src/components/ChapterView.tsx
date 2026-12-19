@@ -11,7 +11,9 @@
 import { useState } from "react";
 
 import { BookOpen, CalendarBlank, CaretDown, Eye, EyeSlash, FileText, ListBullets } from "@phosphor-icons/react";
+import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
 import { MathText } from "@/components/MathText";
+import type { PdfLink } from "@/lib/annales-pdf";
 import { useTranslation } from "@/components/LanguageProvider";
 
 export type ChapterViewData = {
@@ -30,8 +32,11 @@ export type ChapterViewData = {
       session: string;
       exercice_numero: string | number;
       chapitre: string;
+      /** Vide pour l'élève : le sujet s'ouvre en PDF (sujets_pdf). Rempli dans l'aperçu admin. */
       enonce: string;
       correction: string | null;
+      sujets_pdf?: PdfLink[];
+      corriges_pdf?: PdfLink[];
     }[];
     admin?: {
       hidden_unvalidated_exercises: number;
@@ -68,7 +73,15 @@ function Occurrence({ o }: { o: ChapterViewData["notions"][number]["occurrences"
       </button>
       {open && (
         <div className="animate-in border-t border-[var(--line)] bg-white px-4 py-4">
-          <MathText copie text={o.enonce || (ar ? "_النص غير متوفر._" : "_Énoncé indisponible._")} />
+          {o.enonce ? (
+            <MathText copie text={o.enonce} />
+          ) : (o.sujets_pdf?.length ?? 0) + (o.corriges_pdf?.length ?? 0) > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              <AnnalePdfLinks sujets={o.sujets_pdf} corriges={o.corriges_pdf} />
+            </div>
+          ) : (
+            <p className="text-xs text-muted">{ar ? "الموضوع بصيغة PDF غير متوفر بعد." : "Sujet en PDF pas encore disponible."}</p>
+          )}
           {o.correction ? (
             <div className="mt-3">
               <button

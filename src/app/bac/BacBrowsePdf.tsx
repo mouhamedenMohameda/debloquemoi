@@ -1,20 +1,37 @@
 "use client";
 
 /**
- * Annales de physique-chimie en PDF : année → session → sujet et corrigé.
- * Gratuit, sans IA (GET /api/bac/annales-pc). Les exercices ne sont pas
- * encore extraits : on ouvre le PDF de l'épreuve tel quel.
+ * Annales en PDF d'une matière (physique-chimie, SVT) : année → session →
+ * sujet et corrigé, puis recueils. Gratuit, sans IA (GET /api/bac/annales-pc,
+ * /api/bac/annales-svt). On ouvre le PDF de l'épreuve tel quel ; la mention
+ * « non officiel » ou « ressaisi » suit le nom du fichier.
  */
 import { useEffect, useState } from "react";
 
-import { Atom, Books, CaretUp, FilePdf, Hourglass, SealCheck } from "@phosphor-icons/react";
+import { Atom, Books, CaretUp, FilePdf, Hourglass, Leaf, SealCheck } from "@phosphor-icons/react";
 import { useTranslation } from "@/components/LanguageProvider";
+import { annalePdfPath, noteLabel, noteOf, type PdfMatiere, type PdfNote } from "@/lib/annales-pdf";
 
 type Session = "normale" | "complementaire";
-type PcFile = { file: string; bytes: number };
+type PcFile = { file: string; bytes: number; note?: PdfNote };
 type Index = {
   years: { annee: number; sessions: { session: Session; sujets: PcFile[]; corriges: PcFile[] }[] }[];
-  recueils: { file: string; annees: string | null; kind: "sujet" | "corrige" | null; bytes: number }[];
+  recueils: { file: string; annees: string | null; kind: "sujet" | "corrige" | null; note?: PdfNote; bytes: number }[];
+};
+
+const MATIERE: Record<PdfMatiere, { fr: string; ar: string; epreuveFr: string; epreuveAr: string }> = {
+  pc: {
+    fr: "Annales de physique-chimie",
+    ar: "حوليات الفيزياء والكيمياء",
+    epreuveFr: "Épreuve de physique-chimie",
+    epreuveAr: "امتحان الفيزياء والكيمياء",
+  },
+  svt: {
+    fr: "Annales de SVT",
+    ar: "حوليات العلوم الطبيعية",
+    epreuveFr: "Épreuve de sciences naturelles",
+    epreuveAr: "امتحان العلوم الطبيعية",
+  },
 };
 
 const SESSION_LABEL: Record<"fr" | "ar", Record<Session, string>> = {
@@ -22,28 +39,32 @@ const SESSION_LABEL: Record<"fr" | "ar", Record<Session, string>> = {
   ar: { normale: "الدورة العادية", complementaire: "الدورة التكميلية" },
 };
 
-const pdfUrl = (file: string) => `/api/bac/annales-pc/pdf/${encodeURIComponent(file)}`;
 
 function mo(bytes: number) {
   return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1).replace(".", ",")} Mo` : `${Math.max(1, Math.round(bytes / 1000))} Ko`;
 }
 
-function PdfLink({ f, label, tone }: { f: PcFile; label: string; tone: "sujet" | "corrige" }) {
+function PdfLink({ matiere, f, label, tone }: { matiere: PdfMatiere; f: PcFile; label: string; tone: "sujet" | "corrige" }) {
+  const { locale } = useTranslation();
+  const note = noteLabel(f.note ?? noteOf(f.file), locale === "ar");
   return (
     <a
-      href={pdfUrl(f.file)}
+      href={annalePdfPath(matiere, f.file)}
       target="_blank"
       rel="noopener"
       className={`pill press cursor-pointer ${tone === "sujet" ? "bg-[#f6eee3] text-ink" : "bg-brand-2/15 text-green-800"}`}
     >
       {tone === "sujet" ? <FilePdf size={15} weight="bold" /> : <SealCheck size={15} weight="fill" />}
       {label}
+      {note && <span className="text-[11px] font-normal opacity-70">· {note}</span>}
       <span className="text-[11px] font-normal opacity-60">{mo(f.bytes)}</span>
     </a>
   );
 }
 
-export function BacBrowsePc({ filiere }: { filiere: string }) {
+export function BacBrowsePdf({ matiere, filiere }: { matiere: PdfMatiere; filiere: string }) {
+  const labels = MATIERE[matiere];
+  const Icon = matiere === "svt" ? Leaf : Atom;
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const lang = ar ? "ar" : "fr";
@@ -57,7 +78,7 @@ export function BacBrowsePc({ filiere }: { filiere: string }) {
     setIndex(null);
     setAnnee(null);
     setError(null);
-    fetch(`/api/bac/annales-pc?filiere=${filiere}`)
+    fetch(`/api/bac/annales-${matiere}?filiere=${filiere}`)
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error || (ar ? "حدث خطأ، أعد المحاولة." : "Erreur, réessaie."));
@@ -69,7 +90,7 @@ export function BacBrowsePc({ filiere }: { filiere: string }) {
     };
     // la langue ne change que le message d'erreur
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filiere]);
+  }, [matiere, filiere]);
 
   // Rien à montrer tant qu'aucun PDF n'est rangé côté serveur.
   if (index && index.years.length === 0 && index.recueils.length === 0) return null;
@@ -93,12 +114,10 @@ export function BacBrowsePc({ filiere }: { filiere: string }) {
     <section className="surface mt-4 p-4 sm:p-5">
       <div className="flex items-center gap-3">
         <span className="icon-tile h-10 w-10 bg-brand/10 text-brand">
-          <Atom size={21} weight="duotone" />
+          <Icon size={21} weight="duotone" />
         </span>
         <div className="min-w-0">
-          <h2 className="font-display text-[17px] font-bold text-ink">
-            {ar ? "حوليات الفيزياء والكيمياء" : "Annales de physique-chimie"}
-          </h2>
+          <h2 className="font-display text-[17px] font-bold text-ink">{ar ? labels.ar : labels.fr}</h2>
           <p className="text-xs text-muted">
             {ar ? `شعبة ${filiere} · المواضيع والتصحيحات بصيغة PDF` : `Série ${filiere} · sujets et corrigés en PDF`}
           </p>
@@ -161,14 +180,14 @@ export function BacBrowsePc({ filiere }: { filiere: string }) {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="font-display text-[15px] font-bold text-ink">
-                  {ar ? "امتحان الفيزياء والكيمياء" : "Épreuve de physique-chimie"}
+                  {ar ? labels.epreuveAr : labels.epreuveFr}
                 </div>
                 <div className="truncate text-xs text-muted">{ar ? "الموضوع والتصحيح بصيغة PDF" : "Sujet et corrigé en PDF"}</div>
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               {sessionInfo.sujets.map((f, i) => (
-                <PdfLink key={f.file} f={f} tone="sujet" label={(ar ? "الموضوع" : "Sujet") + several(sessionInfo.sujets.length, i)} />
+                <PdfLink key={f.file} matiere={matiere} f={f} tone="sujet" label={(ar ? "الموضوع" : "Sujet") + several(sessionInfo.sujets.length, i)} />
               ))}
               {sessionInfo.sujets.length === 0 && (
                 <span className="pill bg-ink/5 text-muted">
@@ -177,7 +196,7 @@ export function BacBrowsePc({ filiere }: { filiere: string }) {
                 </span>
               )}
               {sessionInfo.corriges.map((f, i) => (
-                <PdfLink key={f.file} f={f} tone="corrige" label={(ar ? "التصحيح" : "Corrigé") + several(sessionInfo.corriges.length, i)} />
+                <PdfLink key={f.file} matiere={matiere} f={f} tone="corrige" label={(ar ? "التصحيح" : "Corrigé") + several(sessionInfo.corriges.length, i)} />
               ))}
               {sessionInfo.corriges.length === 0 && (
                 <span className="pill bg-ink/5 text-muted">
@@ -208,7 +227,7 @@ export function BacBrowsePc({ filiere }: { filiere: string }) {
             {index.recueils.map((r) => (
               <a
                 key={r.file}
-                href={pdfUrl(r.file)}
+                href={annalePdfPath(matiere, r.file)}
                 target="_blank"
                 rel="noopener"
                 className="pill press cursor-pointer bg-[#f6eee3] text-ink"
@@ -219,6 +238,9 @@ export function BacBrowsePc({ filiere }: { filiere: string }) {
                   : ar
                     ? "كل الحوليات"
                     : "Toutes les annales"}
+                {noteLabel(r.note ?? noteOf(r.file), ar) && (
+                  <span className="text-[11px] font-normal opacity-70">· {noteLabel(r.note ?? noteOf(r.file), ar)}</span>
+                )}
                 <span className="text-[11px] font-normal opacity-60">{mo(r.bytes)}</span>
               </a>
             ))}

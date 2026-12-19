@@ -4,21 +4,8 @@
  *
  * Gratuit, sans IA, ouvert aux visiteurs, comme /api/bac/annales (maths).
  */
-import { NextRequest, NextResponse } from "next/server";
-
-import { browseAnnalesPc, CatalogError } from "@/lib/catalog";
+import { annalesPdfIndexRoute } from "@/lib/annales-pdf-routes";
 
 export const runtime = "nodejs";
 
-export async function GET(req: NextRequest) {
-  const filiere = (req.nextUrl.searchParams.get("filiere") ?? "").trim().toUpperCase();
-  if (filiere !== "C" && filiere !== "D") {
-    return NextResponse.json({ error: "Choisis ta série (C ou D)." }, { status: 400 });
-  }
-  try {
-    return NextResponse.json(await browseAnnalesPc(filiere));
-  } catch (e) {
-    console.error("[bac/annales-pc]", e instanceof CatalogError ? `${e.status} ${e.message}` : e);
-    return NextResponse.json({ error: "Service indisponible, réessaie dans un instant." }, { status: 502 });
-  }
-}
+export const GET = annalesPdfIndexRoute("pc");

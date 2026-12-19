@@ -1,14 +1,18 @@
 "use client";
 
 /**
- * Parcourir les annales de maths : année → session → exercice → énoncé et
- * correction. Gratuit, sans IA (GET /api/bac/annales).
+ * Parcourir les annales de maths : année → session → sujet en PDF, puis
+ * chaque exercice avec sa correction. Gratuit, sans IA (GET /api/bac/annales).
+ * L'énoncé retapé en KaTeX n'est plus montré : le sujet s'ouvre en PDF
+ * (maurimath.net) quand il est répertorié.
  * Les exercices pas encore vérifiés sont listés, sans texte.
  */
 import { useEffect, useState } from "react";
 
-import { CalendarBlank, CaretUp, FileText, Hourglass, SealCheck, TextAa } from "@phosphor-icons/react";
+import { CalendarBlank, CaretUp, FileText, Hourglass, SealCheck } from "@phosphor-icons/react";
+import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
 import { MathText } from "@/components/MathText";
+import type { PdfLink } from "@/lib/annales-pdf";
 import { useTranslation } from "@/components/LanguageProvider";
 
 type Session = "normale" | "complementaire";
@@ -22,11 +26,10 @@ type Row = {
   exercice_numero: string | number;
   chapitre: string | null;
   available: boolean;
-  enonce?: string;
   correction?: string | null;
 };
 
-type YearRes = { annee: number; sessions: { session: Session; exercises: Row[] }[] };
+type YearRes = { annee: number; sessions: { session: Session; exercises: Row[]; sujets_pdf?: PdfLink[] }[] };
 
 const SESSION_LABEL: Record<"fr" | "ar", Record<Session, string>> = {
   fr: { normale: "Session normale", complementaire: "Session complémentaire" },
@@ -48,7 +51,7 @@ export function BacBrowse({ filiere }: { filiere: string }) {
   const [annee, setAnnee] = useState<number | null>(null);
   const [years, setYears] = useState<Record<string, YearRes>>({});
   const [session, setSession] = useState<Session>("normale");
-  const [open, setOpen] = useState<Record<string, "enonce" | "correction" | undefined>>({});
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -90,12 +93,13 @@ export function BacBrowse({ filiere }: { filiere: string }) {
     }
   }
 
-  const toggle = (id: string, what: "enonce" | "correction") =>
-    setOpen((o) => ({ ...o, [id]: o[id] === what ? undefined : what }));
+  const toggle = (id: string) => setOpen((o) => ({ ...o, [id]: !o[id] }));
 
   const yearInfo = index?.years.find((x) => x.annee === annee);
   const yearData = annee !== null ? years[`${filiere}-${annee}`] : undefined;
-  const rows = yearData?.sessions.find((s) => s.session === session)?.exercises ?? [];
+  const sessionData = yearData?.sessions.find((s) => s.session === session);
+  const rows = sessionData?.exercises ?? [];
+  const sujets = sessionData?.sujets_pdf ?? [];
 
   return (
     <section className="surface mt-4 p-4 sm:p-5">
@@ -176,6 +180,19 @@ export function BacBrowse({ filiere }: { filiere: string }) {
             </div>
           )}
 
+          {yearData && (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              {sujets.length > 0 ? (
+                <AnnalePdfLinks sujets={sujets} />
+              ) : (
+                <span className="pill bg-ink/5 text-muted">
+                  <Hourglass size={14} weight="fill" />
+                  {ar ? "الموضوع بصيغة PDF غير متوفر بعد" : "Sujet en PDF pas encore disponible"}
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="space-y-2.5">
             {rows.map((h) => (
               <div key={h.id} className={`rounded-2xl bg-white/70 p-4 ${h.available ? "" : "opacity-70"}`}>
@@ -198,17 +215,10 @@ export function BacBrowse({ filiere }: { filiere: string }) {
                 </div>
                 {h.available && (
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      onClick={() => toggle(h.id, "enonce")}
-                      className={`pill press cursor-pointer ${open[h.id] === "enonce" ? "bg-ink text-white" : "bg-[#f6eee3] text-ink"}`}
-                    >
-                      <TextAa size={15} weight="bold" />
-                      {ar ? "النص" : "Énoncé"}
-                    </button>
                     {h.correction ? (
                       <button
-                        onClick={() => toggle(h.id, "correction")}
-                        className={`pill press cursor-pointer ${open[h.id] === "correction" ? "bg-teal-600 text-white" : "bg-brand-2/15 text-green-800"}`}
+                        onClick={() => toggle(h.id)}
+                        className={`pill press cursor-pointer ${open[h.id] ? "bg-teal-600 text-white" : "bg-brand-2/15 text-green-800"}`}
                       >
                         <SealCheck size={15} weight="fill" />
                         {ar ? "التصحيح" : "Correction"}
@@ -221,9 +231,9 @@ export function BacBrowse({ filiere }: { filiere: string }) {
                     )}
                   </div>
                 )}
-                {open[h.id] && (
+                {open[h.id] && h.correction && (
                   <div className="animate-in mt-3 rounded-2xl bg-[#fff8ef] p-4">
-                    <MathText copie text={open[h.id] === "correction" ? h.correction ?? "" : h.enonce ?? ""} />
+                    <MathText copie text={h.correction} />
                   </div>
                 )}
               </div>

@@ -3,11 +3,13 @@
  * GET /api/bac/annales?filiere=C&annee=2019 → exercices de l'année, par session
  *
  * Parcourir les annales : gratuit, aucune IA, ouvert aux visiteurs. Seuls les
- * exercices validés des chapitres publiés ont leur énoncé et leur correction ;
- * les autres sont listés comme « en cours de vérification ».
+ * exercices validés des chapitres publiés ont leur correction ; les autres sont
+ * listés comme « en cours de vérification ». L'énoncé retapé n'est plus envoyé :
+ * chaque session porte le sujet en PDF (sujets_pdf, lib/annales-sujets.ts).
  */
 import { NextRequest, NextResponse } from "next/server";
 
+import { yearForStudents } from "@/lib/annales-sujets";
 import { browseAnnales, CatalogError } from "@/lib/catalog";
 
 export const runtime = "nodejs";
@@ -27,7 +29,7 @@ export async function GET(req: NextRequest) {
     }
   }
   try {
-    const out = annee === undefined ? await browseAnnales(filiere) : await browseAnnales(filiere, annee);
+    const out = annee === undefined ? await browseAnnales(filiere) : yearForStudents(await browseAnnales(filiere, annee));
     return NextResponse.json(out);
   } catch (e) {
     console.error("[bac/annales]", e instanceof CatalogError ? `${e.status} ${e.message}` : e);
