@@ -8,7 +8,7 @@
  *
  * Le panneau ne s'affiche pas tant qu'aucun PDF n'est rangé côté serveur.
  */
-import { Atom, Books, CaretUp, FilePdf, Hourglass, Leaf, SealCheck } from "phosphor-react-native";
+import { Atom, Books, CalendarBlank, CaretUp, FilePdf, Hourglass, Leaf, SealCheck } from "phosphor-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 
@@ -31,6 +31,7 @@ import {
   type PdfMatiere,
 } from "@/lib/annalesPc";
 import { api, ApiError } from "@/lib/api";
+import { localMathsIndex, pdfLinkUrl } from "@/lib/annaleSujets";
 import { API_URL } from "@/lib/config";
 import { useTranslation } from "@/lib/i18n";
 import { openPdf } from "@/lib/openPdf";
@@ -39,6 +40,14 @@ import { colors } from "@/lib/theme";
 const SOURCE = "BacUp";
 
 const LABELS: Record<PdfMatiere, { fr: string; ar: string; epreuveFr: string; epreuveAr: string; videFr: string; videAr: string }> = {
+  maths: {
+    fr: "Annales de maths",
+    ar: "حوليات الرياضيات",
+    epreuveFr: "Épreuve de mathématiques",
+    epreuveAr: "امتحان الرياضيات",
+    videFr: "Pas encore d'annales de maths.",
+    videAr: "لا توجد حوليات في الرياضيات بعد.",
+  },
   pc: {
     fr: "Annales de physique-chimie",
     ar: "حوليات الفيزياء والكيمياء",
@@ -72,15 +81,17 @@ function PdfPill({
   title: string;
   ar: boolean;
 }) {
-  const url = annalePdfUrl(API_URL, matiere, f.file);
+  // Lien d'un autre site (maurimath.net) quand l'archive BacUp n'a pas ce sujet.
+  const outside = f.url ? pdfLinkUrl(API_URL, f.url) : null;
+  const url = outside ?? (f.url ? null : annalePdfUrl(API_URL, matiere, f.file));
   if (!url) return null;
   const green = tone === "corrige";
   const fg = green ? "#166534" : colors.ink;
-  const note = noteLabel(f.note ?? noteOf(f.file), ar);
-  const size = [note, sizeLabel(f.bytes, ar)].filter(Boolean).join(" · ");
+  const note = outside ? null : noteLabel(f.note ?? noteOf(f.file), ar);
+  const size = outside ? "maurimath.net" : [note, sizeLabel(f.bytes, ar)].filter(Boolean).join(" · ");
   return (
     <Pressable
-      onPress={() => openPdf({ url, title, source: SOURCE })}
+      onPress={() => openPdf({ url, title, source: outside ? "maurimath.net" : SOURCE })}
       accessibilityRole="button"
       accessibilityLabel={`${label}${size ? `, ${size}` : ""}`}
       className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5 active:scale-[0.96]"
@@ -119,7 +130,7 @@ export function BacBrowsePc({
   embedded?: boolean;
 }) {
   const labels = LABELS[matiere];
-  const Icon = matiere === "svt" ? Leaf : Atom;
+  const Icon = matiere === "svt" ? Leaf : matiere === "maths" ? CalendarBlank : Atom;
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const lang = ar ? "ar" : "fr";
@@ -140,7 +151,13 @@ export function BacBrowsePc({
         if (alive) setIndex({ years: d?.years ?? [], recueils: d?.recueils ?? [] });
       })
       .catch((e) => {
-        if (alive) setError(e instanceof ApiError ? e.message : ar ? "حدث خطأ، أعد المحاولة." : "Erreur, réessaie.");
+        if (!alive) return;
+        // Maths : si le site ne répond pas (ou n'est pas encore à jour), les sujets maurimath.net de la Bibliothèque.
+        if (matiere === "maths") {
+          setIndex(localMathsIndex(filiere));
+          return;
+        }
+        setError(e instanceof ApiError ? e.message : ar ? "حدث خطأ، أعد المحاولة." : "Erreur, réessaie.");
       });
     return () => {
       alive = false;

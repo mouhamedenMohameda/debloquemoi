@@ -17,7 +17,7 @@ import {
   recueilLabel,
   sizeLabel,
 } from "./annalesPc";
-import { mathSujetLocal, pdfLinks, pdfLinkUrl } from "./annaleSujets";
+import { localMathsIndex, mathSujetLocal, pdfLinks, pdfLinkUrl } from "./annaleSujets";
 import { isViewablePdfUrl, pdfOrigin } from "./pdfViewer";
 
 let ok = 0;
@@ -131,5 +131,19 @@ eq("pas une liste", pdfLinks(undefined).length, 0);
 eq("sujet de maths de secours", mathSujetLocal("C", 2019, "normale")?.url, "https://maurimath.net/documents/sbac/BacC2019SN.pdf");
 eq("session complémentaire", mathSujetLocal("D", 2016, "Session complémentaire")?.url, "https://maurimath.net/documents/sbac/BacD2016comp.pdf");
 eq("sujet non répertorié", mathSujetLocal("C", 2023, "normale"), null);
+
+// Maths : noms MATH_, et index de secours depuis la Bibliothèque
+check("nom de maths accepté", isAnnalePdfFile("maths", "MATH_C_2019_sn_sujet.pdf"));
+check("recueil de maths accepté", isAnnalePdfFile("maths", "MATH_C_recueil_2016-2025.pdf"));
+check("nom PC refusé en maths", !isAnnalePdfFile("maths", "PC_C_2019_sn_sujet.pdf"));
+eq("PDF de maths BacUp", pdfLinkUrl(B, "/api/bac/annales-maths/pdf/MATH_C_2019_sn_sujet.pdf"), `${B}/api/bac/annales-maths/pdf/MATH_C_2019_sn_sujet.pdf`);
+eq("index des maths", annalesPdfIndexPath("maths", "C"), "/api/bac/annales-maths?filiere=C");
+const loc = localMathsIndex("D");
+check("secours : années récentes d'abord", loc.years.every((y, i) => i === 0 || loc.years[i - 1].annee > y.annee));
+const d16 = loc.years.find((y) => y.annee === 2016);
+eq("secours : deux sessions en 2016", d16?.sessions.map((s) => s.session).join(","), "normale,complementaire");
+eq("secours : lien maurimath", d16?.sessions[1].sujets[0].url, "https://maurimath.net/documents/sbac/BacD2016comp.pdf");
+check("secours : seulement la série D", !loc.years.some((y) => y.sessions.some((s) => s.sujets.some((f) => /BacC|p\da-/.test(f.url ?? "")))));
+eq("titre maths", pdfTitle("C", { annee: 2019, session: "normale", label: "Sujet" }, false, "maths"), "Maths · Bac C 2019 SN · Sujet");
 
 console.log(`annalesPc : ${ok} tests OK`);
