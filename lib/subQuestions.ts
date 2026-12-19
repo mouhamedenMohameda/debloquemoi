@@ -1,7 +1,8 @@
 /**
  * Détection automatique des sous-questions dans un énoncé.
  *
- * COPIE VERBATIM de `src/lib/sub-questions.ts` du site (function detectSubQuestions).
+ * COPIE VERBATIM de `src/lib/sub-questions.ts` du site (detectSubQuestions et
+ * splitExercises).
  * Toute modification doit être faite dans les deux endroits pour rester
  * cohérente entre le web et le mobile.
  */
@@ -40,6 +41,13 @@ export function detectSubQuestions(text: string): string[] {
   )) {
     hits.push({ type: "num", value: `${m[1]}.`, pos: (m.index ?? 0) + m[0].lastIndexOf(`${m[1]}.`) });
   }
+  // Style "1-" / "1/" en début de ligne : « 1- Calculer… », « 2/ Montrer… »
+  // (fréquent sur les photos de devoirs). « 1-a) » est vu plus bas.
+  for (const m of norm.matchAll(
+    new RegExp(`(?:^|\\n)${MD}(?:${PART})?(\\d{1,2})\\s*[-‑–/]\\s+(?=[\\p{L}(])`, "gu"),
+  )) {
+    hits.push({ type: "num", value: `${m[1]}-`, pos: (m.index ?? 0) + m[0].lastIndexOf(m[1]) });
+  }
   // Style "1)" en début de ligne (avec marqueurs MD), pas précédé de "(".
   for (const m of norm.matchAll(
     new RegExp(`(?:^|\\n)${MD}(?:${PART})?(\\d{1,2})\\)\\s+(?=\\p{L})`, "gu"),
@@ -55,9 +63,16 @@ export function detectSubQuestions(text: string): string[] {
   // Sous-lettre "a)" en début de ligne (ou après « 1° »), suivie de n'importe
   // quoi : « a) montrer… », « b) $f$ est… ».
   for (const m of norm.matchAll(
-    new RegExp(`(^|\\n)(${MD}(?:\\d{1,2}\\s*(?:°|\\.|\\))\\s*)?)([a-h])\\s*\\)\\s+(?=\\S)`, "gu"),
+    new RegExp(`(^|\\n)(${MD}(?:\\d{1,2}\\s*(?:°|\\.|\\)|[-‑–/])\\s*)?)([a-h])\\s*\\)\\s+(?=\\S)`, "gu"),
   )) {
     hits.push({ type: "sub", value: `${m[3]})`, pos: (m.index ?? 0) + m[1].length + m[2].length });
+  }
+  // Numéro collé à sa lettre : « 1-a) », « 2.b) », « 3/a) » ouvrent la question N.
+  for (const m of norm.matchAll(
+    new RegExp(`(?:^|\\n)${MD}(\\d{1,2})\\s*([.)°]|[-‑–/])\\s*(?=[a-h]\\s*\\))`, "gu"),
+  )) {
+    const sep = /[-‑–/]/u.test(m[2]) ? "-" : m[2];
+    hits.push({ type: "num", value: `${m[1]}${sep}`, pos: (m.index ?? 0) + m[0].lastIndexOf(m[1]) });
   }
   // "Question N" avec lettre optionnelle : en début de ligne ou après une fin
   // de phrase (« d'après la question 2 » est un renvoi).
@@ -180,4 +195,65 @@ export function detectSubQuestions(text: string): string[] {
     results.push(label);
   }
   return results;
+}
+
+// ─── Photo de plusieurs exercices ───────────────────────────────────────────
+//
+// Une photo peut montrer deux exercices (ou plus) l'un après l'autre. Chacun a
+// ses propres questions numérotées à partir de 1 : lus comme un seul énoncé,
+// les « 1. a) » du 2e exercice se confondent avec ceux du 1er et disparaissent,
+// et tout le texte est corrigé au prix d'un seul exercice. On découpe donc le
+// texte par titre d'exercice ; l'élève choisit l'exercice à corriger, et chaque
+// exercice est payé comme un exercice.
+
+// Titre d'exercice en tête de ligne : « Exercice 2 (5 points) », « **EXERCICE II** »,
+// « Exercice n°3 : », « Ex 2 », « Problème », « التمرين الثاني ».
+const EXERCISE_HEADING = new RegExp(
+  String.raw`^[\s#*_>\-•]*(?:(?:exercice|exercise|exo|ex\.?)\s*(?:n\s*[°º]|no\.?)?\s*(?:\d{1,2}|[IVX]{1,4}|premier|deuxi[eè]me|troisi[eè]me|quatri[eè]me|cinqui[eè]me)\b|probl[eè]me\b|التمرين\s*(?:\d{1,2}|ال\S+))`,
+  "iu",
+);
+// Même titre au milieu d'une ligne (texte d'un seul bloc), après une fin de
+// phrase, écrit avec une majuscule et suivi de son numéro (« … $S=O$.
+// Exercice 2 (5 points) 1. … », « … PGCD. Exercice 2 On définit … »).
+const EXERCISE_HEADING_INLINE = new RegExp(
+  String.raw`([.?!;)\]$|])[ \t]+(?=[*_]*(?:Exercice|EXERCICE|Exercise|EXERCISE)\s*(?:n\s*[°º])?\s*(?:\d{1,2}|[IVX]{1,4})\b[*_]*\s*(?:\(\s*\d+(?:[.,]\d+)?\s*(?:points?|pts)\s*\)|[:\-–]|[\p{Lu}\d$]))`,
+  "gu",
+);
+
+export type StatementExercise = {
+  /** Titre tel qu'écrit (« Exercice 2 (5 points) »), sans gras. */
+  title: string;
+  /** Texte de l'exercice, titre compris. */
+  text: string;
+};
+
+/**
+ * Exercices d'un texte. Renvoie au moins 2 exercices seulement si le texte a
+ * au moins deux titres d'exercice ; sinon [] (un seul exercice : rien à
+ * découper). Un en-tête avant le premier titre (« Bac 2019, série D ») reste
+ * avec le premier exercice.
+ */
+export function splitExercises(text: string): StatementExercise[] {
+  if (!text) return [];
+  const lines = text.replace(EXERCISE_HEADING_INLINE, "$1\n").split("\n");
+  const starts: number[] = [];
+  let inFence = false;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*(```|~~~)/.test(lines[i])) inFence = !inFence;
+    if (!inFence && EXERCISE_HEADING.test(lines[i])) starts.push(i);
+  }
+  if (starts.length < 2) return [];
+  const out: StatementExercise[] = [];
+  for (let k = 0; k < starts.length; k++) {
+    const from = k === 0 ? 0 : starts[k];
+    const to = k + 1 < starts.length ? starts[k + 1] : lines.length;
+    const chunk = lines.slice(from, to).join("\n").trim();
+    const title = lines[starts[k]]
+      .replace(/[*_#>•]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 60);
+    out.push({ title, text: chunk });
+  }
+  return out;
 }

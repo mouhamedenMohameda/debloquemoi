@@ -49,7 +49,7 @@ import {
 } from "@/lib/history";
 import { useTranslation } from "@/lib/i18n";
 import { appendPhotoText, photoStartsNewExercise, photosAllowed } from "@/lib/newExercise";
-import { detectSubQuestions } from "@/lib/subQuestions";
+import { detectSubQuestions, splitExercises, type StatementExercise } from "@/lib/subQuestions";
 import { EXERCISE_PRICE_CREDITS, EXERCISE_REUSED_PRICE_CREDITS, loadExercisePass, saveExercisePass } from "@/lib/exercisePass";
 import { APP_SUBJECTS, copieAllowed, getSubject } from "@/lib/subjects";
 import { colors, shadowSoft } from "@/lib/theme";
@@ -177,6 +177,16 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
 
   const subQuestions = useMemo(() => detectSubQuestions(exercise), [exercise]);
+  // Photo (ou texte) de plusieurs exercices : l'élève choisit celui à corriger,
+  // chaque exercice est payé comme un exercice.
+  const exercisesInText = useMemo(() => splitExercises(exercise), [exercise]);
+  const [photoExercises, setPhotoExercises] = useState<StatementExercise[]>([]);
+  function pickExercise(all: StatementExercise[], picked: StatementExercise) {
+    setPhotoExercises(all);
+    setExercise(picked.text);
+    setFocusQuestion("");
+    setTreatAll(true);
+  }
   // Exercice entier déjà payé (passe gardé sur le téléphone) ?
   const [exercisePaid, setExercisePaid] = useState(false);
   useEffect(() => {
@@ -199,7 +209,7 @@ export default function Home() {
   const currentHints = useMemo(() => groups.find((g) => g.focusKey === currentKey)?.hints ?? [], [groups, currentKey]);
   const generatedLevels = useMemo(() => new Set(currentHints.map((h) => h.level)), [currentHints]);
   const hasSolution = generatedLevels.has(4);
-  const canSubmit = exercise.trim().length >= 1;
+  const canSubmit = exercise.trim().length >= 1 && exercisesInText.length < 2;
 
   const allHints = useMemo(() => groups.flatMap((g) => g.hints), [groups]);
   const totalCredits =
@@ -217,6 +227,7 @@ export default function Home() {
     setError(null);
     setNoCredits(false);
     setExercise("");
+    setPhotoExercises([]);
     setExercisePreview(false);
     setCorrection("");
     setCorrectionPreview(false);
@@ -523,6 +534,60 @@ export default function Home() {
     setLoading(false);
   }
 
+  // « Corriger tous les exercices » d'une photo de plusieurs exercices : chaque
+  // exercice est envoyé seul et payé comme un exercice (prix fixe s'il a au
+  // moins 2 questions, 1 crédit sinon ; moins s'il est déjà corrigé).
+  async function askAllExercises(parts: StatementExercise[]) {
+    if (parts.length < 2) return;
+    setLoading(true);
+    setError(null);
+    setNoCredits(false);
+    for (let i = 0; i < parts.length; i++) {
+      const ex = parts[i];
+      const key = `exo:${i}:${ex.title}`;
+      if (groups.find((g) => g.focusKey === key)?.hints.some((h) => h.level === 4)) continue;
+      setFanProgress({ current: i + 1, total: parts.length, label: ex.title });
+      const whole = detectSubQuestions(ex.text).length >= 2;
+      try {
+        const pass = whole ? await loadExercisePass(ex.text) : null;
+        const data = await api.post<HintResponse>("/api/hint", {
+          exercise: ex.text,
+          ...subjectRequest,
+          level: 4,
+          previousHints: [],
+          treatAll: true,
+          wholeExercise: whole,
+          exercisePass: pass ?? undefined,
+        });
+        if (typeof data.credits === "number") setCredits(data.credits);
+        adoptSubject(data);
+        if (whole && typeof data.exercise_pass === "string" && data.exercise_pass) {
+          void saveExercisePass(ex.text, data.exercise_pass);
+        }
+        const newHint: Hint = {
+          level: 4,
+          text: data.hint,
+          usage: data.usage,
+          similarExam: data.similar_exam ?? null,
+          cached: data.cached === true,
+          debitedCredits: typeof data.debited_credits === "number" ? data.debited_credits : undefined,
+        };
+        setGroups((prev) => [
+          ...prev.filter((g) => g.focusKey !== key),
+          { focusKey: key, focusLabel: ex.title, hints: [newHint] },
+        ]);
+        scrollToEnd();
+      } catch (e) {
+        const info = errorInfo(e, ar ? "غير معروف" : "inconnue", CAN_BUY_CREDITS);
+        if (info.noCredits) setNoCredits(true);
+        setError(ar ? `خطأ في ${ex.title} : ${info.message}` : `Erreur sur ${ex.title} : ${info.message}`);
+        break;
+      }
+    }
+    setFanProgress(null);
+    setLoading(false);
+  }
+
   async function askHint(level: HintLevel) {
     setLoading(true);
     setError(null);
@@ -722,6 +787,73 @@ export default function Home() {
           label={noEmoji(t.home.fieldExercise)}
           tone="brand"
         />
+
+        {/* Plusieurs exercices : choisir celui à corriger */}
+        {exercisesInText.length >= 2 ? (
+          <View className="mt-2 gap-1.5 rounded-[16px] border border-amber-300 bg-amber-50 p-3">
+            <Text className="text-[13px] font-bold text-amber-900">
+              {ar
+                ? `هذا النص يحتوي على ${exercisesInText.length} تمارين. اختر التمرين الذي تريد تصحيحه:`
+                : `Ce texte contient ${exercisesInText.length} exercices. Choisis celui à corriger :`}
+            </Text>
+            {exercisesInText.map((ex, i) => {
+              const n = detectSubQuestions(ex.text).length;
+              return (
+                <Pressable
+                  key={i}
+                  onPress={() => pickExercise(exercisesInText, ex)}
+                  className="min-h-11 flex-row items-center justify-between gap-2 rounded-[12px] bg-white px-3 py-2 active:scale-[0.98]"
+                >
+                  <Text numberOfLines={1} className="flex-1 text-[13px] font-semibold text-ink">{ex.title}</Text>
+                  <Text className="text-[12px] text-muted">
+                    {ar ? `${n} ${n === 1 ? "سؤال" : "أسئلة"}` : `${n} question${n > 1 ? "s" : ""}`}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            <Text className="text-[12px] text-amber-900">
+              {ar
+                ? `كل تمرين يُصحَّح ويُدفع وحده (${EXERCISE_PRICE_CREDITS} أرصدة للتمرين كاملاً).`
+                : `Chaque exercice se corrige et se paie à part (${EXERCISE_PRICE_CREDITS} crédits pour un exercice entier).`}
+            </Text>
+            {mode === "correct" ? (
+              <View className="mt-1 gap-1.5">
+                {loading && fanProgress ? (
+                  <LoadingButton label={`${fanProgress.label} (${fanProgress.current}/${fanProgress.total})`} />
+                ) : (
+                  <BrandButton
+                    label={ar ? `صحّح التمارين ${exercisesInText.length}` : `Corriger les ${exercisesInText.length} exercices`}
+                    onPress={() => void askAllExercises(exercisesInText)}
+                    disabled={busy}
+                    icon={<Sparkle size={19} weight="fill" color="#fff" />}
+                  />
+                )}
+                <Text className="text-center text-[12px] font-semibold text-amber-900">
+                  {(() => {
+                    // Même règle que le site (allExercisesPrice) : prix d'un exercice
+                    // entier par exercice, 1 crédit pour un exercice d'une question.
+                    const price = exercisesInText.reduce(
+                      (sum, ex) => sum + (detectSubQuestions(ex.text).length >= 2 ? EXERCISE_PRICE_CREDITS : 1),
+                      0,
+                    );
+                    return ar
+                      ? `${price} أرصدة على الأكثر (أقل إذا كان تمرين مصححاً من قبل) · يتبقى لك ${credits}`
+                      : `${price} crédits au plus (moins si un exercice est déjà corrigé) · il t'en reste ${credits}`;
+                  })()}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : photoExercises.length >= 2 && photoExercises.some((p) => p.text === exercise) ? (
+          <View className="mt-2 flex-row flex-wrap items-center gap-1.5">
+            <Text className="text-[12px] text-muted">{ar ? "تمارين أخرى في الصورة:" : "Autres exercices de la photo :"}</Text>
+            {photoExercises
+              .filter((p) => p.text !== exercise)
+              .map((p, i) => (
+                <Chip key={i} active={false} onPress={() => pickExercise(photoExercises, p)} label={p.title} />
+              ))}
+          </View>
+        ) : null}
 
         <View className="mt-2 flex-row gap-2">
           <PhotoButton variant="primary" onPress={() => void pickImages("exercise", "library")}>
