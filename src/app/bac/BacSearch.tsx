@@ -4,6 +4,7 @@
  * Recherche par question écrite dans les annales (V1).
  * « exercice nombres complexes bac C 2019 » → exercices cités avec leur source.
  * Seuls les exercices vérifiés sont cités ; les autres sont seulement comptés.
+ * L'énoncé s'ouvre en PDF (sujet officiel) ; la correction reste en texte.
  */
 import { useState } from "react";
 
@@ -13,9 +14,10 @@ import {
   Hourglass,
   MagnifyingGlass,
   SealCheck,
-  TextAa,
 } from "@phosphor-icons/react";
+import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
 import { MathText } from "@/components/MathText";
+import type { PdfLink } from "@/lib/annales-pdf";
 import { useTranslation } from "@/components/LanguageProvider";
 
 type Hit = {
@@ -26,8 +28,9 @@ type Hit = {
   session: string;
   exercice_numero: string | number;
   chapitre: string;
-  enonce: string;
   correction: string | null;
+  sujets_pdf?: PdfLink[];
+  corriges_pdf?: PdfLink[];
 };
 
 type Result = {
@@ -51,7 +54,7 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [res, setRes] = useState<Result | null>(null);
-  const [open, setOpen] = useState<Record<string, "enonce" | "correction" | undefined>>({});
+  const [open, setOpen] = useState<Record<string, boolean>>({});
 
   async function run() {
     if (q.trim().length < 2) return;
@@ -74,8 +77,7 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
     }
   }
 
-  const toggle = (id: string, what: "enonce" | "correction") =>
-    setOpen((o) => ({ ...o, [id]: o[id] === what ? undefined : what }));
+  const toggle = (id: string) => setOpen((o) => ({ ...o, [id]: !o[id] }));
 
   return (
     <section className="mt-5">
@@ -130,26 +132,20 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  onClick={() => toggle(h.id, "enonce")}
-                  className={`pill press cursor-pointer ${open[h.id] === "enonce" ? "bg-ink text-white" : "bg-[#f6eee3] text-ink"}`}
-                >
-                  <TextAa size={15} weight="bold" />
-                  {ar ? "النص" : "Énoncé"}
-                </button>
+                <AnnalePdfLinks sujets={h.sujets_pdf} corriges={h.corriges_pdf} />
                 {h.correction && (
                   <button
-                    onClick={() => toggle(h.id, "correction")}
-                    className={`pill press cursor-pointer ${open[h.id] === "correction" ? "bg-teal-600 text-white" : "bg-brand-2/15 text-green-800"}`}
+                    onClick={() => toggle(h.id)}
+                    className={`pill press cursor-pointer ${open[h.id] ? "bg-teal-600 text-white" : "bg-brand-2/15 text-green-800"}`}
                   >
                     <SealCheck size={15} weight="fill" />
                     {ar ? "التصحيح" : "Correction"}
                   </button>
                 )}
               </div>
-              {open[h.id] && (
+              {open[h.id] && h.correction && (
                 <div className="animate-in mt-3 rounded-2xl bg-[#fff8ef] p-4">
-                  <MathText copie text={open[h.id] === "correction" ? h.correction ?? "" : h.enonce} />
+                  <MathText copie text={h.correction} />
                 </div>
               )}
             </div>

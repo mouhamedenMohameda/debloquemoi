@@ -6,7 +6,7 @@
  *
  *   1. Série (C / D) — demandée une seule fois, enregistrée dans le profil.
  *   1b. Recherche écrite, ou parcours des annales par année et session (BacBrowse).
- *   1c. Annales de physique-chimie en PDF : sujets et corrigés (BacBrowsePc).
+ *   1c. Annales de physique-chimie et de SVT en PDF : sujets et corrigés (BacBrowsePdf).
  *   2. Photo → texte (via /api/ocr, image compressée avant l'envoi), modifiable.
  *   3. Résultat (/api/bac/analyze, gratuit) :
  *        - sujet de bac reconnu → sa correction validée ;
@@ -23,7 +23,9 @@ import { CHAPITRE_CHIMIE } from "@/lib/pc-matiere";
 import { ChapterView, type ChapterViewData } from "@/components/ChapterView";
 import { MathText } from "@/components/MathText";
 import { BacBrowse } from "./BacBrowse";
-import { BacBrowsePc } from "./BacBrowsePc";
+import { BacBrowsePdf } from "./BacBrowsePdf";
+import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
+import type { PdfLink } from "@/lib/annales-pdf";
 import { BacSearch } from "./BacSearch";
 import {
   ArrowRight,
@@ -59,8 +61,9 @@ type AnalyzeResult = {
     annee: number;
     session: string;
     exercice_numero: string | number;
-    enonce: string;
     correction: string | null;
+    sujets_pdf?: PdfLink[];
+    corriges_pdf?: PdfLink[];
   } | null;
   notions?: ChapterViewData["notions"];
   other_notions?: { notion_id: string; label: string }[];
@@ -317,8 +320,9 @@ export function BacClient({
       {/* Parcourir : année → session → exercice */}
       <BacBrowse filiere={filiere} />
 
-      {/* Physique-chimie : les PDF des épreuves (sujets et corrigés) */}
-      <BacBrowsePc filiere={filiere} />
+      {/* Physique-chimie et SVT : les PDF des épreuves (sujets et corrigés) */}
+      <BacBrowsePdf matiere="pc" filiere={filiere} />
+      <BacBrowsePdf matiere="svt" filiere={filiere} />
 
       {/* Photo / énoncé */}
       <section className="surface mt-4 p-4 sm:p-5">
@@ -443,6 +447,11 @@ export function BacClient({
                       </p>
                     </div>
                   </div>
+                  {((result.exercise.sujets_pdf?.length ?? 0) > 0 || (result.exercise.corriges_pdf?.length ?? 0) > 0) && (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <AnnalePdfLinks sujets={result.exercise.sujets_pdf} corriges={result.exercise.corriges_pdf} />
+                    </div>
+                  )}
                   {result.exercise.correction ? (
                     <>
                       <button
@@ -460,7 +469,7 @@ export function BacClient({
                         </div>
                       )}
                     </>
-                  ) : (
+                  ) : (result.exercise.corriges_pdf?.length ?? 0) > 0 ? null : (
                     <p className="mt-3 flex items-center gap-1.5 text-sm text-muted">
                       <Hourglass size={16} /> {ar ? "التصحيح قادم قريباً." : "Correction bientôt."}
                     </p>

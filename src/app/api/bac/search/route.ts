@@ -2,12 +2,14 @@
  * POST /api/bac/search — question écrite (« exercice nombres complexes 2019 »)
  * → exercices du bac cités avec leur source. Gratuit, aucune IA.
  *
- * Seuls les exercices validés des chapitres publiés sont cités. La série du
+ * Seuls les exercices validés des chapitres publiés sont cités, sans leur
+ * énoncé retapé : le sujet et le corrigé en PDF (lib/annales-sujets.ts). La série du
  * profil sert de filtre par défaut ; « bac C » dans la question la remplace.
  */
 import { NextRequest, NextResponse } from "next/server";
 
 import { AuthApiError, me } from "@/lib/auth-api";
+import { searchForStudents } from "@/lib/annales-sujets";
 import { CatalogError, searchExercises } from "@/lib/catalog";
 import { getJwt, getSession } from "@/lib/session";
 
@@ -48,7 +50,9 @@ export async function POST(req: NextRequest) {
 
   try {
     return NextResponse.json(
-      await searchExercises(filiere, query.slice(0, 500), session ? String(session.user_id) : "guest"),
+      await searchForStudents(
+        await searchExercises(filiere, query.slice(0, 500), session ? String(session.user_id) : "guest"),
+      ),
     );
   } catch (e) {
     console.error("[bac/search]", e instanceof CatalogError ? `${e.status} ${e.message}` : e);

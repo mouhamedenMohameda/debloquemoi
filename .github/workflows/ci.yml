@@ -84,6 +84,17 @@ jobs:
           node-version: 22
       - run: node --test src/lib/pc-matiere.test.ts
 
+  annales-pdf:
+    # Annales en PDF : noms acceptés (PC, SVT), mentions « non officiel » /
+    # « ressaisi », sujet de maths à ouvrir à la place de l'énoncé retapé.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test src/lib/annales-pdf.test.ts
+
   latex:
     # Test « rendu fidèle » : chaque formule des annales (rag-service) doit
     # sortir du nettoyeur LaTeX exactement comme elle y est entrée.

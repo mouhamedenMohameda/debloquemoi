@@ -13,6 +13,8 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 
+import { hidesStoredCorrection } from "@/lib/annales-pdf";
+import { pdfRefs } from "@/lib/annales-sujets";
 import { AuthApiError, dmCreditsConsume, dmCreditsRefund, me } from "@/lib/auth-api";
 import { analyzeExercise, type AnalyzeResult } from "@/lib/catalog";
 import { CostBudget, estimateTokens, MIN_CREDIT_PRICE_MRU } from "@/lib/cost-budget";
@@ -109,9 +111,14 @@ async function callModel(messages: ChatMessage[]) {
   return r;
 }
 
-/** Ce que l'élève voit de l'exercice de bac du même type (corrigé gardé pour le bouton). */
-function publicAnnale(a: AnnaleRef | null, filiere: string | null) {
+/**
+ * Ce que l'élève voit de l'exercice de bac du même type : le sujet en PDF (plus
+ * l'énoncé retapé), et le corrigé gardé pour le bouton (sauf en SVT, où aucune
+ * correction rédigée n'est encore vérifiée : le corrigé en PDF à la place).
+ */
+async function publicAnnale(a: AnnaleRef | null, filiere: string | null, matiereId: string | null | undefined) {
   if (!a) return null;
+  const pdf = filiere ? await pdfRefs(matiereId, filiere, a.annee, a.session) : { sujets_pdf: [], corriges_pdf: [] };
   return {
     id: a.id,
     annee: a.annee,
@@ -119,9 +126,9 @@ function publicAnnale(a: AnnaleRef | null, filiere: string | null) {
     exercice_numero: a.exercice_numero,
     filiere,
     notion: a.notion,
-    enonce: a.enonce,
-    correction: a.correction,
+    correction: hidesStoredCorrection(matiereId) ? null : a.correction,
     verified: a.verified,
+    ...pdf,
   };
 }
 
@@ -216,7 +223,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       reply,
       mention: bacMention(self, same, filiere, ar),
-      annale: publicAnnale(same, filiere),
+      annale: await publicAnnale(same, filiere, analysis?.matiere_id),
       token: makeChatToken({ userId: session.user_id, conv, fp: statementFingerprint(exercise), count: 0, exp }),
       closed: false,
       credits,
