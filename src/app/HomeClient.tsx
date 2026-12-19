@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { APP_SUBJECTS, SUBJECTS, copieAllowed } from "@/lib/subjects";
 import dynamic from "next/dynamic";
-import { detectSubQuestions } from "@/lib/sub-questions";
+import { detectSubQuestions, splitExercises, type StatementExercise } from "@/lib/sub-questions";
 import { EXERCISE_PRICE_CREDITS, EXERCISE_REUSED_PRICE_CREDITS } from "@/lib/exercise-price";
 import { loadExercisePass, saveExercisePass } from "@/lib/exercise-pass-client";
 import { createWebHistorySync } from "@/lib/history-client";
@@ -325,6 +325,16 @@ export default function HomeClient({
 
   // Détecte si l'énoncé contient plusieurs sous-questions.
   const subQuestions = useMemo(() => detectSubQuestions(exercise), [exercise]);
+  // Photo (ou texte) de plusieurs exercices : l'élève choisit celui à corriger,
+  // chaque exercice est payé comme un exercice.
+  const exercisesInText = useMemo(() => splitExercises(exercise), [exercise]);
+  const [photoExercises, setPhotoExercises] = useState<StatementExercise[]>([]);
+  function pickExercise(all: StatementExercise[], picked: StatementExercise) {
+    setPhotoExercises(all);
+    setExercise(picked.text);
+    setFocusQuestion("");
+    setTreatAll(true);
+  }
   // Exercice entier déjà payé (passe gardé dans le navigateur) ?
   const [exercisePaid, setExercisePaid] = useState(false);
   useEffect(() => {
@@ -358,7 +368,7 @@ export default function HomeClient({
   );
   const canAskMore = nextLevel !== undefined;
   const hasSolution = generatedLevels.has(4);
-  const canSubmit = exercise.trim().length >= 1;
+  const canSubmit = exercise.trim().length >= 1 && exercisesInText.length < 2;
 
   function fullReset() {
     setSubjectLocked(false);
@@ -366,6 +376,7 @@ export default function HomeClient({
     setError(null);
     setSubjectNote(null);
     setExercise("");
+    setPhotoExercises([]);
     setCorrection("");
     setFocusQuestion("");
     setTreatAll(true); // défaut = traiter tout l'exercice
@@ -1156,6 +1167,53 @@ export default function HomeClient({
                     className="w-full resize-y rounded-[1.2rem] border-[1.5px] border-transparent bg-[#f6eee3] p-4 ps-11 text-[15px] leading-relaxed text-ink outline-none transition focus:border-brand/50 focus:bg-white focus:shadow-[0_0_0_5px_rgba(194, 65, 12,0.1)]"
                   />
                 </div>
+
+                {/* Plusieurs exercices : choisir celui à corriger */}
+                {exercisesInText.length >= 2 ? (
+                  <div className="mt-2 rounded-[1.2rem] border border-amber-300 bg-amber-50 p-3">
+                    <p className="text-[13px] font-bold text-amber-900">
+                      {locale === "ar"
+                        ? `هذا النص يحتوي على ${exercisesInText.length} تمارين. اختر التمرين الذي تريد تصحيحه:`
+                        : `Ce texte contient ${exercisesInText.length} exercices. Choisis celui à corriger :`}
+                    </p>
+                    <div className="mt-2 flex flex-col gap-1.5">
+                      {exercisesInText.map((ex, i) => {
+                        const n = detectSubQuestions(ex.text).length;
+                        return (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => pickExercise(exercisesInText, ex)}
+                            className="press flex w-full cursor-pointer items-center justify-between gap-2 rounded-[0.9rem] bg-white px-3 py-2 text-start text-[13px] font-semibold text-ink"
+                          >
+                            <span className="truncate">{ex.title}</span>
+                            <span className="shrink-0 text-muted">
+                              {locale === "ar"
+                                ? `${n} ${n === 1 ? "سؤال" : "أسئلة"}`
+                                : `${n} question${n > 1 ? "s" : ""}`}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-2 text-[12px] text-amber-900/80">
+                      {locale === "ar"
+                        ? `كل تمرين يُصحَّح ويُدفع وحده (${EXERCISE_PRICE_CREDITS} أرصدة للتمرين كاملاً).`
+                        : `Chaque exercice se corrige et se paie à part (${EXERCISE_PRICE_CREDITS} crédits pour un exercice entier).`}
+                    </p>
+                  </div>
+                ) : photoExercises.length >= 2 && photoExercises.some((p) => p.text === exercise) ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+                    <span>{locale === "ar" ? "تمارين أخرى في الصورة:" : "Autres exercices de la photo :"}</span>
+                    {photoExercises
+                      .filter((p) => p.text !== exercise)
+                      .map((p, i) => (
+                        <Chip key={i} active={false} onClick={() => pickExercise(photoExercises, p)}>
+                          {p.title}
+                        </Chip>
+                      ))}
+                  </div>
+                ) : null}
 
                 {/* Photo buttons (énoncé) */}
                 <div className="mt-2 grid grid-cols-2 gap-2">
