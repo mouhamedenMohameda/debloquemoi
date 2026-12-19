@@ -6,12 +6,17 @@
  * (app/pdf.tsx), avec la mention « non officiel » ou « ressaisi » quand le nom
  * du fichier la porte.
  *
+ * Maths : un bouton « Corrigé BacUp » ouvre, sous les PDF, toutes les
+ * corrections rédigées de la session sur une seule page, sans aucun énoncé
+ * (GET /api/bac/annales, exercices vérifiés seulement).
+ *
  * Le panneau ne s'affiche pas tant qu'aucun PDF n'est rangé côté serveur.
  */
-import { Atom, Books, CalendarBlank, CaretUp, FilePdf, Hourglass, Leaf, SealCheck } from "phosphor-react-native";
+import { Atom, Books, CalendarBlank, CaretUp, FilePdf, Hourglass, Leaf, SealCheck, Student } from "phosphor-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 
+import { MathMarkdown } from "@/components/MathMarkdown";
 import { Surface, Text } from "@/components/ui";
 import { YearStrip } from "@/components/YearStrip";
 import {
@@ -31,7 +36,7 @@ import {
   type PdfMatiere,
 } from "@/lib/annalesPc";
 import { api, ApiError } from "@/lib/api";
-import { localMathsIndex, pdfLinkUrl } from "@/lib/annaleSujets";
+import { correctionsMarkdown, localMathsIndex, pdfLinkUrl, sessionCorrections, type SessionRow } from "@/lib/annaleSujets";
 import { API_URL } from "@/lib/config";
 import { useTranslation } from "@/lib/i18n";
 import { openPdf } from "@/lib/openPdf";
@@ -138,6 +143,9 @@ export function BacBrowsePc({
   const [annee, setAnnee] = useState<number | null>(null);
   const [session, setSession] = useState<PcSession>("normale");
   const [error, setError] = useState<string | null>(null);
+  // Maths : corrections rédigées par année (clé « C-2019 »), et le panneau « Corrigé BacUp » ouvert.
+  const [written, setWritten] = useState<Record<string, { session: PcSession; exercises: SessionRow[] }[]>>({});
+  const [showWritten, setShowWritten] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -186,9 +194,23 @@ export function BacBrowsePc({
       return;
     }
     setAnnee(y);
+    setShowWritten(false);
     const info = index?.years.find((x) => x.annee === y);
     setSession(info?.sessions.some((s) => s.session === "normale") ? "normale" : "complementaire");
+    const key = `${filiere}-${y}`;
+    if (matiere === "maths" && !written[key]) {
+      api
+        .get<{ sessions?: { session: PcSession; exercises: SessionRow[] }[] }>(`/api/bac/annales?filiere=${encodeURIComponent(filiere)}&annee=${y}`)
+        .then((d) => setWritten((w) => ({ ...w, [key]: d?.sessions ?? [] })))
+        .catch(() => undefined); // sans corrections rédigées, le bouton ne s'affiche pas
+    }
   }
+
+  // Maths : « Corrigé BacUp » = toutes les corrections rédigées de la session, sans énoncé.
+  const corrections =
+    matiere === "maths" && annee !== null && sessionInfo
+      ? sessionCorrections(written[`${filiere}-${annee}`]?.find((s) => s.session === sessionInfo.session)?.exercises)
+      : [];
 
   const Frame = embedded ? EmbeddedFrame : CardFrame;
 
@@ -232,7 +254,10 @@ export function BacBrowsePc({
                 return (
                   <Pressable
                     key={s.session}
-                    onPress={() => setSession(s.session)}
+                    onPress={() => {
+                      setSession(s.session);
+                      setShowWritten(false);
+                    }}
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
                     className="rounded-full px-3.5 py-2 active:scale-[0.96]"
@@ -286,8 +311,29 @@ export function BacBrowsePc({
                     title={title("corrige", i, sessionInfo.corriges.length)}
                   />
                 ))}
-                {sessionInfo.corriges.length === 0 ? <Missing text={ar ? "التصحيح قادم قريباً" : "Corrigé bientôt"} /> : null}
+                {corrections.length > 0 ? (
+                  <Pressable
+                    onPress={() => setShowWritten((v) => !v)}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: showWritten }}
+                    className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5 active:scale-[0.96]"
+                    style={{ backgroundColor: showWritten ? "#15803d" : "rgba(21,127,59,0.15)" }}
+                  >
+                    <Student size={15} weight="fill" color={showWritten ? "#fff" : "#166534"} />
+                    <Text className="text-[13px] font-semibold" style={{ color: showWritten ? "#fff" : "#166534" }}>
+                      {ar ? "تصحيح BacUp" : "Corrigé BacUp"}
+                    </Text>
+                  </Pressable>
+                ) : null}
+                {sessionInfo.corriges.length === 0 && corrections.length === 0 ? (
+                  <Missing text={ar ? "التصحيح قادم قريباً" : "Corrigé bientôt"} />
+                ) : null}
               </View>
+              {showWritten && corrections.length > 0 ? (
+                <View className="mt-3 rounded-2xl bg-background p-1">
+                  <MathMarkdown markdown={correctionsMarkdown(corrections, ar)} />
+                </View>
+              ) : null}
             </View>
           ) : null}
 
