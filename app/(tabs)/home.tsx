@@ -534,6 +534,60 @@ export default function Home() {
     setLoading(false);
   }
 
+  // « Corriger tous les exercices » d'une photo de plusieurs exercices : chaque
+  // exercice est envoyé seul et payé comme un exercice (prix fixe s'il a au
+  // moins 2 questions, 1 crédit sinon ; moins s'il est déjà corrigé).
+  async function askAllExercises(parts: StatementExercise[]) {
+    if (parts.length < 2) return;
+    setLoading(true);
+    setError(null);
+    setNoCredits(false);
+    for (let i = 0; i < parts.length; i++) {
+      const ex = parts[i];
+      const key = `exo:${i}:${ex.title}`;
+      if (groups.find((g) => g.focusKey === key)?.hints.some((h) => h.level === 4)) continue;
+      setFanProgress({ current: i + 1, total: parts.length, label: ex.title });
+      const whole = detectSubQuestions(ex.text).length >= 2;
+      try {
+        const pass = whole ? await loadExercisePass(ex.text) : null;
+        const data = await api.post<HintResponse>("/api/hint", {
+          exercise: ex.text,
+          ...subjectRequest,
+          level: 4,
+          previousHints: [],
+          treatAll: true,
+          wholeExercise: whole,
+          exercisePass: pass ?? undefined,
+        });
+        if (typeof data.credits === "number") setCredits(data.credits);
+        adoptSubject(data);
+        if (whole && typeof data.exercise_pass === "string" && data.exercise_pass) {
+          void saveExercisePass(ex.text, data.exercise_pass);
+        }
+        const newHint: Hint = {
+          level: 4,
+          text: data.hint,
+          usage: data.usage,
+          similarExam: data.similar_exam ?? null,
+          cached: data.cached === true,
+          debitedCredits: typeof data.debited_credits === "number" ? data.debited_credits : undefined,
+        };
+        setGroups((prev) => [
+          ...prev.filter((g) => g.focusKey !== key),
+          { focusKey: key, focusLabel: ex.title, hints: [newHint] },
+        ]);
+        scrollToEnd();
+      } catch (e) {
+        const info = errorInfo(e, ar ? "غير معروف" : "inconnue", CAN_BUY_CREDITS);
+        if (info.noCredits) setNoCredits(true);
+        setError(ar ? `خطأ في ${ex.title} : ${info.message}` : `Erreur sur ${ex.title} : ${info.message}`);
+        break;
+      }
+    }
+    setFanProgress(null);
+    setLoading(false);
+  }
+
   async function askHint(level: HintLevel) {
     setLoading(true);
     setError(null);
@@ -762,6 +816,33 @@ export default function Home() {
                 ? `كل تمرين يُصحَّح ويُدفع وحده (${EXERCISE_PRICE_CREDITS} أرصدة للتمرين كاملاً).`
                 : `Chaque exercice se corrige et se paie à part (${EXERCISE_PRICE_CREDITS} crédits pour un exercice entier).`}
             </Text>
+            {mode === "correct" ? (
+              <View className="mt-1 gap-1.5">
+                {loading && fanProgress ? (
+                  <LoadingButton label={`${fanProgress.label} (${fanProgress.current}/${fanProgress.total})`} />
+                ) : (
+                  <BrandButton
+                    label={ar ? `صحّح التمارين ${exercisesInText.length}` : `Corriger les ${exercisesInText.length} exercices`}
+                    onPress={() => void askAllExercises(exercisesInText)}
+                    disabled={busy}
+                    icon={<Sparkle size={19} weight="fill" color="#fff" />}
+                  />
+                )}
+                <Text className="text-center text-[12px] font-semibold text-amber-900">
+                  {(() => {
+                    // Même règle que le site (allExercisesPrice) : prix d'un exercice
+                    // entier par exercice, 1 crédit pour un exercice d'une question.
+                    const price = exercisesInText.reduce(
+                      (sum, ex) => sum + (detectSubQuestions(ex.text).length >= 2 ? EXERCISE_PRICE_CREDITS : 1),
+                      0,
+                    );
+                    return ar
+                      ? `${price} أرصدة على الأكثر (أقل إذا كان تمرين مصححاً من قبل) · يتبقى لك ${credits}`
+                      : `${price} crédits au plus (moins si un exercice est déjà corrigé) · il t'en reste ${credits}`;
+                  })()}
+                </Text>
+              </View>
+            ) : null}
           </View>
         ) : photoExercises.length >= 2 && photoExercises.some((p) => p.text === exercise) ? (
           <View className="mt-2 flex-row flex-wrap items-center gap-1.5">
