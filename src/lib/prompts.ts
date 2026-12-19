@@ -23,6 +23,9 @@ export type BacQuestionMatch = {
   donnees_identiques?: boolean;
 };
 
+/** Où une question est déjà tombée au bac, sans la réponse (badge sous la correction). */
+export type BacTombee = Omit<BacQuestionMatch, "question" | "answer" | "officielle" | "score">;
+
 export type BacDefinition = {
   concept: string;
   definition: string;
@@ -32,7 +35,14 @@ export type BacDefinition = {
 };
 
 export type BacQuestions = {
-  questions: { label: string; key?: string; type: string; match: BacQuestionMatch | null }[];
+  questions: {
+    label: string;
+    key?: string;
+    type: string;
+    match: BacQuestionMatch | null;
+    /** Où la question est déjà tombée (sans réponse), même quand la réponse n'est pas servie. */
+    tombee?: BacTombee | null;
+  }[];
   definitions: BacDefinition[];
   /** Chapitre des exercices reconnus, sinon détecté dans le texte. */
   chapitre?: string | null;
