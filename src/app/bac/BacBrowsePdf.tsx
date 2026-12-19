@@ -1,25 +1,32 @@
 "use client";
 
 /**
- * Annales en PDF d'une matière (physique-chimie, SVT) : année → session →
+ * Annales en PDF d'une matière (maths, physique-chimie, SVT) : année → session →
  * sujet et corrigé, puis recueils. Gratuit, sans IA (GET /api/bac/annales-pc,
  * /api/bac/annales-svt). On ouvre le PDF de l'épreuve tel quel ; la mention
  * « non officiel » ou « ressaisi » suit le nom du fichier.
  */
 import { useEffect, useState } from "react";
 
-import { Atom, Books, CaretUp, FilePdf, Hourglass, Leaf, SealCheck } from "@phosphor-icons/react";
+import { Atom, Books, CalendarBlank, CaretUp, FilePdf, Hourglass, Leaf, SealCheck } from "@phosphor-icons/react";
 import { useTranslation } from "@/components/LanguageProvider";
 import { annalePdfPath, noteLabel, noteOf, type PdfMatiere, type PdfNote } from "@/lib/annales-pdf";
 
 type Session = "normale" | "complementaire";
-type PcFile = { file: string; bytes: number; note?: PdfNote };
+/** `url` : lien d'un autre site (maurimath.net) quand l'archive BacUp n'a pas le sujet. */
+type PcFile = { file: string; bytes: number; note?: PdfNote; url?: string; source?: string };
 type Index = {
   years: { annee: number; sessions: { session: Session; sujets: PcFile[]; corriges: PcFile[] }[] }[];
   recueils: { file: string; annees: string | null; kind: "sujet" | "corrige" | null; note?: PdfNote; bytes: number }[];
 };
 
 const MATIERE: Record<PdfMatiere, { fr: string; ar: string; epreuveFr: string; epreuveAr: string }> = {
+  maths: {
+    fr: "Annales de maths",
+    ar: "حوليات الرياضيات",
+    epreuveFr: "Épreuve de mathématiques",
+    epreuveAr: "امتحان الرياضيات",
+  },
   pc: {
     fr: "Annales de physique-chimie",
     ar: "حوليات الفيزياء والكيمياء",
@@ -44,27 +51,34 @@ function mo(bytes: number) {
   return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1).replace(".", ",")} Mo` : `${Math.max(1, Math.round(bytes / 1000))} Ko`;
 }
 
+const MAURIMATH = /^https:\/\/maurimath\.net\/documents\/sbac\/[^/?#]+\.pdf$/;
+
 function PdfLink({ matiere, f, label, tone }: { matiere: PdfMatiere; f: PcFile; label: string; tone: "sujet" | "corrige" }) {
   const { locale } = useTranslation();
-  const note = noteLabel(f.note ?? noteOf(f.file), locale === "ar");
+  const outside = !!f.url && MAURIMATH.test(f.url);
+  const note = outside ? null : noteLabel(f.note ?? noteOf(f.file), locale === "ar");
   return (
     <a
-      href={annalePdfPath(matiere, f.file)}
+      href={outside ? f.url : annalePdfPath(matiere, f.file)}
       target="_blank"
-      rel="noopener"
+      rel={outside ? "noopener noreferrer" : "noopener"}
       className={`pill press cursor-pointer ${tone === "sujet" ? "bg-[#f6eee3] text-ink" : "bg-brand-2/15 text-green-800"}`}
     >
       {tone === "sujet" ? <FilePdf size={15} weight="bold" /> : <SealCheck size={15} weight="fill" />}
       {label}
       {note && <span className="text-[11px] font-normal opacity-70">· {note}</span>}
-      <span className="text-[11px] font-normal opacity-60">{mo(f.bytes)}</span>
+      {outside ? (
+        <span className="text-[11px] font-normal opacity-60">· maurimath.net</span>
+      ) : (
+        <span className="text-[11px] font-normal opacity-60">{mo(f.bytes)}</span>
+      )}
     </a>
   );
 }
 
 export function BacBrowsePdf({ matiere, filiere }: { matiere: PdfMatiere; filiere: string }) {
   const labels = MATIERE[matiere];
-  const Icon = matiere === "svt" ? Leaf : Atom;
+  const Icon = matiere === "svt" ? Leaf : matiere === "maths" ? CalendarBlank : Atom;
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const lang = ar ? "ar" : "fr";

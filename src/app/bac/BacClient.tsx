@@ -5,8 +5,9 @@
  * bac sur les mêmes notions.
  *
  *   1. Série (C / D) — demandée une seule fois, enregistrée dans le profil.
- *   1b. Recherche écrite, ou parcours des annales par année et session (BacBrowse).
- *   1c. Annales de physique-chimie et de SVT en PDF : sujets et corrigés (BacBrowsePdf).
+ *   1b. Recherche écrite.
+ *   1c. Annales en PDF de maths, physique-chimie et SVT : sujets et corrigés
+ *       par année et session (BacBrowsePdf), à la place des exercices retapés.
  *   2. Photo → texte (via /api/ocr, image compressée avant l'envoi), modifiable.
  *   3. Résultat (/api/bac/analyze, gratuit) :
  *        - sujet de bac reconnu → sa correction validée ;
@@ -22,7 +23,6 @@ import { CHAPITRE_CHIMIE } from "@/lib/pc-matiere";
 
 import { ChapterView, type ChapterViewData } from "@/components/ChapterView";
 import { MathText } from "@/components/MathText";
-import { BacBrowse } from "./BacBrowse";
 import { BacBrowsePdf } from "./BacBrowsePdf";
 import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
 import type { PdfLink } from "@/lib/annales-pdf";
@@ -317,8 +317,8 @@ export function BacClient({
       {/* Recherche */}
       <BacSearch filiere={filiere} />
 
-      {/* Parcourir : année → session → exercice */}
-      <BacBrowse filiere={filiere} />
+      {/* Parcourir : année → session → sujet et corrigé en PDF, pour chaque matière */}
+      <BacBrowsePdf matiere="maths" filiere={filiere} />
 
       {/* Physique-chimie et SVT : les PDF des épreuves (sujets et corrigés) */}
       <BacBrowsePdf matiere="pc" filiere={filiere} />

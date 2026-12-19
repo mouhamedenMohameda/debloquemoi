@@ -10,16 +10,20 @@ import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 
 import { isAnnalePdfFile, type PdfMatiere } from "./annales-pdf";
-import { browseAnnalesPdf, CatalogError, fetchAnnalePdf } from "./catalog";
+import { browseAnnalesPdf, CatalogError, fetchAnnalePdf, type AnnalesPdfIndex } from "./catalog";
 
-export function annalesPdfIndexRoute(matiere: PdfMatiere) {
+/** `load` : l'index à renvoyer (par défaut celui du rag-service). */
+export function annalesPdfIndexRoute(
+  matiere: PdfMatiere,
+  load: (filiere: string) => Promise<AnnalesPdfIndex> = (f) => browseAnnalesPdf(matiere, f),
+) {
   return async function GET(req: NextRequest) {
     const filiere = (req.nextUrl.searchParams.get("filiere") ?? "").trim().toUpperCase();
     if (filiere !== "C" && filiere !== "D") {
       return NextResponse.json({ error: "Choisis ta série (C ou D)." }, { status: 400 });
     }
     try {
-      return NextResponse.json(await browseAnnalesPdf(matiere, filiere));
+      return NextResponse.json(await load(filiere));
     } catch (e) {
       console.error(`[bac/annales-${matiere}]`, e instanceof CatalogError ? `${e.status} ${e.message}` : e);
       return NextResponse.json({ error: "Service indisponible, réessaie dans un instant." }, { status: 502 });

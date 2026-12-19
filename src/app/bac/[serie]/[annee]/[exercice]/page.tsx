@@ -1,6 +1,6 @@
 /**
  * /bac/serie-c/2024/exercice-2 (ou exercice-2-complementaire) — page publique :
- * le sujet officiel en PDF (maurimath.net) et le corrigé d'un exercice vérifié,
+ * le sujet officiel en PDF (archive BacUp, sinon maurimath.net) et le corrigé d'un exercice vérifié,
  * formules rendues par KaTeX dans le HTML (lisibles par Google). L'énoncé
  * retapé n'est plus montré (lib/annales-sujets.ts). Sans compte, seul le début
  * du corrigé est envoyé ; la suite est réservée aux élèves connectés.
@@ -12,7 +12,7 @@ import { ArrowLeft, ArrowRight, FilePdf, LockSimple, SealCheck } from "@phosphor
 
 import { MathText } from "@/components/MathText";
 import { PublicPage } from "@/components/PublicPage";
-import { mathSujet } from "@/lib/annales-pdf";
+import { pdfRefs } from "@/lib/annales-sujets";
 import { anneeSerie } from "@/lib/annales-public";
 import type { AnnalesSession } from "@/lib/catalog";
 import { extraitCorrige } from "@/lib/corrige-extrait";
@@ -71,7 +71,9 @@ export default async function ExercicePage({ params }: Props) {
       : extraitCorrige(e.correction)
     : null;
   const url = exerciceUrl(f, annee, e.exercice_numero, session);
-  const sujet = mathSujet(f, annee, session);
+  const { sujets_pdf, corriges_pdf } = await pdfRefs("math", f, annee, session);
+  const sujet = sujets_pdf[0] ?? null;
+  const corrigePdf = corriges_pdf[0] ?? null;
   // Exercices en ligne de l'année, dans l'ordre du sujet (session normale puis complémentaire).
   const enLigne = sessions.flatMap((s) =>
     s.exercises.filter((x) => x.available).map((x) => ({ x, session: s.session })),
@@ -115,8 +117,19 @@ export default async function ExercicePage({ params }: Props) {
             >
               <FilePdf size={15} weight="bold" />
               Sujet du bac {f} {annee} en PDF
-              <span className="text-[11px] font-normal opacity-60">· {sujet.source}</span>
+              {sujet.source !== "BacUp" && <span className="text-[11px] font-normal opacity-60">· {sujet.source}</span>}
             </a>
+            {corrigePdf && (
+              <a
+                href={corrigePdf.url}
+                target="_blank"
+                rel="noopener"
+                className="pill press ms-2 bg-brand-2/15 text-green-800"
+              >
+                <SealCheck size={15} weight="fill" />
+                Corrigé en PDF
+              </a>
+            )}
             <span className="ms-2">Exercice {e.exercice_numero}.</span>
           </p>
         ) : (
