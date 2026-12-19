@@ -1,38 +1,82 @@
 /**
- * Annales de physique-chimie en PDF (sans React, testé par lib/annalesPc.test.ts).
+ * Annales en PDF : physique-chimie et SVT (sans React, testé par lib/annalesPc.test.ts).
  *
- * Même source que le panneau du site (src/app/bac/BacBrowsePc.tsx) :
- *   GET  /api/bac/annales-pc?filiere=C        → années, sessions, sujets, corrigés, recueils
- *   GET  /api/bac/annales-pc/pdf/<fichier>    → le PDF (public, sans connexion)
+ * Même source que le panneau du site (src/app/bac/BacBrowsePdf.tsx) :
+ *   GET  /api/bac/annales-<pc|svt>?filiere=C        → années, sessions, sujets, corrigés, recueils
+ *   GET  /api/bac/annales-<pc|svt>/pdf/<fichier>    → le PDF (public, sans connexion)
  * Le site relaie le rag-service ; l'appli ne parle qu'au site, comme pour les
  * annales de maths.
+ *
+ * Le nom d'un fichier peut porter la mention « nonofficiel » (corrigé qui
+ * n'est pas celui du jury) ou « ressaisi » (sujet retapé) : l'élève la voit.
  */
 
+export type PdfMatiere = "pc" | "svt";
+export type PdfNote = "nonofficiel" | "ressaisi" | null;
 export type PcSession = "normale" | "complementaire";
-export type PcFile = { file: string; bytes: number };
-export type PcRecueil = { file: string; annees: string | null; kind: "sujet" | "corrige" | null; bytes: number };
+export type PcFile = { file: string; bytes: number; note?: PdfNote };
+export type PcRecueil = {
+  file: string;
+  annees: string | null;
+  kind: "sujet" | "corrige" | null;
+  note?: PdfNote;
+  bytes: number;
+};
 
 export type AnnalesPcIndex = {
   years: { annee: number; sessions: { session: PcSession; sujets: PcFile[]; corriges: PcFile[] }[] }[];
   recueils: PcRecueil[];
 };
 
-/** Seuls les noms rangés par le rag-service (même motif que src/lib/catalog.ts du site). */
-export const ANNALE_PC_FILE_RE =
-  /^PC_(C|D)_(?:(?:19|20)\d\d_(?:sn|sc)_(?:sujet|corrige)|recueil_(?:(?:19|20)\d\d-(?:19|20)\d\d|annales)(?:_(?:sujet|corrige))?)(?:_[2-9])?\.pdf$/;
+const PREFIX: Record<PdfMatiere, string> = { pc: "PC", svt: "SVT" };
+
+/** Seuls les noms rangés par le rag-service (même motif que src/lib/annales-pdf.ts du site). */
+export function annalePdfFileRe(matiere: PdfMatiere): RegExp {
+  return new RegExp(
+    `^${PREFIX[matiere]}_(C|D)_(?:(?:19|20)\\d\\d_(?:sn|sc)_(?:sujet|corrige)|recueil_(?:(?:19|20)\\d\\d-(?:19|20)\\d\\d|annales)(?:_(?:sujet|corrige))?)(?:_(?:nonofficiel|ressaisi))?(?:_[2-9])?\\.pdf$`,
+  );
+}
+
+export const ANNALE_PC_FILE_RE = annalePdfFileRe("pc");
+
+export function isAnnalePdfFile(matiere: PdfMatiere, file: unknown): file is string {
+  return typeof file === "string" && annalePdfFileRe(matiere).test(file);
+}
 
 export function isAnnalePcFile(file: unknown): file is string {
-  return typeof file === "string" && ANNALE_PC_FILE_RE.test(file);
+  return isAnnalePdfFile("pc", file);
+}
+
+export function annalesPdfIndexPath(matiere: PdfMatiere, filiere: string): string {
+  return `/api/bac/annales-${matiere}?filiere=${encodeURIComponent(filiere)}`;
 }
 
 export function annalesPcIndexPath(filiere: string): string {
-  return `/api/bac/annales-pc?filiere=${encodeURIComponent(filiere)}`;
+  return annalesPdfIndexPath("pc", filiere);
 }
 
 /** Adresse complète du PDF sur le site (null si le nom n'est pas un nom rangé). */
+export function annalePdfUrl(apiBase: string, matiere: PdfMatiere, file: string): string | null {
+  if (!isAnnalePdfFile(matiere, file)) return null;
+  return `${apiBase.replace(/\/+$/, "")}/api/bac/annales-${matiere}/pdf/${encodeURIComponent(file)}`;
+}
+
 export function annalePcPdfUrl(apiBase: string, file: string): string | null {
-  if (!isAnnalePcFile(file)) return null;
-  return `${apiBase.replace(/\/+$/, "")}/api/bac/annales-pc/pdf/${encodeURIComponent(file)}`;
+  return annalePdfUrl(apiBase, "pc", file);
+}
+
+/** Mention lue dans le nom quand le site ne l'envoie pas. */
+export function noteOf(file: string): PdfNote {
+  if (/_nonofficiel(?:_[2-9])?\.pdf$/.test(file)) return "nonofficiel";
+  if (/_ressaisi(?:_[2-9])?\.pdf$/.test(file)) return "ressaisi";
+  return null;
+}
+
+/** « non officiel » / « ressaisi » à côté du bouton, ou null. */
+export function noteLabel(note: PdfNote | undefined, ar = false): string | null {
+  if (note === "nonofficiel") return ar ? "غير رسمي" : "non officiel";
+  if (note === "ressaisi") return ar ? "مُعاد كتابته" : "ressaisi";
+  return null;
 }
 
 /** « 1,2 Mo » / « 340 Ko » (arabe : « 1,2 م.ب » / « 340 ك.ب »). */
@@ -60,13 +104,19 @@ export function recueilLabel(r: Pick<PcRecueil, "annees" | "kind">, ar = false):
   return `${what} ${r.annees.replace("-", "–")}`;
 }
 
+const MATIERE_NAME: Record<PdfMatiere, { fr: string; ar: string }> = {
+  pc: { fr: "Physique-chimie", ar: "الفيزياء والكيمياء" },
+  svt: { fr: "SVT", ar: "العلوم الطبيعية" },
+};
+
 /** Titre affiché en haut du lecteur PDF. */
 export function pdfTitle(
   filiere: string,
   what: { annee: number; session: PcSession; label: string } | { recueil: string },
   ar = false,
+  matiere: PdfMatiere = "pc",
 ): string {
-  const pc = ar ? "الفيزياء والكيمياء" : "Physique-chimie";
+  const pc = ar ? MATIERE_NAME[matiere].ar : MATIERE_NAME[matiere].fr;
   if ("recueil" in what) return `${pc} · ${ar ? `شعبة ${filiere}` : `Série ${filiere}`} · ${what.recueil}`;
   const sess = ar ? PC_SESSION_LABEL.ar[what.session] : what.session === "normale" ? "SN" : "SC";
   return `${pc} · ${ar ? `باك ${filiere}` : `Bac ${filiere}`} ${what.annee} ${sess} · ${what.label}`;

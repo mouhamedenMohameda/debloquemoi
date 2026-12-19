@@ -1,22 +1,26 @@
 /**
- * Annales de physique-chimie en PDF, comme src/app/bac/BacBrowsePc.tsx du site :
- * année → session → sujet et corrigé, puis les recueils (GET /api/bac/annales-pc,
- * gratuit, sans IA). Les exercices ne sont pas encore extraits : on ouvre le PDF
- * de l'épreuve dans le lecteur de l'appli (app/pdf.tsx).
+ * Annales en PDF d'une matière (physique-chimie, SVT), comme
+ * src/app/bac/BacBrowsePdf.tsx du site : année → session → sujet et corrigé,
+ * puis les recueils (GET /api/bac/annales-pc, /api/bac/annales-svt, gratuit,
+ * sans IA). On ouvre le PDF de l'épreuve dans le lecteur de l'appli
+ * (app/pdf.tsx), avec la mention « non officiel » ou « ressaisi » quand le nom
+ * du fichier la porte.
  *
  * Le panneau ne s'affiche pas tant qu'aucun PDF n'est rangé côté serveur.
  */
-import { Atom, Books, CaretUp, FilePdf, Hourglass, SealCheck } from "phosphor-react-native";
+import { Atom, Books, CaretUp, FilePdf, Hourglass, Leaf, SealCheck } from "phosphor-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { Surface, Text } from "@/components/ui";
 import { YearStrip } from "@/components/YearStrip";
 import {
-  annalePcPdfUrl,
-  annalesPcIndexPath,
+  annalePdfUrl,
+  annalesPdfIndexPath,
   fileLabel,
   isEmptyIndex,
+  noteLabel,
+  noteOf,
   PC_SESSION_LABEL,
   pdfTitle,
   recueilLabel,
@@ -24,6 +28,7 @@ import {
   type AnnalesPcIndex,
   type PcFile,
   type PcSession,
+  type PdfMatiere,
 } from "@/lib/annalesPc";
 import { api, ApiError } from "@/lib/api";
 import { API_URL } from "@/lib/config";
@@ -33,24 +38,46 @@ import { colors } from "@/lib/theme";
 
 const SOURCE = "BacUp";
 
+const LABELS: Record<PdfMatiere, { fr: string; ar: string; epreuveFr: string; epreuveAr: string; videFr: string; videAr: string }> = {
+  pc: {
+    fr: "Annales de physique-chimie",
+    ar: "حوليات الفيزياء والكيمياء",
+    epreuveFr: "Épreuve de physique-chimie",
+    epreuveAr: "امتحان الفيزياء والكيمياء",
+    videFr: "Pas encore d'annales de physique-chimie.",
+    videAr: "لا توجد حوليات في الفيزياء والكيمياء بعد.",
+  },
+  svt: {
+    fr: "Annales de SVT",
+    ar: "حوليات العلوم الطبيعية",
+    epreuveFr: "Épreuve de sciences naturelles",
+    epreuveAr: "امتحان العلوم الطبيعية",
+    videFr: "Pas encore d'annales de SVT.",
+    videAr: "لا توجد حوليات في العلوم الطبيعية بعد.",
+  },
+};
+
 function PdfPill({
+  matiere,
   f,
   label,
   tone,
   title,
   ar,
 }: {
+  matiere: PdfMatiere;
   f: PcFile;
   label: string;
   tone: "sujet" | "corrige" | "recueil";
   title: string;
   ar: boolean;
 }) {
-  const url = annalePcPdfUrl(API_URL, f.file);
+  const url = annalePdfUrl(API_URL, matiere, f.file);
   if (!url) return null;
   const green = tone === "corrige";
   const fg = green ? "#166534" : colors.ink;
-  const size = sizeLabel(f.bytes, ar);
+  const note = noteLabel(f.note ?? noteOf(f.file), ar);
+  const size = [note, sizeLabel(f.bytes, ar)].filter(Boolean).join(" · ");
   return (
     <Pressable
       onPress={() => openPdf({ url, title, source: SOURCE })}
@@ -82,7 +109,17 @@ function Missing({ text }: { text: string }) {
 }
 
 /** `embedded` : sans carte ni en-tête, à l'intérieur de AnnalesBrowser. */
-export function BacBrowsePc({ filiere, embedded = false }: { filiere: string; embedded?: boolean }) {
+export function BacBrowsePc({
+  filiere,
+  matiere = "pc",
+  embedded = false,
+}: {
+  filiere: string;
+  matiere?: PdfMatiere;
+  embedded?: boolean;
+}) {
+  const labels = LABELS[matiere];
+  const Icon = matiere === "svt" ? Leaf : Atom;
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const lang = ar ? "ar" : "fr";
@@ -98,7 +135,7 @@ export function BacBrowsePc({ filiere, embedded = false }: { filiere: string; em
     setAnnee(null);
     setError(null);
     api
-      .get<AnnalesPcIndex>(annalesPcIndexPath(filiere))
+      .get<AnnalesPcIndex>(annalesPdfIndexPath(matiere, filiere))
       .then((d) => {
         if (alive) setIndex({ years: d?.years ?? [], recueils: d?.recueils ?? [] });
       })
@@ -110,12 +147,12 @@ export function BacBrowsePc({ filiere, embedded = false }: { filiere: string; em
     };
     // la langue ne change que le message d'erreur
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filiere, attempt]);
+  }, [matiere, filiere, attempt]);
 
   if (isEmptyIndex(index)) {
     return embedded ? (
       <Text className="mt-4 text-sm text-muted">
-        {ar ? "لا توجد حوليات في الفيزياء والكيمياء بعد." : "Pas encore d'annales de physique-chimie."}
+        {ar ? labels.videAr : labels.videFr}
       </Text>
     ) : null;
   }
@@ -123,7 +160,7 @@ export function BacBrowsePc({ filiere, embedded = false }: { filiere: string; em
   const yearInfo = index?.years.find((y) => y.annee === annee);
   const sessionInfo = yearInfo?.sessions.find((s) => s.session === session) ?? yearInfo?.sessions[0];
   const title = (kind: "sujet" | "corrige", i: number, n: number) =>
-    pdfTitle(filiere, { annee: yearInfo?.annee ?? 0, session: sessionInfo?.session ?? "normale", label: fileLabel(kind, i, n, ar) }, ar);
+    pdfTitle(filiere, { annee: yearInfo?.annee ?? 0, session: sessionInfo?.session ?? "normale", label: fileLabel(kind, i, n, ar) }, ar, matiere);
 
   // Comme les maths : la session normale d'abord quand l'année en a une.
   function pickYear(y: number) {
@@ -143,10 +180,10 @@ export function BacBrowsePc({ filiere, embedded = false }: { filiere: string; em
       {embedded ? null : (
       <View className="flex-row items-center gap-3">
         <View className="h-10 w-10 items-center justify-center rounded-2xl" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
-          <Atom size={21} weight="duotone" color={colors.brand} />
+          <Icon size={21} weight="duotone" color={colors.brand} />
         </View>
         <View className="min-w-0 flex-1">
-          <Text className="text-[17px] font-bold text-ink">{ar ? "حوليات الفيزياء والكيمياء" : "Annales de physique-chimie"}</Text>
+          <Text className="text-[17px] font-bold text-ink">{ar ? labels.ar : labels.fr}</Text>
           <Text className="text-xs text-muted">
             {ar ? `شعبة ${filiere} · المواضيع والتصحيحات بصيغة PDF` : `Série ${filiere} · sujets et corrigés en PDF`}
           </Text>
@@ -202,7 +239,7 @@ export function BacBrowsePc({ filiere, embedded = false }: { filiere: string; em
                   <FilePdf size={21} weight="duotone" color={colors.brand} />
                 </View>
                 <View className="min-w-0 flex-1">
-                  <Text className="text-[15px] font-bold text-ink">{ar ? "امتحان الفيزياء والكيمياء" : "Épreuve de physique-chimie"}</Text>
+                  <Text className="text-[15px] font-bold text-ink">{ar ? labels.epreuveAr : labels.epreuveFr}</Text>
                   <Text numberOfLines={1} className="text-xs text-muted">
                     {ar ? "الموضوع والتصحيح بصيغة PDF" : "Sujet et corrigé en PDF"}
                   </Text>
@@ -212,6 +249,7 @@ export function BacBrowsePc({ filiere, embedded = false }: { filiere: string; em
                 {sessionInfo.sujets.map((f, i) => (
                   <PdfPill
                     key={f.file}
+                    matiere={matiere}
                     f={f}
                     tone="sujet"
                     ar={ar}
@@ -223,6 +261,7 @@ export function BacBrowsePc({ filiere, embedded = false }: { filiere: string; em
                 {sessionInfo.corriges.map((f, i) => (
                   <PdfPill
                     key={f.file}
+                    matiere={matiere}
                     f={f}
                     tone="corrige"
                     ar={ar}
@@ -252,7 +291,7 @@ export function BacBrowsePc({ filiere, embedded = false }: { filiere: string; em
             {index.recueils.map((r) => {
               const label = recueilLabel(r, ar);
               return (
-                <PdfPill key={r.file} f={r} tone="recueil" ar={ar} label={label} title={pdfTitle(filiere, { recueil: label }, ar)} />
+                <PdfPill key={r.file} matiere={matiere} f={r} tone="recueil" ar={ar} label={label} title={pdfTitle(filiere, { recueil: label }, ar, matiere)} />
               );
             })}
           </View>

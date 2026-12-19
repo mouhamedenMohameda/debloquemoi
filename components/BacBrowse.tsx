@@ -1,20 +1,24 @@
 /**
  * Parcourir les annales de maths, comme src/app/bac/BacBrowse.tsx du site :
- * année → session → exercice → énoncé et correction (GET /api/bac/annales,
- * gratuit, sans IA). Les exercices pas encore vérifiés sont listés, sans texte.
+ * année → session → sujet en PDF, puis chaque exercice avec sa correction
+ * (GET /api/bac/annales, gratuit, sans IA). L'énoncé retapé en KaTeX n'est
+ * plus montré : le sujet s'ouvre en PDF (maurimath.net) quand il est répertorié.
+ * Les exercices pas encore vérifiés sont listés, sans texte.
  *
  * Les formules ne sont montées (MathMarkdown, une WebView) qu'à l'ouverture
- * d'un énoncé ou d'une correction, pour garder l'écran léger.
+ * d'une correction, pour garder l'écran léger.
  */
-import { CalendarBlank, CaretUp, FileText, Hourglass, SealCheck, TextAa } from "phosphor-react-native";
+import { CalendarBlank, CaretUp, FileText, Hourglass, SealCheck } from "phosphor-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 
+import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
 import { PillButton } from "@/components/ChapterView";
 import { MathMarkdown } from "@/components/MathMarkdown";
 import { Surface, Text } from "@/components/ui";
 import { YearStrip } from "@/components/YearStrip";
 import { api, ApiError } from "@/lib/api";
+import { mathSujetLocal, pdfLinks } from "@/lib/annaleSujets";
 import { useTranslation } from "@/lib/i18n";
 import { colors } from "@/lib/theme";
 
@@ -29,11 +33,10 @@ type Row = {
   exercice_numero: string | number;
   chapitre: string | null;
   available: boolean;
-  enonce?: string;
   correction?: string | null;
 };
 
-type YearRes = { annee: number; sessions: { session: Session; exercises: Row[] }[] };
+type YearRes = { annee: number; sessions: { session: Session; exercises: Row[]; sujets_pdf?: unknown }[] };
 
 const SESSION_LABEL: Record<"fr" | "ar", Record<Session, string>> = {
   fr: { normale: "Session normale", complementaire: "Session complémentaire" },
@@ -49,7 +52,7 @@ export function BacBrowse({ filiere, embedded = false }: { filiere: string; embe
   const [annee, setAnnee] = useState<number | null>(null);
   const [years, setYears] = useState<Record<string, YearRes>>({});
   const [session, setSession] = useState<Session>("normale");
-  const [open, setOpen] = useState<Record<string, "enonce" | "correction" | undefined>>({});
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -93,12 +96,16 @@ export function BacBrowse({ filiere, embedded = false }: { filiere: string; embe
     }
   }
 
-  const toggle = (id: string, what: "enonce" | "correction") =>
-    setOpen((o) => ({ ...o, [id]: o[id] === what ? undefined : what }));
+  const toggle = (id: string) => setOpen((o) => ({ ...o, [id]: !o[id] }));
 
   const yearInfo = index?.years.find((x) => x.annee === annee);
   const yearData = annee !== null ? years[`${filiere}-${annee}`] : undefined;
-  const rows = yearData?.sessions.find((s) => s.session === session)?.exercises ?? [];
+  const sessionData = yearData?.sessions.find((s) => s.session === session);
+  const rows = sessionData?.exercises ?? [];
+  // Sujet en PDF : envoyé par le site ; sinon la liste de la Bibliothèque.
+  const sent = pdfLinks(sessionData?.sujets_pdf);
+  const local = annee !== null ? mathSujetLocal(filiere, annee, session) : null;
+  const sujets = sent.length > 0 ? sent : local ? [local] : [];
 
   const Frame = embedded ? EmbeddedFrame : CardFrame;
 
@@ -167,6 +174,24 @@ export function BacBrowse({ filiere, embedded = false }: { filiere: string; embe
 
           {busy && !yearData ? <ActivityIndicator className="my-3" color={colors.brand} /> : null}
 
+          {yearData ? (
+            <View className="mb-3 flex-row flex-wrap gap-2">
+              {sujets.length > 0 ? (
+                <AnnalePdfLinks
+                  sujets={sujets}
+                  title={`${ar ? "رياضيات" : "Maths"} · ${ar ? `باك ${filiere}` : `Bac ${filiere}`} ${annee} ${session === "normale" ? "SN" : "SC"}`}
+                />
+              ) : (
+                <View className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5" style={{ backgroundColor: "rgba(27,27,31,0.05)" }}>
+                  <Hourglass size={14} weight="fill" color={colors.muted} />
+                  <Text className="text-[13px] font-semibold text-muted">
+                    {ar ? "الموضوع بصيغة PDF غير متوفر بعد" : "Sujet en PDF pas encore disponible"}
+                  </Text>
+                </View>
+              )}
+            </View>
+          ) : null}
+
           <View className="gap-2.5">
             {rows.map((h) => (
               <View key={h.id} className="rounded-2xl p-4" style={{ backgroundColor: "rgba(255,255,255,0.7)", opacity: h.available ? 1 : 0.7 }}>
@@ -197,21 +222,13 @@ export function BacBrowse({ filiere, embedded = false }: { filiere: string; embe
 
                 {h.available ? (
                   <View className="mt-3 flex-row flex-wrap gap-2">
-                    <PillButton active={open[h.id] === "enonce"} bg={colors.field} fg={colors.ink} onPress={() => toggle(h.id, "enonce")}>
-                      {(c) => (
-                        <>
-                          <TextAa size={15} weight="bold" color={c} />
-                          <Text className="text-[13px] font-semibold" style={{ color: c }}>{ar ? "النص" : "Énoncé"}</Text>
-                        </>
-                      )}
-                    </PillButton>
                     {h.correction ? (
                       <PillButton
-                        active={open[h.id] === "correction"}
+                        active={!!open[h.id]}
                         activeBg="#15803d"
                         bg="rgba(21,127,59,0.15)"
                         fg="#166534"
-                        onPress={() => toggle(h.id, "correction")}
+                        onPress={() => toggle(h.id)}
                       >
                         {(c) => (
                           <>
@@ -229,9 +246,9 @@ export function BacBrowse({ filiere, embedded = false }: { filiere: string; embe
                   </View>
                 ) : null}
 
-                {open[h.id] ? (
+                {open[h.id] && h.correction ? (
                   <View className="mt-3 rounded-2xl bg-background p-1">
-                    <MathMarkdown markdown={open[h.id] === "correction" ? h.correction ?? "" : h.enonce ?? ""} />
+                    <MathMarkdown markdown={h.correction} />
                   </View>
                 ) : null}
               </View>

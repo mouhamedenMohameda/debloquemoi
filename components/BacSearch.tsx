@@ -1,16 +1,19 @@
 /**
  * Recherche écrite dans les annales, comme src/app/bac/BacSearch.tsx du site.
  * « nombres complexes 2019 » → exercices vérifiés cités avec leur source ;
- * les autres sont seulement comptés.
+ * les autres sont seulement comptés. L'énoncé s'ouvre en PDF (sujet officiel),
+ * la correction reste en texte, sauf en SVT (aucune n'est encore vérifiée).
  */
-import { ArrowRight, FileText, Hourglass, MagnifyingGlass, SealCheck, TextAa } from "phosphor-react-native";
+import { ArrowRight, FileText, Hourglass, MagnifyingGlass, SealCheck } from "phosphor-react-native";
 import { useState } from "react";
 import { ActivityIndicator, I18nManager, Pressable, View } from "react-native";
 
+import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
 import { PillButton } from "@/components/ChapterView";
 import { MathMarkdown } from "@/components/MathMarkdown";
 import { BrandGradient, Surface, Text, TextInput } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { mathSujetLocal, pdfLinks } from "@/lib/annaleSujets";
 import { useTranslation } from "@/lib/i18n";
 import { colors, shadowSoft } from "@/lib/theme";
 
@@ -22,9 +25,21 @@ type Hit = {
   session: string;
   exercice_numero: string | number;
   chapitre: string;
-  enonce: string;
   correction: string | null;
+  sujets_pdf?: unknown;
+  corriges_pdf?: unknown;
 };
+
+/** Sujet en PDF : envoyé par le site ; pour les maths, sinon la liste de la Bibliothèque. */
+function sujetsOf(h: Hit) {
+  const sent = pdfLinks(h.sujets_pdf);
+  if (sent.length > 0 || h.matiere_id !== "math") return sent;
+  const local = mathSujetLocal(h.filiere_id, h.annee, h.session);
+  return local ? [local] : [];
+}
+
+/** En SVT, la correction rédigée n'est pas montrée : aucune n'est encore vérifiée. */
+const correctionOf = (h: Hit) => (h.matiere_id === "svt" ? null : h.correction);
 
 type Result = {
   chapters_detected: string[];
@@ -47,7 +62,7 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [res, setRes] = useState<Result | null>(null);
-  const [open, setOpen] = useState<Record<string, "enonce" | "correction" | undefined>>({});
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   const disabled = busy || q.trim().length < 2;
 
   async function run() {
@@ -64,8 +79,7 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
     }
   }
 
-  const toggle = (id: string, what: "enonce" | "correction") =>
-    setOpen((o) => ({ ...o, [id]: o[id] === what ? undefined : what }));
+  const toggle = (id: string) => setOpen((o) => ({ ...o, [id]: !o[id] }));
 
   return (
     <View className="mt-5">
@@ -129,21 +143,14 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
                 </View>
               </View>
               <View className="mt-3 flex-row flex-wrap gap-2">
-                <PillButton active={open[h.id] === "enonce"} bg={colors.field} fg={colors.ink} onPress={() => toggle(h.id, "enonce")}>
-                  {(c) => (
-                    <>
-                      <TextAa size={15} weight="bold" color={c} />
-                      <Text className="text-[13px] font-semibold" style={{ color: c }}>{ar ? "النص" : "Énoncé"}</Text>
-                    </>
-                  )}
-                </PillButton>
-                {h.correction ? (
+                <AnnalePdfLinks sujets={sujetsOf(h)} corriges={pdfLinks(h.corriges_pdf)} title={source(h, ar)} />
+                {correctionOf(h) ? (
                   <PillButton
-                    active={open[h.id] === "correction"}
+                    active={!!open[h.id]}
                     activeBg="#15803d"
                     bg="rgba(21,127,59,0.15)"
                     fg="#166534"
-                    onPress={() => toggle(h.id, "correction")}
+                    onPress={() => toggle(h.id)}
                   >
                     {(c) => (
                       <>
@@ -154,9 +161,9 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
                   </PillButton>
                 ) : null}
               </View>
-              {open[h.id] ? (
+              {open[h.id] && correctionOf(h) ? (
                 <View className="mt-3 rounded-2xl bg-background p-1">
-                  <MathMarkdown markdown={open[h.id] === "correction" ? h.correction ?? "" : h.enonce} />
+                  <MathMarkdown markdown={correctionOf(h) ?? ""} />
                 </View>
               ) : null}
             </Surface>

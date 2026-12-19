@@ -1,6 +1,8 @@
 /**
  * Vue élève d'un chapitre (mobile) : pour chaque notion, les années où elle est
  * tombée au bac, le cours validé et les exercices avec leur correction.
+ * L'énoncé retapé en KaTeX n'est pas montré : le sujet s'ouvre en PDF. En SVT,
+ * la correction rédigée non plus (aucune n'est encore vérifiée).
  * Équivalent de src/components/ChapterView.tsx du site, en mode « compact ».
  *
  * Les formules sont rendues par MathMarkdown (une WebView par bloc) : on ne
@@ -10,8 +12,10 @@ import { BookOpen, CalendarBlank, CaretDown, Eye, EyeSlash, FileText, ListBullet
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
+import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
 import { MathMarkdown } from "@/components/MathMarkdown";
 import { Surface, Text } from "@/components/ui";
+import { mathSujetLocal, pdfLinks } from "@/lib/annaleSujets";
 import { useTranslation } from "@/lib/i18n";
 import { colors } from "@/lib/theme";
 
@@ -21,8 +25,9 @@ export type Occurrence = {
   session: string;
   exercice_numero: string | number;
   chapitre: string;
-  enonce: string;
   correction: string | null;
+  sujets_pdf?: unknown;
+  corriges_pdf?: unknown;
 };
 
 export type ChapterNotion = {
@@ -67,7 +72,7 @@ export function PillButton({
   );
 }
 
-function OccurrenceRow({ o }: { o: Occurrence }) {
+function OccurrenceRow({ o, filiere, matiereId }: { o: Occurrence; filiere?: string; matiereId?: string }) {
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const [open, setOpen] = useState(false);
@@ -91,8 +96,26 @@ function OccurrenceRow({ o }: { o: Occurrence }) {
       </Pressable>
       {open ? (
         <View className="border-t border-line bg-white px-2 py-3">
-          <MathMarkdown markdown={o.enonce || (ar ? "_النص غير متوفر._" : "_Énoncé indisponible._")} />
-          {o.correction ? (
+          {(() => {
+            const sent = pdfLinks(o.sujets_pdf);
+            const local = sent.length === 0 && matiereId === "math" && filiere ? mathSujetLocal(filiere, o.annee, o.session) : null;
+            const sujets = local ? [local] : sent;
+            const corriges = pdfLinks(o.corriges_pdf);
+            return sujets.length + corriges.length > 0 ? (
+              <View className="flex-row flex-wrap gap-2 px-2">
+                <AnnalePdfLinks
+                  sujets={sujets}
+                  corriges={corriges}
+                  title={`Bac ${filiere ?? ""} ${o.annee} ${/compl/i.test(o.session) ? "SC" : "SN"}`}
+                />
+              </View>
+            ) : (
+              <Text className="px-2 text-xs text-muted">
+                {ar ? "الموضوع بصيغة PDF غير متوفر بعد." : "Sujet en PDF pas encore disponible."}
+              </Text>
+            );
+          })()}
+          {o.correction && matiereId !== "svt" ? (
             <View className="mt-3 px-2">
               <PillButton active={false} bg="rgba(21,127,59,0.15)" fg="#166534" onPress={() => setShowCorrection((v) => !v)}>
                 {(c) => (
@@ -123,7 +146,8 @@ function OccurrenceRow({ o }: { o: Occurrence }) {
   );
 }
 
-export function ChapterView({ notions }: { notions: ChapterNotion[] }) {
+/** `filiere`, `matiereId` : pour le sujet de maths de secours et pour cacher les corrections de SVT. */
+export function ChapterView({ notions, filiere, matiereId }: { notions: ChapterNotion[]; filiere?: string; matiereId?: string }) {
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const [openLesson, setOpenLesson] = useState<string | null>(null);
@@ -213,7 +237,7 @@ export function ChapterView({ notions }: { notions: ChapterNotion[] }) {
             {listOpen ? (
               <View className="mt-3 gap-2">
                 {n.occurrences.map((o) => (
-                  <OccurrenceRow key={o.id} o={o} />
+                  <OccurrenceRow key={o.id} o={o} filiere={filiere} matiereId={matiereId} />
                 ))}
               </View>
             ) : null}
