@@ -3,6 +3,11 @@
 //   bun run lib/annalesPc.test.ts
 
 import {
+  annalePdfUrl,
+  annalesPdfIndexPath,
+  isAnnalePdfFile,
+  noteLabel,
+  noteOf,
   annalePcPdfUrl,
   annalesPcIndexPath,
   fileLabel,
@@ -12,6 +17,7 @@ import {
   recueilLabel,
   sizeLabel,
 } from "./annalesPc";
+import { mathSujetLocal, pdfLinks, pdfLinkUrl } from "./annaleSujets";
 import { isViewablePdfUrl, pdfOrigin } from "./pdfViewer";
 
 let ok = 0;
@@ -90,5 +96,40 @@ eq("titre d'un recueil", pdfTitle("D", { recueil: "Annales 2005–2014" }), "Phy
 check("index vide → caché", isEmptyIndex({ years: [], recueils: [] }));
 check("chargement → pas caché", !isEmptyIndex(null));
 check("recueil seul → affiché", !isEmptyIndex({ years: [], recueils: [{ file: "PC_C_recueil_annales.pdf", annees: null, kind: null, bytes: 1 }] }));
+
+// SVT : mêmes noms, préfixe SVT, mentions « nonofficiel » et « ressaisi »
+for (const f of [
+  "SVT_D_2019_sn_sujet.pdf",
+  "SVT_D_2024_sn_corrige_nonofficiel.pdf",
+  "SVT_D_2025_sc_sujet_ressaisi.pdf",
+  "SVT_D_recueil_2000-2010_corrige_nonofficiel.pdf",
+]) check(`nom SVT accepté ${f}`, isAnnalePdfFile("svt", f));
+check("nom PC refusé en SVT", !isAnnalePdfFile("svt", "PC_C_2019_sn_sujet.pdf"));
+check("nom SVT refusé en PC", !isAnnalePdfFile("pc", "SVT_D_2019_sn_sujet.pdf"));
+check("PC avec mention acceptée", isAnnalePcFile("PC_D_2021_sc_corrige_nonofficiel.pdf"));
+eq("index SVT", annalesPdfIndexPath("svt", "D"), "/api/bac/annales-svt?filiere=D");
+eq(
+  "adresse d'un PDF de SVT",
+  annalePdfUrl("https://bac.radar-mr.com", "svt", "SVT_D_2024_sn_corrige_nonofficiel.pdf"),
+  "https://bac.radar-mr.com/api/bac/annales-svt/pdf/SVT_D_2024_sn_corrige_nonofficiel.pdf",
+);
+eq("mention non officiel", noteLabel(noteOf("SVT_D_2024_sn_corrige_nonofficiel.pdf")), "non officiel");
+eq("mention ressaisi, arabe", noteLabel(noteOf("SVT_D_2025_sc_sujet_ressaisi.pdf"), true), "مُعاد كتابته");
+eq("pas de mention", noteLabel(noteOf("SVT_D_2023_sn_corrige.pdf")), null);
+eq("titre SVT", pdfTitle("D", { annee: 2024, session: "normale", label: "Sujet" }, false, "svt"), "SVT · Bac D 2024 SN · Sujet");
+
+// Liens « sujets_pdf » envoyés par le site : seules les adresses attendues s'ouvrent
+const B = "https://bac.radar-mr.com";
+eq("PDF BacUp", pdfLinkUrl(B, "/api/bac/annales-svt/pdf/SVT_D_2019_sn_sujet.pdf"), `${B}/api/bac/annales-svt/pdf/SVT_D_2019_sn_sujet.pdf`);
+eq("maurimath", pdfLinkUrl(B, "https://maurimath.net/documents/sbac/BacD2019SN.pdf"), "https://maurimath.net/documents/sbac/BacD2019SN.pdf");
+eq("autre site refusé", pdfLinkUrl(B, "https://exemple.com/x.pdf"), null);
+eq("nom inconnu refusé", pdfLinkUrl(B, "/api/bac/annales-svt/pdf/..%2Fsecret.pdf"), null);
+eq("mauvaise matière refusée", pdfLinkUrl(B, "/api/bac/annales-pc/pdf/SVT_D_2019_sn_sujet.pdf"), null);
+eq("pas une chaîne", pdfLinkUrl(B, 42), null);
+eq("liste mal formée", pdfLinks([{ url: 1 }, null, { url: "/x", source: "BacUp" }]).length, 1);
+eq("pas une liste", pdfLinks(undefined).length, 0);
+eq("sujet de maths de secours", mathSujetLocal("C", 2019, "normale")?.url, "https://maurimath.net/documents/sbac/BacC2019SN.pdf");
+eq("session complémentaire", mathSujetLocal("D", 2016, "Session complémentaire")?.url, "https://maurimath.net/documents/sbac/BacD2016comp.pdf");
+eq("sujet non répertorié", mathSujetLocal("C", 2023, "normale"), null);
 
 console.log(`annalesPc : ${ok} tests OK`);

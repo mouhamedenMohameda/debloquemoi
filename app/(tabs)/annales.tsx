@@ -4,7 +4,8 @@
  *   1. Série (C / D) : demandée une seule fois, enregistrée dans le profil.
  *   2. Recherche écrite dans les annales (BacSearch), ou parcours par
  *      matière, année et session (AnnalesBrowser : maths avec BacBrowse,
- *      physique-chimie en PDF avec BacBrowsePc).
+ *      physique-chimie et SVT en PDF avec BacBrowsePc). Les énoncés d'annales
+ *      retapés en KaTeX ne sont plus montrés : le sujet s'ouvre en PDF.
  *   3. Photo → texte (/api/ocr), modifiable ; ou texte collé.
  *   4. Résultat (/api/bac/analyze, gratuit, sans IA) :
  *        - sujet du bac reconnu → sa correction validée ;
@@ -37,6 +38,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, I18nManager, Platform, Pressable, View } from "react-native";
 
+import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
 import { AnnalesBrowser } from "@/components/AnnalesBrowser";
 import { BacSearch } from "@/components/BacSearch";
 import { ChapterView, sessionLabel, type ChapterNotion } from "@/components/ChapterView";
@@ -45,6 +47,7 @@ import { NoCreditsHelp } from "@/components/NoCreditsHelp";
 import { TabScreen } from "@/components/TabScreen";
 import { BrandGradient, Surface, Text, TextInput } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { mathSujetLocal, pdfLinks } from "@/lib/annaleSujets";
 import { setPending } from "@/lib/exerciseStore";
 import { subjectForHints } from "@/lib/subjects";
 import { useTranslation } from "@/lib/i18n";
@@ -64,8 +67,9 @@ type AnalyzeResult = {
     annee: number;
     session: string;
     exercice_numero: string | number;
-    enonce: string;
     correction: string | null;
+    sujets_pdf?: unknown;
+    corriges_pdf?: unknown;
   } | null;
   notions?: ChapterNotion[];
   other_notions?: { notion_id: string; label: string }[];
@@ -419,7 +423,23 @@ export default function Annales() {
                       </Text>
                     </View>
                   </View>
-                  {result.exercise.correction ? (
+                  {(() => {
+                    const ex = result.exercise!;
+                    const sent = pdfLinks(ex.sujets_pdf);
+                    const local = sent.length === 0 && result.matiere_id === "math" ? mathSujetLocal(filiere, ex.annee, ex.session) : null;
+                    const sujets = local ? [local] : sent;
+                    const corriges = pdfLinks(ex.corriges_pdf);
+                    return sujets.length + corriges.length > 0 ? (
+                      <View className="mt-4 flex-row flex-wrap gap-2">
+                        <AnnalePdfLinks
+                          sujets={sujets}
+                          corriges={corriges}
+                          title={`Bac ${filiere} ${ex.annee} ${/compl/i.test(ex.session) ? "SC" : "SN"}`}
+                        />
+                      </View>
+                    ) : null;
+                  })()}
+                  {result.exercise.correction && result.matiere_id !== "svt" ? (
                     <>
                       <Pressable
                         onPress={() => setShowCorrection((v) => !v)}
@@ -437,7 +457,7 @@ export default function Annales() {
                         </View>
                       ) : null}
                     </>
-                  ) : (
+                  ) : pdfLinks(result.exercise.corriges_pdf).length > 0 ? null : (
                     <View className="mt-3 flex-row items-center gap-1.5">
                       <Hourglass size={16} color={colors.muted} />
                       <Text className="text-sm text-muted">{ar ? "التصحيح قادم قريباً." : "Correction bientôt."}</Text>
@@ -452,7 +472,7 @@ export default function Annales() {
                     <ChartBar size={20} weight="duotone" color={colors.brand} />
                     <Text className="text-lg font-bold text-ink">{ar ? "في الباكالوريا" : "Au bac"}</Text>
                   </View>
-                  <ChapterView notions={result.notions!} />
+                  <ChapterView notions={result.notions!} filiere={filiere} matiereId={result.matiere_id} />
                 </View>
               ) : null}
 

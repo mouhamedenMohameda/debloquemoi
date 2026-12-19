@@ -1,9 +1,9 @@
 /**
  * « Parcourir les annales » : une seule carte pour toutes les matières.
- * Un sélecteur Maths / Physique-chimie, puis une ligne d'années qui défile de
+ * Un sélecteur Maths / Physique-chimie / SVT, puis une ligne d'années qui défile de
  * côté (YearStrip), puis le contenu de l'année juste dessous.
  *
- * Les deux panneaux restent montés (l'un caché) pour garder l'année ouverte
+ * Les panneaux restent montés (les autres cachés) pour garder l'année ouverte
  * quand l'élève passe d'une matière à l'autre.
  */
 import { CalendarBlank } from "phosphor-react-native";
@@ -16,7 +16,7 @@ import { Surface, Text } from "@/components/ui";
 import { useTranslation } from "@/lib/i18n";
 import { colors } from "@/lib/theme";
 
-type Matiere = "math" | "pc";
+type Matiere = "math" | "pc" | "svt";
 
 export function AnnalesBrowser({ filiere }: { filiere: string }) {
   const { locale } = useTranslation();
@@ -26,6 +26,7 @@ export function AnnalesBrowser({ filiere }: { filiere: string }) {
   const tabs: { id: Matiere; label: string }[] = [
     { id: "math", label: ar ? "الرياضيات" : "Maths" },
     { id: "pc", label: ar ? "الفيزياء والكيمياء" : "Physique-chimie" },
+    { id: "svt", label: ar ? "العلوم الطبيعية" : "SVT" },
   ];
 
   return (
@@ -39,8 +40,8 @@ export function AnnalesBrowser({ filiere }: { filiere: string }) {
           <Text className="text-xs text-muted">
             {matiere === "math"
               ? ar
-                ? `شعبة ${filiere} · التمارين مع التصحيح`
-                : `Série ${filiere} · exercices et corrections`
+                ? `شعبة ${filiere} · الموضوع PDF والتصحيحات`
+                : `Série ${filiere} · sujet en PDF et corrections`
               : ar
                 ? `شعبة ${filiere} · المواضيع والتصحيحات بصيغة PDF`
                 : `Série ${filiere} · sujets et corrigés en PDF`}
@@ -61,7 +62,7 @@ export function AnnalesBrowser({ filiere }: { filiere: string }) {
               className="flex-1 items-center rounded-full py-2 active:scale-[0.98]"
               style={on ? { backgroundColor: "#fff", shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 } : undefined}
             >
-              <Text className="text-[14px] font-semibold" style={{ color: on ? colors.brand : colors.muted }}>
+              <Text numberOfLines={1} className="text-[13px] font-semibold" style={{ color: on ? colors.brand : colors.muted }}>
                 {t.label}
               </Text>
             </Pressable>
@@ -73,7 +74,10 @@ export function AnnalesBrowser({ filiere }: { filiere: string }) {
         <BacBrowse filiere={filiere} embedded />
       </View>
       <View style={matiere === "pc" ? undefined : { display: "none" }}>
-        <BacBrowsePc filiere={filiere} embedded />
+        <BacBrowsePc filiere={filiere} matiere="pc" embedded />
+      </View>
+      <View style={matiere === "svt" ? undefined : { display: "none" }}>
+        <BacBrowsePc filiere={filiere} matiere="svt" embedded />
       </View>
     </Surface>
   );
