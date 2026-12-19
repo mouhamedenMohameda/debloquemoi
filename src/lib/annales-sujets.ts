@@ -18,6 +18,7 @@ import {
   mathSujet,
   pdfLinksIn,
   pdfMatiereOf,
+  withMaurimath,
   type PdfLink,
   type PdfMatiere,
 } from "./annales-pdf";
@@ -46,7 +47,7 @@ function pdfIndex(matiere: PdfMatiere, filiere: string): Promise<AnnalesPdfIndex
   return index;
 }
 
-/** Sujet(s) et corrigé(s) en PDF d'une épreuve : maths → maurimath.net ; PC, SVT → BacUp. */
+/** Sujet(s) et corrigé(s) en PDF d'une épreuve : PDF BacUp (maths, PC, SVT) ; maths sans PDF BacUp → maurimath.net. */
 export async function pdfRefs(
   matiereId: string | null | undefined,
   filiere: string,
@@ -54,31 +55,38 @@ export async function pdfRefs(
   session: string,
 ): Promise<PdfRefs> {
   const m = pdfMatiereOf(matiereId);
-  if (!m) {
-    const isMath = !matiereId || /^math/i.test(matiereId);
-    const s = isMath ? mathSujet(filiere, annee, session) : null;
-    return { sujets_pdf: s ? [s] : [], corriges_pdf: [] };
-  }
+  if (!m) return { sujets_pdf: [], corriges_pdf: [] };
   const index = await pdfIndex(m, filiere.toUpperCase());
+  const sujets = pdfLinksIn(m, index, annee, session, "sujets");
+  // Maths : l'archive BacUp d'abord, sinon le sujet de maurimath.net.
+  const secours = m === "maths" && sujets.length === 0 ? mathSujet(filiere, annee, session) : null;
   return {
-    sujets_pdf: pdfLinksIn(m, index, annee, session, "sujets"),
+    sujets_pdf: secours ? [secours] : sujets,
     corriges_pdf: pdfLinksIn(m, index, annee, session, "corriges"),
   };
 }
 
-/** Parcourir les annales de maths : énoncés retirés, sujet PDF ajouté à chaque session. */
-export function yearForStudents(year: AnnalesYear) {
+/**
+ * Ancienne liste par exercice (/api/bac/annales, lue par les versions de
+ * l'appli d'avant décembre 2026) : énoncés retirés, PDF ajoutés à chaque session.
+ */
+export async function yearForStudents(year: AnnalesYear) {
   return {
     ...year,
-    sessions: year.sessions.map((s) => {
-      const sujet = mathSujet(year.filiere_id, year.annee, s.session);
-      return {
+    sessions: await Promise.all(
+      year.sessions.map(async (s) => ({
         ...s,
-        sujets_pdf: sujet ? [sujet] : [],
+        ...(await pdfRefs("math", year.filiere_id, year.annee, s.session)),
         exercises: s.exercises.map((r) => ({ ...r, enonce: undefined })),
-      };
-    }),
+      })),
+    ),
   };
+}
+
+/** Index des PDF de maths pour « Parcourir les annales » : archive BacUp, complétée par maurimath.net. */
+export async function mathsIndexForStudents(filiere: string): Promise<AnnalesPdfIndex> {
+  const own = (await pdfIndex("maths", filiere.toUpperCase())) ?? { filiere_id: filiere, years: [], recueils: [] };
+  return withMaurimath(own, filiere);
 }
 
 /** Recherche écrite : énoncés retirés, PDF ajoutés, corrections de SVT retirées. */

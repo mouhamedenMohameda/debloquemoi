@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     }
   }
   try {
-    const out = annee === undefined ? await browseAnnales(filiere) : yearForStudents(await browseAnnales(filiere, annee));
+    const out = annee === undefined ? await browseAnnales(filiere) : await yearForStudents(await browseAnnales(filiere, annee));
     return NextResponse.json(out);
   } catch (e) {
     console.error("[bac/annales]", e instanceof CatalogError ? `${e.status} ${e.message}` : e);
