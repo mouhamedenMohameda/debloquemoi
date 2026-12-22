@@ -39,9 +39,12 @@ export function isAnnalePdfFile(matiere: PdfMatiere, file: unknown): file is str
   return typeof file === "string" && annalePdfFileRe(matiere).test(file);
 }
 
-/** Chemin du PDF sur le site (relatif : l'appli le préfixe par l'adresse du site). */
-export function annalePdfPath(matiere: PdfMatiere, file: string): string {
-  return `/api/bac/${PDF_MATIERES[matiere].route}/pdf/${encodeURIComponent(file)}`;
+/** Chemin du PDF sur le site (relatif : l'appli le préfixe par l'adresse du site).
+ *  `version` : l'appareil garde alors le PDF sans jamais le redemander. Jamais
+ *  dans les réponses lues par l'appli, qui refuse une adresse avec « ? ». */
+export function annalePdfPath(matiere: PdfMatiere, file: string, version?: string): string {
+  const path = `/api/bac/${PDF_MATIERES[matiere].route}/pdf/${encodeURIComponent(file)}`;
+  return version ? `${path}?v=${encodeURIComponent(version)}` : path;
 }
 
 /** Mention lue dans le nom, au cas où le rag-service ne l'envoie pas encore. */

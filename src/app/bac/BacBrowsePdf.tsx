@@ -28,10 +28,10 @@ import {
 
 type Session = "normale" | "complementaire";
 /** `url` : lien d'un autre site (maurimath.net) quand l'archive BacUp n'a pas le sujet. */
-type PcFile = { file: string; bytes: number; note?: PdfNote; url?: string; source?: string };
+type PcFile = { file: string; bytes: number; note?: PdfNote; url?: string; source?: string; v?: string };
 type Index = {
   years: { annee: number; sessions: { session: Session; sujets: PcFile[]; corriges: PcFile[] }[] }[];
-  recueils: { file: string; annees: string | null; kind: "sujet" | "corrige" | null; note?: PdfNote; bytes: number }[];
+  recueils: { file: string; annees: string | null; kind: "sujet" | "corrige" | null; note?: PdfNote; bytes: number; v?: string }[];
 };
 
 const MATIERE: Record<PdfMatiere, { fr: string; ar: string; epreuveFr: string; epreuveAr: string }> = {
@@ -73,7 +73,7 @@ function PdfLink({ matiere, f, label, tone }: { matiere: PdfMatiere; f: PcFile; 
   const note = outside ? null : noteLabel(f.note ?? noteOf(f.file), locale === "ar");
   return (
     <a
-      href={outside ? f.url : annalePdfPath(matiere, f.file)}
+      href={outside ? f.url : annalePdfPath(matiere, f.file, f.v)}
       target="_blank"
       rel={outside ? "noopener noreferrer" : "noopener"}
       className={`pill press cursor-pointer ${tone === "sujet" ? "bg-[#f6eee3] text-ink" : "bg-brand-2/15 text-green-800"}`}
@@ -291,7 +291,7 @@ export function BacBrowsePdf({ matiere, filiere }: { matiere: PdfMatiere; filier
             {index.recueils.map((r) => (
               <a
                 key={r.file}
-                href={annalePdfPath(matiere, r.file)}
+                href={annalePdfPath(matiere, r.file, r.v)}
                 target="_blank"
                 rel="noopener"
                 className="pill press cursor-pointer bg-[#f6eee3] text-ink"

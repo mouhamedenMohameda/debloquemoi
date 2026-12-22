@@ -29,6 +29,8 @@ const PUBLIC_PATHS = new Set<string>([
   "/confidentialite",
   "/robots.txt",
   "/sitemap.xml",
+  // Cache local des annales : sinon le navigateur recevrait la page de connexion.
+  "/sw.js",
 ]);
 
 // Préfixes publics (assets, internals Next, API routes, etc.).

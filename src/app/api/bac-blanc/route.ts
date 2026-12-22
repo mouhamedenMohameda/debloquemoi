@@ -10,12 +10,13 @@ import { NextResponse } from "next/server";
 
 import { seulementRelus } from "@/lib/bac-blanc";
 import { accesBacBlanc, chapitresVisibles, profilBacBlanc } from "@/lib/bac-blanc-acces";
+import { CACHE_COMPTE, cachedJson } from "@/lib/http-cache";
 import { getJwt, getSession } from "@/lib/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Connecte-toi pour continuer." }, { status: 401 });
   const profil = await profilBacBlanc(await getJwt());
@@ -23,10 +24,15 @@ export async function GET() {
   if (!accesBacBlanc(session.user_id, profil.isAdmin)) {
     return NextResponse.json({ acces: false, filiere: profil.filiere, apercu: false, chapitres: [] });
   }
-  return NextResponse.json({
-    acces: true,
-    filiere: profil.filiere,
-    apercu: !seulementRelus(),
-    chapitres: await chapitresVisibles(profil.filiere),
-  });
+  // L'appli la redemande à chaque ouverture : 304 tant que rien n'a changé.
+  return cachedJson(
+    req,
+    {
+      acces: true,
+      filiere: profil.filiere,
+      apercu: !seulementRelus(),
+      chapitres: await chapitresVisibles(profil.filiere),
+    },
+    CACHE_COMPTE,
+  );
 }

@@ -223,7 +223,8 @@ export type AnnalesYear = {
 
 // ── Annales en PDF (physique-chimie, SVT) : série → année → session → sujet / corrigé ──
 
-export type AnnalePdfFile = { file: string; bytes: number; note?: PdfNote };
+/** `v` : version du fichier (son ETag), absente avec un ancien rag-service. */
+export type AnnalePdfFile = { file: string; bytes: number; note?: PdfNote; v?: string };
 export type AnnalePcFile = AnnalePdfFile;
 
 export type AnnalesPdfIndex = {
@@ -232,7 +233,7 @@ export type AnnalesPdfIndex = {
     annee: number;
     sessions: { session: AnnalesSession; sujets: AnnalePdfFile[]; corriges: AnnalePdfFile[] }[];
   }[];
-  recueils: { file: string; annees: string | null; kind: "sujet" | "corrige" | null; note?: PdfNote; bytes: number }[];
+  recueils: { file: string; annees: string | null; kind: "sujet" | "corrige" | null; note?: PdfNote; bytes: number; v?: string }[];
 };
 export type AnnalesPcIndex = AnnalesPdfIndex;
 
@@ -252,11 +253,12 @@ export async function browseAnnalesPdf(matiere: PdfMatiere, filiere: string): Pr
   return (await res.json()) as AnnalesPdfIndex;
 }
 
-/** Le PDF tel que le rag-service le sert (le nom doit déjà être validé). */
-export async function fetchAnnalePdf(matiere: PdfMatiere, file: string): Promise<Response> {
+/** Le PDF tel que le rag-service le sert (le nom doit déjà être validé).
+ *  `extra` : en-têtes de l'élève (version déjà gardée, partie demandée). */
+export async function fetchAnnalePdf(matiere: PdfMatiere, file: string, extra: Record<string, string> = {}): Promise<Response> {
   if (!S2S_KEY) throw new CatalogError(500, "RAG_S2S_KEY non configurée côté Next.js.");
   return fetch(`${BASE}/catalog/${PDF_MATIERES[matiere].route}/file/${encodeURIComponent(file)}`, {
-    headers: { "X-Api-Key": S2S_KEY },
+    headers: { ...extra, "X-Api-Key": S2S_KEY },
     cache: "no-store",
   });
 }

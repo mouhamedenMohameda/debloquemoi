@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { CacheLocal } from "@/components/CacheLocal";
 import { Header } from "@/components/Header";
 import { getLocaleServer } from "@/lib/i18n";
 import { LanguageProvider } from "@/components/LanguageProvider";
@@ -58,6 +59,7 @@ export default async function RootLayout({
         />
       </head>
       <body className="app-bg min-h-full flex flex-col text-ink">
+        <CacheLocal />
         <LanguageProvider initialLocale={locale}>
           <Header />
           {/* Place pour la barre de navigation du bas sur téléphone. */}
