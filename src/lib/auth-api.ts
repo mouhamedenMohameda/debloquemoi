@@ -161,14 +161,21 @@ async function jsonOrThrow<T>(res: Response): Promise<T> {
 
 // ─── Appels côté JWT utilisateur (login/register/me) ─────────────────────────
 
+/** `ip` : adresse de l'élève. Sans elle, auth-api compterait les connexions de
+ *  tous les élèves du site ensemble (crue seulement avec la clé S2S). */
 export async function login(input: {
   email: string;
   password: string;
+  ip?: string | null;
 }): Promise<LoginResult> {
+  const { ip, ...credentials } = input;
   const res = await fetch(`${BASE}/api/auth/login`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+    headers: {
+      "Content-Type": "application/json",
+      ...(ip && S2S_KEY ? { "X-Api-Key": S2S_KEY, "X-Client-Ip": ip } : {}),
+    },
+    body: JSON.stringify(credentials),
     cache: "no-store",
   });
   return jsonOrThrow<LoginResult>(res);

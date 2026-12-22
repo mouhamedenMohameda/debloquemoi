@@ -22,6 +22,11 @@ export type SyncSession = { id: string; updatedAt: number };
 
 export type HistoryTransport<S> = {
   list(): Promise<S[]>;
+  /**
+   * Facultatif : comme `list`, mais `data` absent = la liste `etag` déjà sur
+   * l'appareil est la bonne (304). Le site n'en a pas besoin : le navigateur le fait seul.
+   */
+  listIfChanged?(etag: string | null): Promise<{ data?: S[]; etag: string | null }>;
   put(session: S): Promise<void>;
   remove(id: string): Promise<void>;
   importMany(sessions: S[]): Promise<S[]>;
@@ -45,6 +50,7 @@ export type HistorySyncOptions<S extends SyncSession> = {
   validate: (raw: unknown) => S | null;
   max?: number;
   debounceMs?: number;
+  now?: () => number;
   timers?: {
     setTimeout: (fn: () => void, ms: number) => unknown;
     clearTimeout: (handle: unknown) => void;
@@ -113,11 +119,15 @@ export class HistorySync<S extends SyncSession> {
   private flushing: Promise<void> | null = null;
   private flushAgain = false;
   private loaded: Promise<void> | null = null;
+  /** La copie de l'appareil est lisible : on peut demander « as-tu plus récent ? ». */
+  private hasCopy = false;
+  private checkedAt: number | null = null;
 
   constructor(opts: HistorySyncOptions<S>) {
     this.o = {
       max: MAX_SESSIONS,
       debounceMs: 1500,
+      now: () => Date.now(),
       ...opts,
       timers: opts.timers ?? {
         setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
@@ -131,6 +141,10 @@ export class HistorySync<S extends SyncSession> {
   }
   private get migratedKey() {
     return `${this.o.cacheKey}:synced`;
+  }
+
+  private get etagKey() {
+    return `${this.o.cacheKey}:etag`;
   }
 
   private parseList(raw: unknown): S[] {
@@ -147,6 +161,7 @@ export class HistorySync<S extends SyncSession> {
     try {
       const raw = await this.o.store.get(this.o.cacheKey);
       this.current = raw ? this.parseList(JSON.parse(raw)) : [];
+      this.hasCopy = !!raw;
     } catch {
       this.current = [];
     }
@@ -170,12 +185,14 @@ export class HistorySync<S extends SyncSession> {
     return this.loaded;
   }
 
-  private async writeLocal(): Promise<void> {
+  /** false si l'appareil n'a pas pu enregistrer. */
+  private async writeLocal(): Promise<boolean> {
     try {
       await this.o.store.set(this.o.cacheKey, JSON.stringify(this.current));
       await this.o.store.set(this.pendingKey, JSON.stringify(this.pending));
+      return true;
     } catch {
-      /* stockage plein ou indisponible */
+      return false; // stockage plein ou indisponible
     }
   }
 
@@ -259,29 +276,64 @@ export class HistorySync<S extends SyncSession> {
 
   /**
    * Récupère la liste du compte (et, la première fois, y verse l'historique
-   * local de l'appareil). Renvoie la liste à afficher, ou null hors ligne.
+   * local de l'appareil). Renvoie la liste à afficher, ou null s'il n'y a rien
+   * de nouveau à afficher (hors ligne, ou vérifiée il y a moins de `maxAgeMs`).
    */
-  async refresh(): Promise<S[] | null> {
+  async refresh(maxAgeMs = 0): Promise<S[] | null> {
     await this.ensureLoaded();
     await this.flush();
-    let server: S[];
+    if (this.checkedAt !== null) {
+      const age = this.o.now() - this.checkedAt;
+      if (age >= 0 && age < maxAgeMs) return null;
+    }
+    const { transport, store } = this.o;
+    let server: S[] | null;
+    let etag: string | null = null;
     try {
-      const synced = await this.o.store.get(this.migratedKey);
+      const synced = await store.get(this.migratedKey);
       if (!synced && this.current.length > 0) {
-        server = this.parseList(await this.o.transport.importMany(this.current));
+        server = this.parseList(await transport.importMany(this.current));
+      } else if (transport.listIfChanged) {
+        const known = this.hasCopy ? await store.get(this.etagKey) : null;
+        const res = await transport.listIfChanged(known);
+        if (!res.data && !known) return null;
+        server = res.data ? this.parseList(res.data) : null;
+        etag = res.etag;
       } else {
-        server = this.parseList(await this.o.transport.list());
+        server = this.parseList(await transport.list());
       }
-      await this.o.store.set(this.migratedKey, "1");
+      await store.set(this.migratedKey, "1");
     } catch {
       return null;
     }
+    this.checkedAt = this.o.now();
+    // Rien de nouveau sur le compte : la copie de l'appareil est à jour.
+    if (!server) return this.current;
     const merged = overlayPending(server, this.current, this.pending, this.o.max);
     this.current = merged;
     this.known = toMap(merged);
-    await this.writeLocal();
+    await this.saveServerCopy(etag);
     this.schedule();
     return merged;
+  }
+
+  /**
+   * L'etag n'est gardé qu'avec la liste qui lui correspond : sinon le serveur
+   * répondrait « inchangé » à un appareil qui n'a pas la liste.
+   */
+  private async saveServerCopy(etag: string | null): Promise<void> {
+    try {
+      await this.o.store.remove(this.etagKey);
+    } catch {
+      return; // stockage indisponible
+    }
+    this.hasCopy = await this.writeLocal();
+    if (!this.hasCopy || !etag) return;
+    try {
+      await this.o.store.set(this.etagKey, etag);
+    } catch {
+      /* la prochaine fois, liste complète */
+    }
   }
 
   /** Oublie tout ce qui est local pour ce compte (après suppression du compte). */
@@ -291,10 +343,13 @@ export class HistorySync<S extends SyncSession> {
     this.pending = {};
     this.current = [];
     this.known = new Map();
+    this.hasCopy = false;
+    this.checkedAt = null;
     try {
       await this.o.store.remove(this.o.cacheKey);
       await this.o.store.remove(this.pendingKey);
       await this.o.store.remove(this.migratedKey);
+      await this.o.store.remove(this.etagKey);
     } catch {
       /* rien à effacer */
     }

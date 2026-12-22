@@ -584,7 +584,8 @@ export default function HomeClient({
   // Revenir sur l'onglet (après avoir travaillé sur le téléphone) : on relit le compte.
   const refreshHistory = useCallback(async () => {
     if (!hydratedRef.current) return;
-    const fromServer = await historySync.refresh();
+    // Aller-retour rapide entre onglets : pas deux vérifications en 20 secondes.
+    const fromServer = await historySync.refresh(20_000);
     if (fromServer) setSavedSessions(fromServer);
   }, [historySync]);
 
