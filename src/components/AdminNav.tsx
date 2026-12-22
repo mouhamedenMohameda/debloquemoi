@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/admin/users", label: "Utilisateurs" },
   { href: "/admin/qcm", label: "QCM bac blanc" },
   { href: "/admin/chapitres", label: "Chapitres" },
+  { href: "/admin/savoir-faire", label: "Savoir-faire" },
   { href: "/admin/exercices", label: "Exercices" },
   { href: "/admin/cours", label: "Cours" },
 ];
