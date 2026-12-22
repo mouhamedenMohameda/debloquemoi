@@ -11,6 +11,7 @@
     "expo-constants": "~58.0.16",
     "expo-file-system": "~58.0.18",
     "expo-font": "~58.0.12",
+    "expo-image-manipulator": "~58.0.16",
     "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
@@ -45,7 +46,7 @@
     "web": "expo start --web",
     "check-version": "node scripts/check-store-version.mjs",
     "eas-build-pre-install": "node scripts/check-store-version.mjs --eas",
-    "test": "bun run lib/latex-sanitize.test.ts && bun run lib/mathSegments.test.ts && bun run lib/subQuestions.test.ts && bun run lib/library.test.ts && bun run lib/bacBlanc.test.ts && bun run lib/externalLink.test.ts && bun run lib/newExercise.test.ts && bun run lib/noCredits.test.ts && bun run lib/annalesPc.test.ts && bun run lib/phone.test.ts && bun run lib/cacheLocal.test.ts && bun run lib/pdfCache.test.ts && bun run lib/historySync.test.ts && bun run lib/sessionRefresh.test.ts"
+    "test": "bun run lib/latex-sanitize.test.ts && bun run lib/mathSegments.test.ts && bun run lib/subQuestions.test.ts && bun run lib/library.test.ts && bun run lib/bacBlanc.test.ts && bun run lib/externalLink.test.ts && bun run lib/newExercise.test.ts && bun run lib/noCredits.test.ts && bun run lib/annalesPc.test.ts && bun run lib/phone.test.ts && bun run lib/cacheLocal.test.ts && bun run lib/pdfCache.test.ts && bun run lib/historySync.test.ts && bun run lib/sessionRefresh.test.ts && bun run lib/photoSize.test.ts"
   },
   "private": true
 }

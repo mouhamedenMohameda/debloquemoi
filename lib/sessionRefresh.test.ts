@@ -1,6 +1,15 @@
 // bun run lib/sessionRefresh.test.ts
-import assert from "node:assert/strict";
 import { refreshSession } from "./sessionRefresh";
+
+const show = (v: unknown) => JSON.stringify(v);
+const assert = {
+  deepEqual(a: unknown, b: unknown, msg = ""): void {
+    if (show(a) !== show(b)) throw new Error(`${msg} attendu ${show(b)}, obtenu ${show(a)}`);
+  },
+  equal(a: unknown, b: unknown, msg = ""): void {
+    if (a !== b) throw new Error(`${msg} attendu ${show(b)}, obtenu ${show(a)}`);
+  },
+};
 
 type User = { email: string; dm_credits?: number };
 

@@ -54,6 +54,7 @@ import { useTranslation } from "@/lib/i18n";
 import { isNoCreditsError } from "@/lib/noCredits";
 import { useCanBuyCredits } from "@/lib/storePolicy";
 import { colors, shadowSoft } from "@/lib/theme";
+import { photoDataUrl } from "@/lib/photo";
 import { useSession } from "@/lib/useSession";
 
 type Filiere = "C" | "D";
@@ -163,19 +164,18 @@ export default function Annales() {
         return;
       }
     }
-    // Recadrage proposé (un seul exercice = meilleure reconnaissance) et
-    // qualité réduite : envoi plus rapide, lecture moins chère.
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], base64: true, quality: 0.6, allowsEditing: true };
+    // Recadrage proposé (un seul exercice = meilleure reconnaissance), puis
+    // photo réduite : envoi plus rapide, lecture moins chère.
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1, allowsEditing: true };
     const r = source === "camera" ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-    if (r.canceled || !r.assets?.[0]?.base64) return;
-    const asset = r.assets[0];
+    if (r.canceled || !r.assets?.[0]) return;
     setBusy("ocr");
     setResult(null);
     let read: string | null = null;
     try {
-      const out = await api.post<{ text: string; credits?: number }>("/api/ocr", {
-        imageDataUrl: `data:${asset.mimeType ?? "image/jpeg"};base64,${asset.base64}`,
-      });
+      const imageDataUrl = await photoDataUrl(r.assets[0]);
+      if (!imageDataUrl) throw new Error("photo illisible");
+      const out = await api.post<{ text: string; credits?: number }>("/api/ocr", { imageDataUrl });
       if (typeof out.credits === "number") setCredits(out.credits);
       else refresh().catch(() => undefined);
       read = out.text || "";
