@@ -265,7 +265,8 @@ export default function Home() {
 
   const refreshHistory = useCallback(async () => {
     if (!historySync || !hydrated.current) return;
-    const fromServer = await historySync.refresh();
+    // Appareil photo, galerie, tiroir rouvert : pas deux vérifications en 20 secondes.
+    const fromServer = await historySync.refresh(20_000);
     if (fromServer) setSavedSessions(fromServer);
   }, [historySync]);
 

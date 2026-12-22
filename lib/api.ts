@@ -150,9 +150,17 @@ function pickError(b: unknown): string | undefined {
   return undefined;
 }
 
+/** `data` absent : la version `etag` déjà sur le téléphone est la bonne (rien n'a été téléchargé). */
+async function getIfChanged<T>(base: string, path: string, etag: string | null): Promise<{ data?: T; etag: string | null }> {
+  const meta: { status?: number; etag?: string | null } = {};
+  const data = await request<T>(base, "GET", path, undefined, etag ? { "If-None-Match": etag } : {}, meta);
+  return meta.status === 304 ? { etag } : { data, etag: meta.etag ?? null };
+}
+
 /** Client pour auth-api (FastAPI) : auth, credits, referrals, topup. */
 export const authApi = {
   get: <T>(path: string) => request<T>(AUTH_API_URL, "GET", path),
+  getIfChanged: <T>(path: string, etag: string | null) => getIfChanged<T>(AUTH_API_URL, path, etag),
   post: <T>(path: string, body?: unknown) =>
     request<T>(AUTH_API_URL, "POST", path, body),
   postForm: <T>(path: string, form: FormData) =>
@@ -165,12 +173,7 @@ export const authApi = {
 /** Client pour Bac/app (Next.js) : features AI hint/ocr/exercises. */
 export const api = {
   get: <T>(path: string) => request<T>(API_URL, "GET", path),
-  /** `data` absent : la version `etag` déjà sur le téléphone est la bonne (rien n'a été téléchargé). */
-  getIfChanged: async <T>(path: string, etag: string | null): Promise<{ data?: T; etag: string | null }> => {
-    const meta: { status?: number; etag?: string | null } = {};
-    const data = await request<T>(API_URL, "GET", path, undefined, etag ? { "If-None-Match": etag } : {}, meta);
-    return meta.status === 304 ? { etag } : { data, etag: meta.etag ?? null };
-  },
+  getIfChanged: <T>(path: string, etag: string | null) => getIfChanged<T>(API_URL, path, etag),
   post: <T>(path: string, body?: unknown) =>
     request<T>(API_URL, "POST", path, body),
   put: <T>(path: string, body?: unknown) =>
