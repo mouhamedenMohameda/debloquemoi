@@ -93,6 +93,15 @@ function useSessionState() {
     return r.user;
   }, []);
 
+  /** Session reçue après l'inscription par WhatsApp. */
+  const enter = useCallback(
+    async (token: string) => {
+      await saveToken(token);
+      await refresh();
+    },
+    [refresh],
+  );
+
   const changePassword = useCallback(
     async (body: { current_password: string; new_password: string }) => {
       await authApi.post("/api/auth/change-password", body);
@@ -113,7 +122,7 @@ function useSessionState() {
     setUser((u) => (u ? { ...u, dm_credits: credits } : u));
   }, []);
 
-  return { user, loading, login, changePassword, logout, refresh, setCredits };
+  return { user, loading, login, enter, changePassword, logout, refresh, setCredits };
 }
 
 type SessionValue = ReturnType<typeof useSessionState>;
