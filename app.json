@@ -53,6 +53,13 @@
         }
       ],
       "expo-font",
+      [
+        "expo-notifications",
+        {
+          "color": "#C2410C",
+          "defaultChannel": "alertes"
+        }
+      ],
       "expo-web-browser"
     ],
     "experiments": {

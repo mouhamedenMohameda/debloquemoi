@@ -1,5 +1,6 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { authApi, onUnauthenticated } from "./api";
+import { disableAlerts } from "./alerts";
 import { clearToken, loadToken, loadUser, saveToken, saveUser } from "./auth";
 import { refreshSession } from "./sessionRefresh";
 
@@ -101,6 +102,8 @@ function useSessionState() {
   );
 
   const logout = useCallback(async () => {
+    // Un téléphone déconnecté ne reçoit plus les alertes de l'admin (3 s au plus, même sans réseau).
+    await Promise.race([disableAlerts().catch(() => undefined), new Promise((r) => setTimeout(r, 3_000))]);
     await clearToken();
     setUser(null);
   }, []);

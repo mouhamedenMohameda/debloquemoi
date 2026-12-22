@@ -1,10 +1,11 @@
 import "../global.css";
 
 import { useCallback, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AlertTap } from "@/components/AlertTap";
 import { SplashIntro } from "@/components/SplashIntro";
 import { LanguageProvider } from "@/lib/i18n";
 import { useAppFonts } from "@/lib/fonts";
@@ -22,6 +23,7 @@ export default function RootLayout() {
             <SafeAreaProvider>
               <StatusBar style="dark" />
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#fff8ef" } }} />
+              {Platform.OS !== "web" && <AlertTap />}
             </SafeAreaProvider>
           </SessionProvider>
         </LanguageProvider>
