@@ -181,6 +181,44 @@ export async function login(input: {
   return jsonOrThrow<LoginResult>(res);
 }
 
+// ─── Inscription par WhatsApp (règles : signup.py d'auth-api) ────────────────
+
+async function signupCall<T>(step: "config" | "start" | "status", body: object, ip?: string | null): Promise<T> {
+  const res = await fetch(`${BASE}/api/auth/signup/${step}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(ip && S2S_KEY ? { "X-Api-Key": S2S_KEY, "X-Client-Ip": ip } : {}),
+    },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  return jsonOrThrow<T>(res);
+}
+
+/** L'inscription est-elle ouverte (à tous, ou à ce testeur) ? */
+export const signupConfig = (betaCode: string | null, ip: string | null) =>
+  signupCall<{ enabled: boolean }>("config", { beta_code: betaCode }, ip);
+
+export type SignupStarted = { request: string; code: string; whatsapp_url: string; expires_in: number };
+
+export const signupStart = (
+  body: { whatsapp: string; password: string; bac_filiere: "C" | "D" | null; beta_code: string | null; locale: string },
+  ip: string | null,
+) => signupCall<SignupStarted>("start", body, ip);
+
+export type SignupState =
+  | "pending"
+  | "number_hidden"
+  | "confirmed"
+  | "exists"
+  | "blocked"
+  | "expired"
+  | "done";
+
+export const signupStatus = (request: string) =>
+  signupCall<{ status: SignupState; credits?: number; access_token?: string }>("status", { request });
+
 /** Remplace le mot de passe de l'utilisateur connecté (lève le « mot de passe temporaire »). */
 export async function changePassword(
   jwt: string,
