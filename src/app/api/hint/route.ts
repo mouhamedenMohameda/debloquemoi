@@ -49,6 +49,7 @@ import {
   replaceSections,
   statementQuestions,
 } from "@/lib/sub-questions";
+import { newFlight, type Flight } from "@/lib/single-flight";
 import { logMatchEvent, resolveExercise, reuseMode } from "@/lib/exercise-match";
 import type { Usage } from "@/lib/groq";
 
@@ -83,6 +84,16 @@ type Body = {
 };
 
 export async function POST(req: NextRequest) {
+  const flight = newFlight();
+  try {
+    return await answer(req, flight);
+  } finally {
+    // Réponse prête, refus ou erreur : ceux qui attendaient la même correction repartent.
+    flight.release();
+  }
+}
+
+async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
   // ─── 1. Auth obligatoire ───────────────────────────────────────────────
   const session = await getSession();
   if (!session) {
@@ -489,21 +500,35 @@ export async function POST(req: NextRequest) {
   const reuse = !isExplain && !knownExercise ? reuseMode() : "off";
   const same = reuse !== "off" ? await resolveExercise(exercise, false) : null;
   const sameKey = same?.id ? hintCacheKey({ ...keyBase, canonId: same.id }) : null;
-  let cached = await getCachedHint(cacheKey);
-  let reused = false;
-  if (!cached && sameKey && same?.id) {
-    if (reuse === "on") {
-      cached = await getCachedHint(sameKey);
-      reused = !!cached;
-    } else if (await getCachedHint(sameKey, { peek: true })) {
-      // Période d'observation : on note ce qui aurait été réutilisé.
-      await logMatchEvent("would_serve", same.id, `score=${same.score.toFixed(3)}`);
+  /** La correction déjà rédigée ; `first` : seule la première lecture est notée en observation. */
+  const lookup = async (first: boolean) => {
+    let hit = await getCachedHint(cacheKey);
+    let viaSame = false;
+    if (!hit && sameKey && same?.id) {
+      if (reuse === "on") {
+        hit = await getCachedHint(sameKey);
+        viaSame = !!hit;
+      } else if (first && (await getCachedHint(sameKey, { peek: true }))) {
+        // Période d'observation : on note ce qui aurait été réutilisé.
+        await logMatchEvent("would_serve", same.id, `score=${same.score.toFixed(3)}`);
+      }
     }
-  }
-  // Ancienne réponse qui refusait une figure : on ne la ressert pas.
-  if (cached && refusesFigure(cached.content)) {
-    cached = null;
-    reused = false;
+    // Ancienne réponse qui refusait une figure : on ne la ressert pas.
+    if (hit && refusesFigure(hit.content)) return { cached: null, reused: false };
+    return { cached: hit, reused: viaSame };
+  };
+  let { cached, reused } = await lookup(true);
+  // Même correction en cours de rédaction pour un autre élève (exercice d'une
+  // vidéo envoyé par beaucoup en même temps) : on l'attend au lieu de la payer
+  // deux fois à l'IA. Au plus deux attentes, si la première échoue.
+  for (let i = 0; !cached && i < 2; i++) {
+    const other = flight.join([cacheKey, reuse === "on" ? sameKey : null]);
+    if (other) {
+      console.info("[hint] même correction en cours : attente");
+      await other;
+    }
+    ({ cached, reused } = await lookup(false));
+    if (!other) break;
   }
   if (cached) {
     const refused = await takeCredit(true);
