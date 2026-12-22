@@ -35,7 +35,8 @@ import {
   type PcSession,
   type PdfMatiere,
 } from "@/lib/annalesPc";
-import { api, ApiError } from "@/lib/api";
+import { loadAnnales } from "@/lib/annalesCache";
+import { ApiError } from "@/lib/api";
 import { correctionsMarkdown, localMathsIndex, pdfLinkUrl, sessionCorrections, type SessionRow } from "@/lib/annaleSujets";
 import { API_URL } from "@/lib/config";
 import { useTranslation } from "@/lib/i18n";
@@ -96,7 +97,7 @@ function PdfPill({
   const size = outside ? "maurimath.net" : [note, sizeLabel(f.bytes, ar)].filter(Boolean).join(" · ");
   return (
     <Pressable
-      onPress={() => openPdf({ url, title, source: outside ? "maurimath.net" : SOURCE })}
+      onPress={() => openPdf({ url, title, source: outside ? "maurimath.net" : SOURCE, version: outside ? undefined : f.v, bytes: outside ? undefined : f.bytes })}
       accessibilityRole="button"
       accessibilityLabel={`${label}${size ? `, ${size}` : ""}`}
       className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5 active:scale-[0.96]"
@@ -153,11 +154,10 @@ export function BacBrowsePc({
     setIndex(null);
     setAnnee(null);
     setError(null);
-    api
-      .get<AnnalesPcIndex>(annalesPdfIndexPath(matiere, filiere))
-      .then((d) => {
-        if (alive) setIndex({ years: d?.years ?? [], recueils: d?.recueils ?? [] });
-      })
+    // La copie du téléphone d'abord, puis la version du site si elle a changé.
+    loadAnnales<AnnalesPcIndex>(annalesPdfIndexPath(matiere, filiere), (d) => {
+      if (alive) setIndex({ years: d?.years ?? [], recueils: d?.recueils ?? [] });
+    })
       .catch((e) => {
         if (!alive) return;
         // Maths : si le site ne répond pas (ou n'est pas encore à jour), les sujets maurimath.net de la Bibliothèque.
@@ -199,10 +199,10 @@ export function BacBrowsePc({
     setSession(info?.sessions.some((s) => s.session === "normale") ? "normale" : "complementaire");
     const key = `${filiere}-${y}`;
     if (matiere === "maths" && !written[key]) {
-      api
-        .get<{ sessions?: { session: PcSession; exercises: SessionRow[] }[] }>(`/api/bac/annales?filiere=${encodeURIComponent(filiere)}&annee=${y}`)
-        .then((d) => setWritten((w) => ({ ...w, [key]: d?.sessions ?? [] })))
-        .catch(() => undefined); // sans corrections rédigées, le bouton ne s'affiche pas
+      loadAnnales<{ sessions?: { session: PcSession; exercises: SessionRow[] }[] }>(
+        `/api/bac/annales?filiere=${encodeURIComponent(filiere)}&annee=${y}`,
+        (d) => setWritten((w) => ({ ...w, [key]: d?.sessions ?? [] })),
+      ).catch(() => undefined); // sans corrections rédigées, le bouton ne s'affiche pas
     }
   }
 

@@ -59,6 +59,7 @@ function publier(p: Partial<Etat>) {
 const cleEtats = (email: string) => `bacup.bacblanc.v1.${email}`;
 const cleChapitre = (email: string) => `bacup.bacblanc.v1.${email}.chapitre`;
 const cleBanque = (email: string) => `bacup.bacblanc.v1.${email}.banque`;
+const cleVersion = (email: string) => `bacup.bacblanc.v1.${email}.banque.etag`;
 
 async function lireJson(cle: string): Promise<unknown> {
   try {
@@ -115,10 +116,17 @@ async function charger(email: string): Promise<void> {
 
   // Chapitres publiés.
   try {
-    const b = banqueValide(await api.get<Banque>("/api/bac-blanc"));
+    // Banque déjà sur le téléphone : le site ne la renvoie que si elle a changé.
+    const version = etat.banque?.acces ? await AsyncStorage.getItem(cleVersion(email)).catch(() => null) : null;
+    const { data, etag } = await api.getIfChanged<Banque>("/api/bac-blanc", version);
+    const b = banqueValide(data);
     if (b && etat.cle === email) {
       publier({ banque: b });
-      ecrire(cleBanque(email), JSON.stringify(b));
+      // La version n'est notée qu'une fois la banque enregistrée.
+      AsyncStorage.removeItem(cleVersion(email))
+        .then(() => AsyncStorage.setItem(cleBanque(email), JSON.stringify(b)))
+        .then(() => (etag ? AsyncStorage.setItem(cleVersion(email), etag) : undefined))
+        .catch(() => undefined);
     }
   } catch {
     // Serveur pas encore à jour (404) ou hors ligne : on garde ce qu'on a ;

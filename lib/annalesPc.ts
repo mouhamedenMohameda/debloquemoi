@@ -16,14 +16,16 @@
 export type PdfMatiere = "maths" | "pc" | "svt";
 export type PdfNote = "nonofficiel" | "ressaisi" | null;
 export type PcSession = "normale" | "complementaire";
-/** `url` : lien d'un autre site (maurimath.net) à la place d'un PDF rangé par BacUp. */
-export type PcFile = { file: string; bytes: number; note?: PdfNote; url?: string; source?: string };
+/** `url` : lien d'un autre site (maurimath.net) à la place d'un PDF rangé par BacUp.
+ *  `v` : version du fichier ; la copie du téléphone est bonne tant qu'elle ne change pas. */
+export type PcFile = { file: string; bytes: number; note?: PdfNote; url?: string; source?: string; v?: string };
 export type PcRecueil = {
   file: string;
   annees: string | null;
   kind: "sujet" | "corrige" | null;
   note?: PdfNote;
   bytes: number;
+  v?: string;
 };
 
 export type AnnalesPcIndex = {
