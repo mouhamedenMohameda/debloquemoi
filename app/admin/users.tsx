@@ -14,6 +14,7 @@ import {
 import { ConfirmModal, Text } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { adminApi, fmtDateTime, type AdminUser, type TempPassword } from "@/lib/admin";
+import { normalizeWhatsapp } from "@/lib/phone";
 import { colors } from "@/lib/theme";
 
 const PAGE = 30;
@@ -34,7 +35,8 @@ function CreateUser({ onCreated }: { onCreated: () => void }) {
 
   async function submit() {
     setError(null);
-    if (whatsapp.replace(/\D/g, "").length < 8) return setError("Numéro WhatsApp invalide.");
+    // La saisie part telle quelle : le serveur l'enregistre en +222XXXXXXXX et repère les doublons.
+    if (!normalizeWhatsapp(whatsapp)) return setError("Numéro WhatsApp invalide.");
     const c = credits.trim() === "" ? undefined : Number(credits);
     if (c !== undefined && (!Number.isInteger(c) || c < 0)) return setError("Crédits : nombre entier ≥ 0.");
     setBusy(true);

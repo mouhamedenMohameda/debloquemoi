@@ -1,6 +1,6 @@
 /**
- * Fiche d'un cours libre : titre de l'auteur, source, crédit (auteur et
- * licence, comme la licence le demande) et ouverture dans l'appli (PDF) ou
+ * Fiche d'un cours (BacUp ou libre) : titre de l'auteur, source, crédit
+ * (auteur, et licence pour un cours libre, comme la licence le demande) et ouverture dans l'appli (PDF) ou
  * dans le navigateur intégré (page web).
  */
 import { ArrowSquareOut, Article, FilePdf } from "phosphor-react-native";
@@ -28,6 +28,7 @@ export function CourseCard({ course: c }: { course: OpenCourse }) {
   const ar = locale === "ar";
   const pdf = c.format === "pdf";
   const Icon = pdf ? FilePdf : Article;
+  const licence = c.licence;
 
   function open() {
     if (pdf) openPdf({ url: c.url, title: c.title, source: c.source });
@@ -35,7 +36,7 @@ export function CourseCard({ course: c }: { course: OpenCourse }) {
   }
 
   return (
-    <Pressable onPress={open} accessibilityRole="link" accessibilityLabel={`${c.title}, ${c.author}, ${c.licence}`} className="active:scale-[0.98]">
+    <Pressable onPress={open} accessibilityRole="link" accessibilityLabel={[c.title, c.author, c.licence].filter(Boolean).join(", ")} className="active:scale-[0.98]">
       <Surface className="p-4">
         <View className="flex-row items-start gap-3">
           <View
@@ -53,18 +54,20 @@ export function CourseCard({ course: c }: { course: OpenCourse }) {
           {pdf ? null : <ArrowSquareOut size={18} weight="bold" color={colors.muted} />}
         </View>
 
-        {/* Crédit obligatoire : auteur et licence, la licence ouvre son texte. */}
+        {/* Crédit : l'auteur, et pour un cours libre la licence, qui ouvre son texte. */}
         <View className="mt-2.5 flex-row flex-wrap items-center gap-x-1">
           <Text className="text-[13px] text-ink">
             {ar ? "تأليف " : "Par "}
             <Text className="text-[13px] font-semibold text-ink">{c.author}</Text>
-            {" · "}
+            {licence ? " · " : null}
           </Text>
-          <Pressable onPress={() => void openResource(LICENCE_URL[c.licence])} accessibilityRole="link" hitSlop={6}>
-            <Text className="text-[13px] font-semibold underline" style={{ color: colors.muted }}>
-              {c.licence}
-            </Text>
-          </Pressable>
+          {licence ? (
+            <Pressable onPress={() => void openResource(LICENCE_URL[licence])} accessibilityRole="link" hitSlop={6}>
+              <Text className="text-[13px] font-semibold underline" style={{ color: colors.muted }}>
+                {licence}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
 
         {c.note ? <Text className="mt-1.5 text-[12px] leading-[18px] text-muted">{c.note[locale]}</Text> : null}

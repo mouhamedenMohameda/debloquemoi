@@ -2,7 +2,8 @@
 //
 //   bun run lib/subQuestions.test.ts     (ou: npm test)
 
-import { detectSubQuestions } from "./subQuestions";
+import { detectSubQuestions, splitExercises } from "./subQuestions";
+import deux from "./subQuestions.deux-exercices.json";
 
 let passed = 0;
 const failures: string[] = [];
@@ -42,6 +43,24 @@ test("parties A et B numérotées pareil : questions distinctes", () => {
 test("« b) » mal lu « 6) » n'invente pas de question 6", () => {
   const qs = detectSubQuestions("1° a) Calculer.\nb) Montrer.\n2° a) Étudier.\n6) Conclure.\n3° Tracer.");
   if (qs.some((q) => /^6/.test(q))) throw new Error(JSON.stringify(qs));
+});
+
+test("photo de deux exercices (Bac C 2013 SC) : séparés, 7 + 5 questions", () => {
+  const parts = splitExercises(deux.ocr);
+  eq(parts.map((p) => p.title), ["Exercice 1 (3 points)", "Exercice 2 (4 points)"]);
+  eq(detectSubQuestions(parts[0].text), ["1. a)", "1. b)", "1. c)", "2. a)", "2. b)", "3. a)", "3. b)"]);
+  eq(detectSubQuestions(parts[1].text), ["1. a)", "1. b)", "2. a)", "2. b)", "2. c)"]);
+});
+
+test("un seul exercice : rien à découper, même s'il cite « l'exercice 1 »", () => {
+  eq(splitExercises("Exercice 3\nOn reprend la fonction de l'exercice 1.\n1. Calculer f(0).\n2. Conclure."), []);
+});
+
+test("numéros « 1- », « 2/ », « 3-a) », « 4.b) »", () => {
+  eq(
+    detectSubQuestions("Soit f.\n1- Calculer la limite.\n2/ Étudier f.\n3-a) Montrer.\nb) En déduire.\n4.a) Résoudre.\n4.b) Interpréter."),
+    ["1-", "2-", "3- a)", "3- b)", "4. a)", "4. b)"],
+  );
 });
 
 console.log(`\n${passed} passés, ${failures.length} échoués`);

@@ -6,8 +6,6 @@ import {
   BookBookmark,
   BookOpen,
   Camera,
-  CaretDown,
-  Check,
   CheckCircle,
   Checks,
   ClockCounterClockwise,
@@ -28,12 +26,12 @@ import {
 } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, AppState, Image, Modal, Platform, Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BacBlancCarte } from "@/components/bacBlanc/BacBlancCarte";
 import { FurtherReading } from "@/components/FurtherReading";
 import { HistoryDrawer, noEmoji } from "@/components/HistoryDrawer";
 import { MathMarkdown } from "@/components/MathMarkdown";
+import { NoCreditsHelp } from "@/components/NoCreditsHelp";
 import { TabScreen } from "@/components/TabScreen";
 import { BrandButton, BrandGradient, Surface, Text, TextInput, type PhosphorIcon } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -50,15 +48,18 @@ import {
   type Usage,
 } from "@/lib/history";
 import { useTranslation } from "@/lib/i18n";
-import { detectSubQuestions } from "@/lib/subQuestions";
-import { EXERCISE_PRICE_CREDITS, loadExercisePass, saveExercisePass } from "@/lib/exercisePass";
-import { getSubject } from "@/lib/subjects";
+import { appendPhotoText, photoStartsNewExercise, photosAllowed } from "@/lib/newExercise";
+import { detectSubQuestions, splitExercises, type StatementExercise } from "@/lib/subQuestions";
+import { EXERCISE_PRICE_CREDITS, EXERCISE_REUSED_PRICE_CREDITS, loadExercisePass, saveExercisePass } from "@/lib/exercisePass";
+import { APP_SUBJECTS, copieAllowed, getSubject } from "@/lib/subjects";
 import { colors, shadowSoft } from "@/lib/theme";
 import { noCreditsMessage, useCanBuyCredits } from "@/lib/storePolicy";
 import { useSession } from "@/lib/useSession";
 
-/** Le site ne propose que les maths pour l'instant (APP_SUBJECTS). */
-const SUBJECT = getSubject("math")!;
+
+// Libellés courts : trois onglets doivent tenir sur la largeur d'un téléphone.
+const SUBJECT_SHORT_FR: Record<string, string> = { math: "Maths", physique: "Physique", chimie: "Chimie" };
+const SUBJECT_SHORT_AR: Record<string, string> = { math: "رياضيات", physique: "فيزياء", chimie: "كيمياء" };
 
 const LEVEL_ICON: Record<HintLevel, { Icon: PhosphorIcon; bg: string; fg: string }> = {
   1: { Icon: Lightbulb, bg: "rgba(255,210,63,0.2)", fg: "#d97706" },
@@ -77,11 +78,21 @@ type HintResponse = {
   credits?: number;
   debited_credits?: number;
   exercise_pass?: string | null;
+  /** Matière réellement utilisée par le serveur (physique ↔ chimie corrigé). */
+  subject_id?: string;
+  subject_switched?: boolean;
+  /** Vrai quand la matière a été détectée d'après l'exercice (subjectId "auto"). */
+  subject_auto?: boolean;
 };
 
 type OcrResponse = { text: string; usage?: Usage; credits?: number };
 
 /** Une réponse IA réellement générée coûte 1 crédit (cache et corrigé vérifié : 0). */
+/** Crédits réellement débités pour une réponse (le serveur le dit ; sinon l'ancienne règle). */
+function hintCredits(h: { usage?: Usage; debitedCredits?: number }): number {
+  return typeof h.debitedCredits === "number" ? h.debitedCredits : creditsFor(h.usage);
+}
+
 function creditsFor(usage: Usage | null | undefined): number {
   return usage && usage.total > 0 ? 1 : 0;
 }
@@ -122,10 +133,24 @@ export default function Home() {
   };
 
   const [noCredits, setNoCredits] = useState(false);
+  const [subjectId, setSubjectId] = useState(APP_SUBJECTS[0].id);
+  const [subjectNote, setSubjectNote] = useState<string | null>(null);
+  const SUBJECT = getSubject(subjectId) ?? APP_SUBJECTS[0];
   const [chapterId, setChapterId] = useState(SUBJECT.chapters[0].id);
-  const [chapterOpen, setChapterOpen] = useState(false);
   const [mode, setMode] = useState<AppMode>("correct");
+  // Une seule entrée « Corriger mon exercice » : la matière est détectée par le
+  // serveur (subjectId "auto"). L'élève ne la choisit que pour corriger une
+  // détection fausse (« Ce n'est pas la bonne matière ? ») : elle reste alors
+  // verrouillée jusqu'au prochain exercice.
+  const [subjectLocked, setSubjectLocked] = useState(false);
+  const subjectRequest = subjectLocked
+    ? { subjectId: SUBJECT.id, subjectLocked: true }
+    : { subjectId: "auto", subjectLocked: false };
   const [exercise, setExercise] = useState("");
+  // Énoncé effacé : le prochain exercice repart en détection automatique.
+  useEffect(() => {
+    if (!exercise.trim()) setSubjectLocked(false);
+  }, [exercise]);
   const [exercisePreview, setExercisePreview] = useState(false);
   const [correction, setCorrection] = useState("");
   const [correctionPreview, setCorrectionPreview] = useState(false);
@@ -152,6 +177,16 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
 
   const subQuestions = useMemo(() => detectSubQuestions(exercise), [exercise]);
+  // Photo (ou texte) de plusieurs exercices : l'élève choisit celui à corriger,
+  // chaque exercice est payé comme un exercice.
+  const exercisesInText = useMemo(() => splitExercises(exercise), [exercise]);
+  const [photoExercises, setPhotoExercises] = useState<StatementExercise[]>([]);
+  function pickExercise(all: StatementExercise[], picked: StatementExercise) {
+    setPhotoExercises(all);
+    setExercise(picked.text);
+    setFocusQuestion("");
+    setTreatAll(true);
+  }
   // Exercice entier déjà payé (passe gardé sur le téléphone) ?
   const [exercisePaid, setExercisePaid] = useState(false);
   useEffect(() => {
@@ -174,22 +209,25 @@ export default function Home() {
   const currentHints = useMemo(() => groups.find((g) => g.focusKey === currentKey)?.hints ?? [], [groups, currentKey]);
   const generatedLevels = useMemo(() => new Set(currentHints.map((h) => h.level)), [currentHints]);
   const hasSolution = generatedLevels.has(4);
-  const canSubmit = exercise.trim().length >= 1;
+  const canSubmit = exercise.trim().length >= 1 && exercisesInText.length < 2;
 
   const allHints = useMemo(() => groups.flatMap((g) => g.hints), [groups]);
   const totalCredits =
     (ocrUsage ? imagePreviews.length : 0) +
     (correctionOcrUsage ? correctionImagePreviews.length : 0) +
-    allHints.reduce((sum, h) => sum + creditsFor(h.usage), 0);
+    allHints.reduce((sum, h) => sum + hintCredits(h), 0);
 
   const pendingCount = pendingImages.length + pendingCorrectionImages.length;
   const remainingOcrCalls = Math.max(0, credits - pendingCount);
 
   function fullReset() {
+    setSubjectLocked(false);
+    setSubjectNote(null);
     setGroups([]);
     setError(null);
     setNoCredits(false);
     setExercise("");
+    setPhotoExercises([]);
     setExercisePreview(false);
     setCorrection("");
     setCorrectionPreview(false);
@@ -268,7 +306,7 @@ export default function Home() {
       copy[idx] = { ...copy[idx], ...partial };
       return copy;
     });
-  }, [groups, exercise, correction, focusQuestion, treatAll, mode, chapterId, currentSessionId]);
+  }, [groups, exercise, correction, focusQuestion, treatAll, mode, subjectId, chapterId, currentSessionId]);
 
   useEffect(() => {
     if (!hydrated.current || !historySync) return;
@@ -277,8 +315,11 @@ export default function Home() {
 
   function loadSession(s: SavedSession) {
     setCurrentSessionId(s.id);
-    setMode(s.mode);
-    setChapterId(SUBJECT.chapters.some((c) => c.id === s.chapterId) ? s.chapterId : SUBJECT.chapters[0].id);
+    const sub = getSubject(s.subjectId) ?? APP_SUBJECTS[0];
+    setSubjectId(sub.id);
+    setSubjectLocked(false);
+    setMode(copieAllowed(sub.id) ? s.mode : "correct");
+    setChapterId(sub.chapters.some((c) => c.id === s.chapterId) ? s.chapterId : sub.chapters[0].id);
     setExercise(s.exercise);
     setExercisePreview(!!s.exercise.trim());
     setCorrection(s.correction ?? "");
@@ -287,6 +328,7 @@ export default function Home() {
     setTreatAll(s.treatAll);
     setGroups(s.groups);
     setError(null);
+    setNoCredits(false);
     setHistoryOpen(false);
     setPendingImages([]);
     setImagePreviews([]);
@@ -309,11 +351,17 @@ export default function Home() {
       if (!p) return;
       setGroups([]);
       setError(null);
+      setNoCredits(false);
       setCurrentSessionId(null);
       setFocusQuestion("");
       setTreatAll(true);
       setCorrection("");
       setMode("correct");
+      const sub = p.subjectId ? APP_SUBJECTS.find((x) => x.id === p.subjectId) : undefined;
+      if (sub) {
+        setSubjectId(sub.id);
+        setChapterId(sub.chapters[0].id);
+      }
       setExercise(p.exercise);
       setExercisePreview(!!p.exercise.trim());
     }, []),
@@ -322,7 +370,11 @@ export default function Home() {
   // === Photos ===
   async function pickImages(target: "exercise" | "correction", source: "camera" | "library") {
     setError(null);
-    if (remainingOcrCalls <= 0) {
+    setNoCredits(false);
+    // Photo d'énoncé après une correction : nouvel exercice (voir lib/newExercise.ts).
+    const startsNew = photoStartsNewExercise(target, groups.length);
+    const allowed = photosAllowed(credits, pendingCount, startsNew);
+    if (allowed <= 0) {
       if (credits === 0) {
         setNoCredits(true);
         setError(ar ? "لم يبق لديك رصيد لقراءة الصور." : "Plus de crédits pour lire des photos.");
@@ -356,19 +408,26 @@ export default function Home() {
         : await ImagePicker.launchImageLibraryAsync({
             ...options,
             allowsMultipleSelection: true,
-            selectionLimit: remainingOcrCalls,
+            selectionLimit: allowed,
           });
     if (r.canceled) return;
     const urls = r.assets
       .filter((a) => !!a.base64)
-      .slice(0, remainingOcrCalls)
+      .slice(0, allowed)
       .map((a) => `data:${a.mimeType ?? "image/jpeg"};base64,${a.base64}`);
+    if (startsNew) {
+      // On vide l'ancien exercice seulement une fois la photo prise (pas si l'élève annule),
+      // et on remonte pour qu'il voie la photo et le bouton « Extraire le texte ».
+      fullReset();
+      requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: true }));
+    }
     const setQueue = target === "correction" ? setPendingCorrectionImages : setPendingImages;
     setQueue((p) => [...p, ...urls]);
   }
 
   async function extractPendingOcr(target: "exercise" | "correction") {
     setError(null);
+    setNoCredits(false);
     const pending = target === "correction" ? pendingCorrectionImages : pendingImages;
     if (pending.length === 0) return;
     const setQueue = target === "correction" ? setPendingCorrectionImages : setPendingImages;
@@ -384,7 +443,7 @@ export default function Home() {
         try {
           const data = await api.post<OcrResponse>("/api/ocr", { imageDataUrl: dataUrl });
           if (typeof data.credits === "number") setCredits(data.credits);
-          setText((prev) => (prev.trim().length === 0 ? data.text : `${prev}\n\n${data.text}`));
+          setText((prev) => appendPhotoText(prev, data.text));
           setPreview(true);
           setPrevs((p) => [...p, dataUrl]);
           setQueue((p) => p.filter((u) => u !== dataUrl));
@@ -420,6 +479,7 @@ export default function Home() {
     let pass = await loadExercisePass(exercise);
     setLoading(true);
     setError(null);
+    setNoCredits(false);
     for (let i = 0; i < subQuestions.length; i++) {
       const q = subQuestions[i];
       const focusLabel = ar ? `السؤال ${q}` : `Question ${q}`;
@@ -429,8 +489,7 @@ export default function Home() {
       try {
         const data = await api.post<HintResponse>("/api/hint", {
           exercise,
-          subjectId: SUBJECT.id,
-          chapterId,
+          ...subjectRequest,
           level: FAN_LEVEL,
           previousHints: [],
           focusQuestion: focusLabel,
@@ -439,6 +498,7 @@ export default function Home() {
           exercisePass: pass ?? undefined,
         });
         if (typeof data.credits === "number") setCredits(data.credits);
+        adoptSubject(data);
         if (typeof data.exercise_pass === "string" && data.exercise_pass) {
           pass = data.exercise_pass;
           void saveExercisePass(exercise, data.exercise_pass);
@@ -474,14 +534,68 @@ export default function Home() {
     setLoading(false);
   }
 
+  // « Corriger tous les exercices » d'une photo de plusieurs exercices : chaque
+  // exercice est envoyé seul et payé comme un exercice (prix fixe s'il a au
+  // moins 2 questions, 1 crédit sinon ; moins s'il est déjà corrigé).
+  async function askAllExercises(parts: StatementExercise[]) {
+    if (parts.length < 2) return;
+    setLoading(true);
+    setError(null);
+    setNoCredits(false);
+    for (let i = 0; i < parts.length; i++) {
+      const ex = parts[i];
+      const key = `exo:${i}:${ex.title}`;
+      if (groups.find((g) => g.focusKey === key)?.hints.some((h) => h.level === 4)) continue;
+      setFanProgress({ current: i + 1, total: parts.length, label: ex.title });
+      const whole = detectSubQuestions(ex.text).length >= 2;
+      try {
+        const pass = whole ? await loadExercisePass(ex.text) : null;
+        const data = await api.post<HintResponse>("/api/hint", {
+          exercise: ex.text,
+          ...subjectRequest,
+          level: 4,
+          previousHints: [],
+          treatAll: true,
+          wholeExercise: whole,
+          exercisePass: pass ?? undefined,
+        });
+        if (typeof data.credits === "number") setCredits(data.credits);
+        adoptSubject(data);
+        if (whole && typeof data.exercise_pass === "string" && data.exercise_pass) {
+          void saveExercisePass(ex.text, data.exercise_pass);
+        }
+        const newHint: Hint = {
+          level: 4,
+          text: data.hint,
+          usage: data.usage,
+          similarExam: data.similar_exam ?? null,
+          cached: data.cached === true,
+          debitedCredits: typeof data.debited_credits === "number" ? data.debited_credits : undefined,
+        };
+        setGroups((prev) => [
+          ...prev.filter((g) => g.focusKey !== key),
+          { focusKey: key, focusLabel: ex.title, hints: [newHint] },
+        ]);
+        scrollToEnd();
+      } catch (e) {
+        const info = errorInfo(e, ar ? "غير معروف" : "inconnue", CAN_BUY_CREDITS);
+        if (info.noCredits) setNoCredits(true);
+        setError(ar ? `خطأ في ${ex.title} : ${info.message}` : `Erreur sur ${ex.title} : ${info.message}`);
+        break;
+      }
+    }
+    setFanProgress(null);
+    setLoading(false);
+  }
+
   async function askHint(level: HintLevel) {
     setLoading(true);
     setError(null);
+    setNoCredits(false);
     try {
       const data = await api.post<HintResponse>("/api/hint", {
         exercise,
-        subjectId: SUBJECT.id,
-        chapterId,
+        ...subjectRequest,
         level,
         previousHints: currentHints.filter((h) => h.level < level).map((h) => h.text),
         focusQuestion: focusQuestion.trim() || undefined,
@@ -489,6 +603,7 @@ export default function Home() {
         correction: mode === "explain" ? correction : undefined,
       });
       if (typeof data.credits === "number") setCredits(data.credits);
+      adoptSubject(data);
       const newHint: Hint = {
         level,
         text: data.hint,
@@ -516,11 +631,57 @@ export default function Home() {
     }
   }
 
+  // Matière forcée par l'élève (« Ce n'est pas la bonne matière ? ») : la
+  // correction affichée est retirée, il la relance dans la bonne matière.
+  // « Ma copie » reste réservée aux maths.
+  function switchSubject(id: string) {
+    const sub = getSubject(id);
+    if (!sub) return;
+    setSubjectId(id);
+    setChapterId(sub.chapters[0].id);
+    setSubjectLocked(true);
+    if (!copieAllowed(id)) setMode("correct");
+    setGroups([]);
+    setError(null);
+    setNoCredits(false);
+    const name = (ar ? SUBJECT_SHORT_AR : SUBJECT_SHORT_FR)[id] ?? sub.name;
+    setSubjectNote(ar ? `المادة: ${name}. أعد طلب التصحيح.` : `Matière choisie : ${name}. Relance la correction.`);
+  }
+
+  // Le serveur a reconnu un exercice d'une autre matière (chimie envoyée sous
+  // « Physique », ou l'inverse) : l'onglet suit, la correction reste affichée.
+  function adoptSubject(data: HintResponse) {
+    // Matière détectée : retenue pour l'affichage et l'historique, sans avis.
+    if (data.subject_auto && typeof data.subject_id === "string") {
+      const d = getSubject(data.subject_id);
+      if (d && APP_SUBJECTS.some((x) => x.id === d.id)) {
+        setSubjectId(d.id);
+        setChapterId(d.chapters[0].id);
+        if (!copieAllowed(d.id)) setMode("correct");
+        setSubjectNote(null);
+      }
+      return;
+    }
+    if (!data.subject_switched || typeof data.subject_id !== "string") return;
+    const sub = getSubject(data.subject_id);
+    if (!sub || sub.id === subjectId) return;
+    setSubjectId(sub.id);
+    setChapterId(sub.chapters[0].id);
+    if (!copieAllowed(sub.id)) setMode("correct");
+    const name = sub.id === "chimie" ? (ar ? "الكيمياء" : "chimie") : ar ? "الفيزياء" : "physique";
+    setSubjectNote(
+      ar
+        ? `هذا التمرين من مادة ${name}، فصُحِّح على هذا الأساس.`
+        : `Cet exercice est un exercice de ${name} : il a été corrigé comme tel.`,
+    );
+  }
+
   function switchMode(next: AppMode) {
     if (mode === next) return;
     setMode(next);
     setGroups([]);
     setError(null);
+    setNoCredits(false);
   }
 
   const busy = loading || ocrLoading || correctionOcrLoading;
@@ -543,15 +704,6 @@ export default function Home() {
               fullReset();
               setHistoryOpen(false);
             }}
-          />
-          <ChapterPicker
-            visible={chapterOpen}
-            selected={chapterId}
-            onSelect={(id) => {
-              setChapterId(id);
-              setChapterOpen(false);
-            }}
-            onClose={() => setChapterOpen(false)}
           />
         </>
       }
@@ -592,11 +744,22 @@ export default function Home() {
         </View>
       </View>
 
+      {/* Une correction est affichée : nouvelle photo bien visible en haut. */}
+      {groups.length > 0 ? (
+        <NewPhotoBar
+          className="mb-5"
+          disabled={busy}
+          onCamera={() => void pickImages("exercise", "camera")}
+          onLibrary={() => void pickImages("exercise", "library")}
+        />
+      ) : null}
+
       {/* Bac blanc du jour : cachée tant que la bêta n'est pas ouverte à ce compte. */}
       <BacBlancCarte />
 
       <Surface className="p-4">
-        {/* Mode : segmenté */}
+        {/* Mode : segmenté (« Ma copie » en maths uniquement) */}
+        {copieAllowed(subjectLocked || groups.length > 0 ? subjectId : "math") ? (
         <View className="mb-4 flex-row gap-1 rounded-[19px] p-1" style={{ backgroundColor: "rgba(27,27,31,0.05)" }}>
           <ModeTab active={mode === "correct"} onPress={() => switchMode("correct")}>
             <Lightbulb size={18} weight={mode === "correct" ? "fill" : "regular"} color={mode === "correct" ? colors.brand : colors.muted} />
@@ -611,20 +774,7 @@ export default function Home() {
             </Text>
           </ModeTab>
         </View>
-
-        {/* Chapitre */}
-        <Pressable
-          onPress={() => setChapterOpen(true)}
-          accessibilityLabel={t.home.fieldChapter}
-          className="mb-3 flex-row items-center gap-3 rounded-[18px] px-4 py-3"
-          style={{ backgroundColor: colors.field }}
-        >
-          <BookBookmark size={19} weight="duotone" color={colors.fieldIcon} />
-          <Text numberOfLines={1} className="flex-1 text-[15px] font-semibold text-ink">
-            {t.chapters[chapterId as keyof typeof t.chapters] || chapterId}
-          </Text>
-          <CaretDown size={16} weight="bold" color={colors.muted} />
-        </Pressable>
+        ) : null}
 
         {/* Énoncé */}
         <TextArea
@@ -638,6 +788,73 @@ export default function Home() {
           tone="brand"
         />
 
+        {/* Plusieurs exercices : choisir celui à corriger */}
+        {exercisesInText.length >= 2 ? (
+          <View className="mt-2 gap-1.5 rounded-[16px] border border-amber-300 bg-amber-50 p-3">
+            <Text className="text-[13px] font-bold text-amber-900">
+              {ar
+                ? `هذا النص يحتوي على ${exercisesInText.length} تمارين. اختر التمرين الذي تريد تصحيحه:`
+                : `Ce texte contient ${exercisesInText.length} exercices. Choisis celui à corriger :`}
+            </Text>
+            {exercisesInText.map((ex, i) => {
+              const n = detectSubQuestions(ex.text).length;
+              return (
+                <Pressable
+                  key={i}
+                  onPress={() => pickExercise(exercisesInText, ex)}
+                  className="min-h-11 flex-row items-center justify-between gap-2 rounded-[12px] bg-white px-3 py-2 active:scale-[0.98]"
+                >
+                  <Text numberOfLines={1} className="flex-1 text-[13px] font-semibold text-ink">{ex.title}</Text>
+                  <Text className="text-[12px] text-muted">
+                    {ar ? `${n} ${n === 1 ? "سؤال" : "أسئلة"}` : `${n} question${n > 1 ? "s" : ""}`}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            <Text className="text-[12px] text-amber-900">
+              {ar
+                ? `كل تمرين يُصحَّح ويُدفع وحده (${EXERCISE_PRICE_CREDITS} أرصدة للتمرين كاملاً).`
+                : `Chaque exercice se corrige et se paie à part (${EXERCISE_PRICE_CREDITS} crédits pour un exercice entier).`}
+            </Text>
+            {mode === "correct" ? (
+              <View className="mt-1 gap-1.5">
+                {loading && fanProgress ? (
+                  <LoadingButton label={`${fanProgress.label} (${fanProgress.current}/${fanProgress.total})`} />
+                ) : (
+                  <BrandButton
+                    label={ar ? `صحّح التمارين ${exercisesInText.length}` : `Corriger les ${exercisesInText.length} exercices`}
+                    onPress={() => void askAllExercises(exercisesInText)}
+                    disabled={busy}
+                    icon={<Sparkle size={19} weight="fill" color="#fff" />}
+                  />
+                )}
+                <Text className="text-center text-[12px] font-semibold text-amber-900">
+                  {(() => {
+                    // Même règle que le site (allExercisesPrice) : prix d'un exercice
+                    // entier par exercice, 1 crédit pour un exercice d'une question.
+                    const price = exercisesInText.reduce(
+                      (sum, ex) => sum + (detectSubQuestions(ex.text).length >= 2 ? EXERCISE_PRICE_CREDITS : 1),
+                      0,
+                    );
+                    return ar
+                      ? `${price} أرصدة على الأكثر (أقل إذا كان تمرين مصححاً من قبل) · يتبقى لك ${credits}`
+                      : `${price} crédits au plus (moins si un exercice est déjà corrigé) · il t'en reste ${credits}`;
+                  })()}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : photoExercises.length >= 2 && photoExercises.some((p) => p.text === exercise) ? (
+          <View className="mt-2 flex-row flex-wrap items-center gap-1.5">
+            <Text className="text-[12px] text-muted">{ar ? "تمارين أخرى في الصورة:" : "Autres exercices de la photo :"}</Text>
+            {photoExercises
+              .filter((p) => p.text !== exercise)
+              .map((p, i) => (
+                <Chip key={i} active={false} onPress={() => pickExercise(photoExercises, p)} label={p.title} />
+              ))}
+          </View>
+        ) : null}
+
         <View className="mt-2 flex-row gap-2">
           <PhotoButton variant="primary" onPress={() => void pickImages("exercise", "library")}>
             <Images size={20} weight="duotone" color={colors.brand} />
@@ -648,6 +865,9 @@ export default function Home() {
             <Text numberOfLines={1} className="text-[13px] font-bold text-ink">{noEmoji(t.home.btnTakePhoto)}</Text>
           </PhotoButton>
         </View>
+        {credits === 0 && !CAN_BUY_CREDITS && !(error && noCredits) ? (
+          <NoCreditsHelp className="mt-3" />
+        ) : (
         <View className="mt-2 flex-row items-start gap-1.5 px-1">
           <Info size={14} weight="fill" color="rgba(107,106,133,0.6)" />
           <Text className="flex-1 text-[11px] text-muted">
@@ -658,6 +878,7 @@ export default function Home() {
                   .replace("{plural}", remainingOcrCalls > 1 ? "s" : "")}
           </Text>
         </View>
+        )}
 
         <PendingImageList
           previews={pendingImages}
@@ -780,8 +1001,8 @@ export default function Home() {
                   {exercisePaid
                     ? ar ? `التمرين مدفوع · يتبقى لك ${credits}` : `Exercice déjà payé · il t'en reste ${credits}`
                     : ar
-                      ? `${EXERCISE_PRICE_CREDITS} أرصدة للتمرين كاملاً · يتبقى لك ${credits}`
-                      : `${EXERCISE_PRICE_CREDITS} crédits pour tout l'exercice · il t'en reste ${credits}`}
+                      ? `${EXERCISE_PRICE_CREDITS} أرصدة للتمرين كاملاً، و${EXERCISE_REUSED_PRICE_CREDITS} إذا كان مصححاً من قبل · يتبقى لك ${credits}`
+                      : `${EXERCISE_PRICE_CREDITS} crédits pour tout l'exercice, ${EXERCISE_REUSED_PRICE_CREDITS} s'il est déjà corrigé · il t'en reste ${credits}`}
                 </Text>
               </View>
             ) : CAN_BUY_CREDITS ? (
@@ -793,8 +1014,8 @@ export default function Home() {
                 <Coins size={14} weight="fill" color={colors.rose} />
                 <Text className="text-xs font-semibold text-rose">
                   {ar
-                    ? `التمرين كاملاً = ${EXERCISE_PRICE_CREDITS} أرصدة · لديك ${credits} · اشحن`
-                    : `Tout l'exercice = ${EXERCISE_PRICE_CREDITS} crédits · il t'en reste ${credits} · Recharger`}
+                    ? `التمرين كاملاً = ${EXERCISE_PRICE_CREDITS} أرصدة (${EXERCISE_REUSED_PRICE_CREDITS} إذا كان مصححاً من قبل) · لديك ${credits} · اشحن`
+                    : `Tout l'exercice = ${EXERCISE_PRICE_CREDITS} crédits (${EXERCISE_REUSED_PRICE_CREDITS} s'il est déjà corrigé) · il t'en reste ${credits} · Recharger`}
                 </Text>
               </Pressable>
             ) : (
@@ -802,8 +1023,8 @@ export default function Home() {
                 <Coins size={14} weight="fill" color={colors.rose} />
                 <Text className="text-xs font-semibold text-rose">
                   {ar
-                    ? `التمرين كاملاً = ${EXERCISE_PRICE_CREDITS} أرصدة · لديك ${credits}`
-                    : `Tout l'exercice = ${EXERCISE_PRICE_CREDITS} crédits · il t'en reste ${credits}`}
+                    ? `التمرين كاملاً = ${EXERCISE_PRICE_CREDITS} أرصدة (${EXERCISE_REUSED_PRICE_CREDITS} إذا كان مصححاً من قبل) · لديك ${credits}`
+                    : `Tout l'exercice = ${EXERCISE_PRICE_CREDITS} crédits (${EXERCISE_REUSED_PRICE_CREDITS} s'il est déjà corrigé) · il t'en reste ${credits}`}
                 </Text>
               </View>
             )
@@ -897,7 +1118,16 @@ export default function Home() {
           </View>
         </View>
 
-        {error ? (
+        {subjectNote ? (
+          <View className="mt-4 flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(14,165,233,0.1)" }}>
+            <Info size={18} weight="fill" color="#0284c7" />
+            <Text className="flex-1 text-sm font-medium" style={{ color: "#075985" }}>{subjectNote}</Text>
+          </View>
+        ) : null}
+
+        {error && noCredits && !CAN_BUY_CREDITS ? (
+          <NoCreditsHelp className="mt-4" />
+        ) : error ? (
           <View className="mt-4 flex-row items-start gap-2 rounded-2xl px-4 py-3" style={{ backgroundColor: "rgba(180,35,24,0.1)" }}>
             <WarningCircle size={18} weight="fill" color={colors.rose} />
             <Text className="flex-1 text-sm font-medium" style={{ color: "#be123c" }}>{error}</Text>
@@ -950,6 +1180,28 @@ export default function Home() {
         </Surface>
       ) : (
         <View className="mt-6 gap-6">
+          {/* Matière détectée, et moyen de la corriger */}
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text className="text-[13px] font-semibold text-ink">
+              {ar
+                ? `صُحِّح في ${SUBJECT_SHORT_AR[SUBJECT.id] ?? SUBJECT.name}.`
+                : `Corrigé en ${(SUBJECT_SHORT_FR[SUBJECT.id] ?? SUBJECT.name).toLowerCase()}.`}
+            </Text>
+            <Text className="text-[13px] text-muted">{ar ? "ليست المادة الصحيحة؟" : "Ce n'est pas la bonne matière ?"}</Text>
+            {APP_SUBJECTS.filter((x) => x.id !== SUBJECT.id).map((x) => (
+              <Pressable
+                key={x.id}
+                onPress={() => switchSubject(x.id)}
+                disabled={busy}
+                accessibilityRole="button"
+                className={`rounded-full border border-line px-3 py-1 active:scale-[0.97] ${busy ? "opacity-50" : ""}`}
+              >
+                <Text className="text-[13px] font-bold" style={{ color: colors.brand }}>
+                  {(ar ? SUBJECT_SHORT_AR : SUBJECT_SHORT_FR)[x.id] ?? x.name}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
           {groups.map((group) => {
             const isCurrent = group.focusKey === currentKey;
             return (
@@ -992,7 +1244,7 @@ export default function Home() {
                             <Text className="text-[11px] font-semibold text-green-800">{ar ? "مجاني" : "Gratuite"}</Text>
                           </View>
                         ) : h.usage ? (
-                          <UsageBadge credits={h.debitedCredits ?? creditsFor(h.usage)} />
+                          <UsageBadge credits={hintCredits(h)} />
                         ) : null}
                       </View>
                       <View className="px-4 py-4">
@@ -1013,6 +1265,12 @@ export default function Home() {
             );
           })}
 
+          {/* Et juste sous la correction, là où l'élève finit de lire. */}
+          <NewPhotoBar
+            disabled={busy}
+            onCamera={() => void pickImages("exercise", "camera")}
+            onLibrary={() => void pickImages("exercise", "library")}
+          />
           {groups.some((g) => g.hints.some((h) => h.level === 4 || h.mode === "explain")) ? (
             <FurtherReading filiere={user?.bac_filiere === "C" || user?.bac_filiere === "D" ? user.bac_filiere : null} />
           ) : null}
@@ -1033,7 +1291,7 @@ export default function Home() {
               {groups.map((g) =>
                 g.hints.map((h) =>
                   h.usage ? (
-                    <UsageRow key={`${g.focusKey}-${h.level}`} label={`${g.focusLabel} — ${levelTitles[h.level]}`} credits={creditsFor(h.usage)} />
+                    <UsageRow key={`${g.focusKey}-${h.level}`} label={`${g.focusLabel} — ${levelTitles[h.level]}`} credits={hintCredits(h)} />
                   ) : null,
                 ),
               )}
@@ -1046,6 +1304,52 @@ export default function Home() {
 }
 
 /* ---------- Sous-composants ---------- */
+
+/**
+ * « Nouvelle photo » après une correction : la photo prise ici commence un
+ * nouvel exercice (l'ancien reste dans l'historique).
+ */
+function NewPhotoBar({
+  onCamera,
+  onLibrary,
+  disabled,
+  className = "",
+}: {
+  onCamera: () => void;
+  onLibrary: () => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const { locale } = useTranslation();
+  const ar = locale === "ar";
+  return (
+    <View className={`gap-2 ${className}`}>
+      <View className="flex-row items-stretch gap-2">
+        <View className="flex-1">
+          <BrandButton
+            label={ar ? "صورة جديدة" : "Nouvelle photo"}
+            onPress={onCamera}
+            disabled={disabled}
+            icon={<Camera size={20} weight="fill" color="#fff" />}
+          />
+        </View>
+        <Pressable
+          onPress={onLibrary}
+          disabled={disabled}
+          accessibilityLabel={ar ? "صورة جديدة من المعرض" : "Nouvelle photo depuis la galerie"}
+          className={`flex-row items-center justify-center gap-1.5 rounded-[18px] border border-line bg-white px-4 active:scale-[0.97] ${disabled ? "opacity-50" : ""}`}
+          style={shadowSoft}
+        >
+          <Images size={20} weight="duotone" color={colors.brand} />
+          <Text className="text-[13px] font-bold text-brand">{ar ? "المعرض" : "Galerie"}</Text>
+        </Pressable>
+      </View>
+      <Text className="px-1 text-center text-[11px] text-muted">
+        {ar ? "تبدأ تمريناً جديداً، ويبقى هذا التمرين في السجل." : "Commence un nouvel exercice. Celui-ci reste dans l'historique."}
+      </Text>
+    </View>
+  );
+}
 
 function ModeTab({ active, onPress, children }: { active: boolean; onPress: () => void; children: ReactNode }) {
   return (
@@ -1274,19 +1578,39 @@ function ImagePreviewList({
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const count = previews.length;
+  // Photo agrandie : l'élève garde sous les yeux la figure de son énoncé
+  // pendant qu'il lit la correction (la transcription n'en donne qu'un texte).
+  const [zoomed, setZoomed] = useState<number | null>(null);
   if (count === 0 && !ocrLoading) return null;
   return (
     <View className="mt-2 gap-2">
+      <Modal visible={zoomed !== null && !!previews[zoomed]} transparent animationType="fade" onRequestClose={() => setZoomed(null)}>
+        <Pressable
+          onPress={() => setZoomed(null)}
+          accessibilityLabel={ar ? "إغلاق" : "Fermer"}
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.85)", alignItems: "center", justifyContent: "center", padding: 12 }}
+        >
+          {zoomed !== null && previews[zoomed] ? (
+            <Image source={{ uri: previews[zoomed] }} style={{ width: "100%", height: "100%" }} resizeMode="contain" />
+          ) : null}
+        </Pressable>
+      </Modal>
       {count > 0 ? (
         <View className="flex-row items-center justify-between gap-2">
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4 }}>
             {previews.map((src, i) => (
-              <View key={i} className="h-20 w-20 overflow-hidden rounded-2xl bg-white" style={shadowSoft}>
+              <Pressable
+                key={i}
+                onPress={() => setZoomed(i)}
+                accessibilityLabel={ar ? `تكبير الصورة ${i + 1}` : `Agrandir la photo ${i + 1}`}
+                className="h-20 w-20 overflow-hidden rounded-2xl bg-white"
+                style={shadowSoft}
+              >
                 <Image source={{ uri: src }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
                 <View className="absolute bottom-0.5 end-0.5 rounded px-1" style={{ backgroundColor: "rgba(0,0,0,0.6)" }}>
                   <Text className="text-[10px] font-bold text-white">{i + 1}</Text>
                 </View>
-              </View>
+              </Pressable>
             ))}
           </ScrollView>
           <Pressable
@@ -1335,60 +1659,5 @@ function UsageRow({ label, credits }: { label: string; credits: number }) {
       <Text numberOfLines={1} className="flex-1 text-xs text-ink">{label}</Text>
       <Text className="min-w-[80px] text-end text-[12px] font-bold text-brand">{creditLabel(credits, locale === "ar")}</Text>
     </View>
-  );
-}
-
-/** Liste des chapitres (le <select> du site). */
-function ChapterPicker({
-  visible,
-  selected,
-  onSelect,
-  onClose,
-}: {
-  visible: boolean;
-  selected: string;
-  onSelect: (id: string) => void;
-  onClose: () => void;
-}) {
-  const insets = useSafeAreaInsets();
-  const { t } = useTranslation();
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable className="flex-1" style={{ backgroundColor: "rgba(27,27,31,0.3)" }} onPress={onClose} />
-      <View className="max-h-[75%] rounded-t-[32px] bg-background" style={{ paddingBottom: insets.bottom + 12 }}>
-        <View className="flex-row items-center justify-between px-5 pb-2 pt-5">
-          <View className="flex-row items-center gap-2">
-            <BookBookmark size={20} weight="duotone" color={colors.brand} />
-            <Text className="text-lg font-bold text-ink">{t.home.fieldChapter}</Text>
-          </View>
-          <Pressable
-            onPress={onClose}
-            accessibilityLabel={t.common.close}
-            className="h-9 w-9 items-center justify-center rounded-full bg-white"
-            style={shadowSoft}
-          >
-            <X size={16} weight="bold" color={colors.muted} />
-          </Pressable>
-        </View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 8 }}>
-          {SUBJECT.chapters.map((c) => {
-            const active = c.id === selected;
-            return (
-              <Pressable
-                key={c.id}
-                onPress={() => onSelect(c.id)}
-                className="mb-1 flex-row items-center justify-between rounded-2xl px-4 py-3"
-                style={{ backgroundColor: active ? "rgba(194,65,12,0.1)" : "transparent" }}
-              >
-                <Text className={`text-[15px] ${active ? "font-bold text-brand" : "text-ink"}`}>
-                  {t.chapters[c.id as keyof typeof t.chapters] || c.name}
-                </Text>
-                {active ? <Check size={18} weight="bold" color={colors.brand} /> : null}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-    </Modal>
   );
 }

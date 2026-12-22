@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { WebView } from "react-native-webview";
+import { router } from "expo-router";
 import { sanitizeLatex, KATEX_MACROS } from "@/lib/latex-sanitize";
 import { protectMath, MATH_TOKEN_PREFIX, MATH_TOKEN_SUFFIX } from "@/lib/mathSegments";
 import { API_URL } from "@/lib/config";
+import { estLienExterne, idRappel } from "@/lib/externalLink";
 
 /**
  * Rend un Markdown contenant du LaTeX ($...$ et $$...$$) dans un WebView avec
@@ -41,6 +43,18 @@ export function MathMarkdown({ markdown }: { markdown: string }) {
         javaScriptEnabled
         domStorageEnabled
         style={{ backgroundColor: "transparent" }}
+        // « voir le rappel » : la fiche s'ouvre dans l'appli. Tout autre lien
+        // tapé dans la correction : navigateur, pas le petit cadre.
+        onShouldStartLoadWithRequest={(req) => {
+          if (!estLienExterne(req.url, API_URL)) return true;
+          const rappel = idRappel(req.url, API_URL);
+          if (rappel) {
+            router.push({ pathname: "/rappel/[id]", params: { id: rappel } });
+            return false;
+          }
+          void Linking.openURL(req.url);
+          return false;
+        }}
         onMessage={(e) => {
           const n = Number(e.nativeEvent.data);
           if (!Number.isNaN(n) && n > 0) setHeight(Math.ceil(n) + 4);

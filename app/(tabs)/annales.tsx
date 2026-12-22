@@ -2,8 +2,10 @@
  * « Mes annales » (mobile) : même parcours que la page /bac du site (BacClient.tsx).
  *
  *   1. Série (C / D) : demandée une seule fois, enregistrée dans le profil.
- *   2. Recherche écrite dans les annales (BacSearch), ou parcours par année
- *      et session (BacBrowse).
+ *   2. Recherche écrite dans les annales (BacSearch), ou parcours par
+ *      matière, année et session (AnnalesBrowser : maths avec BacBrowse,
+ *      physique-chimie et SVT en PDF avec BacBrowsePc). Les énoncés d'annales
+ *      retapés en KaTeX ne sont plus montrés : le sujet s'ouvre en PDF.
  *   3. Photo → texte (/api/ocr), modifiable ; ou texte collé.
  *   4. Résultat (/api/bac/analyze, gratuit, sans IA) :
  *        - sujet du bac reconnu → sa correction validée ;
@@ -36,15 +38,21 @@ import {
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, I18nManager, Platform, Pressable, View } from "react-native";
 
-import { BacBrowse } from "@/components/BacBrowse";
+import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
+import { AnnalesBrowser } from "@/components/AnnalesBrowser";
 import { BacSearch } from "@/components/BacSearch";
 import { ChapterView, sessionLabel, type ChapterNotion } from "@/components/ChapterView";
 import { MathMarkdown } from "@/components/MathMarkdown";
+import { NoCreditsHelp } from "@/components/NoCreditsHelp";
 import { TabScreen } from "@/components/TabScreen";
 import { BrandGradient, Surface, Text, TextInput } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { mathSujetLocal, pdfLinks } from "@/lib/annaleSujets";
 import { setPending } from "@/lib/exerciseStore";
+import { subjectForHints } from "@/lib/subjects";
 import { useTranslation } from "@/lib/i18n";
+import { isNoCreditsError } from "@/lib/noCredits";
+import { useCanBuyCredits } from "@/lib/storePolicy";
 import { colors, shadowSoft } from "@/lib/theme";
 import { useSession } from "@/lib/useSession";
 
@@ -59,8 +67,9 @@ type AnalyzeResult = {
     annee: number;
     session: string;
     exercice_numero: string | number;
-    enonce: string;
     correction: string | null;
+    sujets_pdf?: unknown;
+    corriges_pdf?: unknown;
   } | null;
   notions?: ChapterNotion[];
   other_notions?: { notion_id: string; label: string }[];
@@ -88,12 +97,16 @@ export default function Annales() {
   const [focused, setFocused] = useState(false);
   const [busy, setBusy] = useState<null | "ocr" | "analyze" | "filiere">(null);
   const [error, setError] = useState<string | null>(null);
+  // Élève sans crédit : message clair (Parrainage, WhatsApp) au lieu du « Recharge pour continuer » du serveur.
+  const [noCredits, setNoCredits] = useState(false);
+  const canBuy = useCanBuyCredits();
   const [result, setResult] = useState<AnalyzeResult | null>(null);
   const [showCorrection, setShowCorrection] = useState(false);
 
   async function saveFiliere(f: Filiere) {
     setBusy("filiere");
     setError(null);
+    setNoCredits(false);
     try {
       await api.post("/api/profile/filiere", { bac_filiere: f });
       setFiliereLocal(f);
@@ -110,11 +123,13 @@ export default function Annales() {
 
   async function analyze(t: string = text) {
     if (t.trim().length < 10) {
+      setNoCredits(false);
       setError(ar ? "اكتب أو صوّر نص التمرين كاملاً." : "Écris ou photographie l'énoncé complet de l'exercice.");
       return;
     }
     setBusy("analyze");
     setError(null);
+    setNoCredits(false);
     setShowCorrection(false);
     try {
       setResult(await api.post<AnalyzeResult>("/api/bac/analyze", { text: t, filiere }));
@@ -124,6 +139,7 @@ export default function Annales() {
         setNeedFiliere(true);
         return;
       }
+      setNoCredits(isNoCreditsError(e));
       setError(e instanceof ApiError ? e.message : ar ? "حدث خطأ، أعد المحاولة." : "Erreur, réessaie.");
     } finally {
       setBusy(null);
@@ -132,6 +148,7 @@ export default function Annales() {
 
   async function pick(source: "camera" | "library") {
     setError(null);
+    setNoCredits(false);
     if (Platform.OS !== "web") {
       const perm =
         source === "camera"
@@ -164,6 +181,7 @@ export default function Annales() {
       read = out.text || "";
       setText(read);
     } catch (e) {
+      setNoCredits(isNoCreditsError(e));
       setError(e instanceof ApiError ? e.message : ar ? "تعذّرت قراءة الصورة." : "Lecture de la photo impossible.");
     } finally {
       setBusy(null);
@@ -172,7 +190,7 @@ export default function Annales() {
   }
 
   function goToHints() {
-    setPending({ exercise: text, subjectId: result?.matiere_id === "math" ? "math" : undefined });
+    setPending({ exercise: text, subjectId: subjectForHints(result?.matiere_id, result?.chapitre) });
     router.navigate("/(tabs)/home");
   }
 
@@ -262,8 +280,8 @@ export default function Annales() {
       {/* Recherche */}
       <BacSearch filiere={filiere} />
 
-      {/* Parcourir : année → session → exercice */}
-      <BacBrowse filiere={filiere} />
+      {/* Parcourir : matière (maths / physique-chimie) → année → session */}
+      <AnnalesBrowser filiere={filiere} />
 
       {/* Photo / énoncé */}
       <Surface className="mt-4 p-4">
@@ -332,7 +350,9 @@ export default function Annales() {
             </BrandGradient>
           </Pressable>
         </View>
-        {error ? (
+        {error && noCredits && !canBuy ? (
+          <NoCreditsHelp className="mt-3" />
+        ) : error ? (
           <View className="mt-3">
             <ErrorNote message={error} />
           </View>
@@ -403,7 +423,23 @@ export default function Annales() {
                       </Text>
                     </View>
                   </View>
-                  {result.exercise.correction ? (
+                  {(() => {
+                    const ex = result.exercise!;
+                    const sent = pdfLinks(ex.sujets_pdf);
+                    const local = sent.length === 0 && result.matiere_id === "math" ? mathSujetLocal(filiere, ex.annee, ex.session) : null;
+                    const sujets = local ? [local] : sent;
+                    const corriges = pdfLinks(ex.corriges_pdf);
+                    return sujets.length + corriges.length > 0 ? (
+                      <View className="mt-4 flex-row flex-wrap gap-2">
+                        <AnnalePdfLinks
+                          sujets={sujets}
+                          corriges={corriges}
+                          title={`Bac ${filiere} ${ex.annee} ${/compl/i.test(ex.session) ? "SC" : "SN"}`}
+                        />
+                      </View>
+                    ) : null;
+                  })()}
+                  {result.exercise.correction && result.matiere_id !== "svt" ? (
                     <>
                       <Pressable
                         onPress={() => setShowCorrection((v) => !v)}
@@ -421,7 +457,7 @@ export default function Annales() {
                         </View>
                       ) : null}
                     </>
-                  ) : (
+                  ) : pdfLinks(result.exercise.corriges_pdf).length > 0 ? null : (
                     <View className="mt-3 flex-row items-center gap-1.5">
                       <Hourglass size={16} color={colors.muted} />
                       <Text className="text-sm text-muted">{ar ? "التصحيح قادم قريباً." : "Correction bientôt."}</Text>
@@ -436,7 +472,7 @@ export default function Annales() {
                     <ChartBar size={20} weight="duotone" color={colors.brand} />
                     <Text className="text-lg font-bold text-ink">{ar ? "في الباكالوريا" : "Au bac"}</Text>
                   </View>
-                  <ChapterView notions={result.notions!} />
+                  <ChapterView notions={result.notions!} filiere={filiere} matiereId={result.matiere_id} />
                 </View>
               ) : null}
 

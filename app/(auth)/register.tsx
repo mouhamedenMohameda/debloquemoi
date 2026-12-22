@@ -7,6 +7,7 @@ import { AuthShell } from "@/components/ui/AuthShell";
 import { WhatsAppButton } from "@/components/ui/WhatsAppButton";
 import { whatsappContactUrl } from "@/lib/contact";
 import { useTranslation } from "@/lib/i18n";
+import { formatWhatsapp, normalizeWhatsapp } from "@/lib/phone";
 import { colors } from "@/lib/theme";
 
 /**
@@ -22,14 +23,15 @@ export default function RequestAccount() {
   const [error, setError] = useState<string | null>(null);
 
   function onSend() {
-    const digits = phone.replace(/\D/g, "");
-    if (digits.length < 8 || digits.length > 15) {
+    // 8 chiffres, +222…, 00222…, chiffres arabes : tout est accepté et envoyé sous une seule forme.
+    const canonical = normalizeWhatsapp(phone);
+    if (!canonical) {
       setError(ar ? "اكتب رقم واتساب صحيحا." : "Écris un numéro WhatsApp valide.");
       return;
     }
     setError(null);
     const n = name.trim();
-    const p = phone.trim();
+    const p = formatWhatsapp(canonical);
     const lines = ar
       ? ["السلام عليكم، أريد حسابا في BacUp.", n && `الاسم : ${n}`, `واتساب : ${p}`, filiere && `الشعبة : ${filiere}`]
       : ["Bonjour, je voudrais un compte BacUp.", n && `Nom : ${n}`, `WhatsApp : ${p}`, filiere && `Série : ${filiere}`];

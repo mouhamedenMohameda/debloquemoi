@@ -1,13 +1,14 @@
 /**
  * Lecteur PDF de la Bibliothèque : le fichier vient directement de sa source
- * (rien n'est copié chez BacUp) et le nom de la source reste affiché en haut.
+ * (rien n'est copié chez BacUp ; le téléphone garde les PDF déjà ouverts,
+ * lib/pdfCache.ts, pour les relire sans réseau) et le nom de la source reste affiché en haut.
  *
  * iPhone : affichage natif du WebView. Android : pdf.js (voir lib/pdfViewer.ts).
  * Si le fichier ne s'affiche pas, l'élève peut l'ouvrir dans le navigateur.
  */
 import { ArrowClockwise, ArrowSquareOut, CaretLeft, CaretRight, WarningCircle } from "phosphor-react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
@@ -15,9 +16,13 @@ import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { Surface, Text } from "@/components/ui";
 import { useTranslation } from "@/lib/i18n";
 import { openResource } from "@/lib/openResource";
-import { isViewablePdfUrl, parsePdfViewerMessage, pdfOrigin, pdfViewerHtml } from "@/lib/pdfViewer";
+import { getPdf, pdfFileName } from "@/lib/pdfCache";
+import { pdfFs, readPdfBase64 } from "@/lib/pdfFs";
+import { isViewablePdfUrl, parsePdfViewerMessage, PDF_INLINE_MAX, pdfOrigin, pdfViewerHtml } from "@/lib/pdfViewer";
 import { colors, shadowSoft } from "@/lib/theme";
 
+/** Le PDF à montrer : la copie du téléphone, ou l'adresse en ligne (`uri` null). */
+type Doc = { uri: string | null; dir?: string; base64?: string | null };
 type State = { status: "loading"; percent: number | null } | { status: "ready" } | { status: "error" };
 
 function one(v: string | string[] | undefined): string {
@@ -25,10 +30,12 @@ function one(v: string | string[] | undefined): string {
 }
 
 export default function PdfScreen() {
-  const params = useLocalSearchParams<{ url: string; title: string; source: string }>();
+  const params = useLocalSearchParams<{ url: string; title: string; source: string; version?: string; bytes?: string }>();
   const url = one(params.url);
   const title = one(params.title);
   const source = one(params.source);
+  const version = one(params.version) || undefined;
+  const bytes = Number(one(params.bytes)) || undefined;
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const insets = useSafeAreaInsets();
@@ -39,7 +46,36 @@ export default function PdfScreen() {
   const shown = useRef(false);
   const valid = isViewablePdfUrl(url);
   const android = Platform.OS === "android";
-  const html = useMemo(() => (valid && android ? pdfViewerHtml(url, colors.background) : ""), [valid, android, url]);
+  const [doc, setDoc] = useState<Doc | null>(null);
+
+  // La copie du téléphone, téléchargée si besoin. Au moindre souci, lecture en ligne comme avant.
+  useEffect(() => {
+    if (!valid) return;
+    let alive = true;
+    setDoc(null);
+    (async (): Promise<Doc> => {
+      const fs = pdfFs();
+      if (!fs || (android && (bytes ?? 0) > PDF_INLINE_MAX)) return { uri: null };
+      // « Réessayer » : la copie est peut-être abîmée, on la retélécharge.
+      if (attempt > 0) await fs.remove(fs.dir + pdfFileName({ url, version })).catch(() => undefined);
+      const uri = await getPdf(fs, { url, version, bytes }, (done, total) => {
+        if (alive) setState({ status: "loading", percent: total > 0 ? Math.round((100 * done) / total) : null });
+      });
+      if (!uri || !android) return { uri, dir: fs.dir };
+      if (((await fs.size(uri)) ?? 0) > PDF_INLINE_MAX) return { uri: null };
+      return { uri, base64: await readPdfBase64(uri) };
+    })()
+      .catch((): Doc => ({ uri: null }))
+      .then((d) => alive && setDoc(d));
+    return () => {
+      alive = false;
+    };
+  }, [valid, android, url, version, bytes, attempt]);
+
+  const html = useMemo(
+    () => (valid && android && doc ? pdfViewerHtml(url, colors.background, doc.base64 ?? null) : ""),
+    [valid, android, url, doc],
+  );
 
   function retry() {
     shown.current = false;
@@ -94,7 +130,7 @@ export default function PdfScreen() {
       </View>
 
       <View className="flex-1">
-        {valid && state.status !== "error" ? (
+        {valid && doc && state.status !== "error" ? (
           android ? (
             <WebView
               key={attempt}
@@ -110,8 +146,13 @@ export default function PdfScreen() {
           ) : (
             <WebView
               key={attempt}
-              source={{ uri: url }}
-              originWhitelist={["https://*"]}
+              source={{ uri: doc.uri ?? url }}
+              originWhitelist={["https://*", "file://*"]}
+              allowingReadAccessToURL={doc.dir}
+              // Sans cette valeur, la nouvelle architecture de React Native passe 0 :
+              // le défilement s'arrête dès qu'on lève le doigt (lent et saccadé).
+              // « normal » = l'élan de Safari.
+              decelerationRate="normal"
               onLoadEnd={() => {
                 shown.current = true;
                 setState((s) => (s.status === "error" ? s : { status: "ready" }));
@@ -127,7 +168,7 @@ export default function PdfScreen() {
               onHttpError={() => setState({ status: "error" })}
               onShouldStartLoadWithRequest={(req) => {
                 // Un lien dans le PDF part dans le navigateur, le lecteur garde le fichier.
-                if (!shown.current || req.url === url || req.url === "about:blank") return true;
+                if (!shown.current || req.url === (doc.uri ?? url) || req.url === "about:blank") return true;
                 if (/^https?:\/\//i.test(req.url)) void openResource(req.url);
                 return false;
               }}

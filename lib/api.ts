@@ -52,6 +52,8 @@ async function request<T>(
   path: string,
   body?: unknown,
   extraHeaders?: Record<string, string>,
+  /** Rempli avec la réponse : 304 (inchangé) et ETag, pour les caches locaux. */
+  meta?: { status?: number; etag?: string | null },
 ): Promise<T> {
   const token = await loadToken();
   const headers: Record<string, string> = {
@@ -84,6 +86,12 @@ async function request<T>(
     const msg = e instanceof Error ? e.message : "Erreur réseau.";
     console.warn(`[api] fetch failed ${method} ${url}:`, msg);
     throw new ApiError(0, `Erreur réseau : ${msg}`, null);
+  }
+
+  if (meta) {
+    meta.status = res.status;
+    meta.etag = res.headers.get("etag");
+    if (res.status === 304) return undefined as T;
   }
 
   const text = await res.text();
@@ -157,6 +165,12 @@ export const authApi = {
 /** Client pour Bac/app (Next.js) : features AI hint/ocr/exercises. */
 export const api = {
   get: <T>(path: string) => request<T>(API_URL, "GET", path),
+  /** `data` absent : la version `etag` déjà sur le téléphone est la bonne (rien n'a été téléchargé). */
+  getIfChanged: async <T>(path: string, etag: string | null): Promise<{ data?: T; etag: string | null }> => {
+    const meta: { status?: number; etag?: string | null } = {};
+    const data = await request<T>(API_URL, "GET", path, undefined, etag ? { "If-None-Match": etag } : {}, meta);
+    return meta.status === 304 ? { etag } : { data, etag: meta.etag ?? null };
+  },
   post: <T>(path: string, body?: unknown) =>
     request<T>(API_URL, "POST", path, body),
   put: <T>(path: string, body?: unknown) =>
