@@ -4,6 +4,14 @@ Procédure pour builder un IPA (iOS) / AAB (Android) **sans Xcode local**, via
 EAS Build (cloud Expo). Le compte Apple Developer du projet est sur
 `mohameda.mouhameden@gmail.com`.
 
+## Xcode utilisé par EAS
+
+`eas.json` ne fixe pas d'image : EAS prend l'image qui va avec la version
+d'Expo. Avec Expo SDK 58, c'est Xcode 27.1 (SDK iOS 27), qu'Apple exige à
+partir d'avril 2027 (avertissement ITMS-90725). Ne pas fixer une image Xcode 27
+sur une version d'Expo plus ancienne que la 58 : l'appli ne se lancerait pas
+sur iOS 27 (cycle de vie UIScene requis).
+
 ## 1. Pré-requis (à faire une fois)
 
 ```bash

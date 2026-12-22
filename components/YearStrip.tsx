@@ -3,7 +3,7 @@
  * de 25 pastilles : l'écran reste court et ce qui s'ouvre apparaît juste dessous.
  */
 import { useEffect, useRef } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
 
 import { Text } from "@/components/ui";
 import { colors } from "@/lib/theme";
@@ -17,7 +17,7 @@ export function YearStrip({
   selected: number | null;
   onPick: (year: number) => void;
 }) {
-  const ref = useRef<ScrollView>(null);
+  const ref = useRef<ScrollViewInstance>(null);
   const xs = useRef<Record<number, number>>({});
 
   // Garde l'année choisie visible (ex. après un changement de matière).
