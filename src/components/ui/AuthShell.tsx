@@ -19,7 +19,7 @@ export function AuthShell({
   footer?: { text?: string; href: string; label: string };
 }) {
   return (
-    <div className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden px-4 py-10">
+    <div className="relative flex min-h-[100dvh] items-center justify-center overflow-clip px-4 py-10">
       {/* Orbes décoratives */}
       <div aria-hidden className="pointer-events-none absolute -top-24 -start-20 h-72 w-72 rounded-full bg-brand/20 blur-3xl" />
       <div aria-hidden className="pointer-events-none absolute -bottom-24 -end-16 h-80 w-80 rounded-full bg-brand-2/20 blur-3xl" />
