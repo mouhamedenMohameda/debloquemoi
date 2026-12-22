@@ -4,12 +4,15 @@ import Link from "next/link";
 import {
   AuthApiError,
   adminListTopups,
+  adminServices,
   adminStats,
   me,
   type AdminTopupRequest,
+  type AdminServices,
   type AdminStats,
 } from "@/lib/auth-api";
 import { getJwt } from "@/lib/session";
+import { ServicesCard } from "./ServicesCard";
 import { TopupRow } from "./TopupRow";
 
 export const metadata = {
@@ -62,16 +65,20 @@ export default async function AdminPage({
   let rows: AdminTopupRequest[] = [];
   let error: string | null = null;
   let stats: AdminStats | null = null;
+  let services: AdminServices | null = null;
   try {
-    const [r, statsRes] = await Promise.all([
+    const [r, statsRes, servicesRes] = await Promise.all([
       adminListTopups(jwt, currentTab),
       adminStats(jwt, "debloquemoi").catch((e) => {
         console.error("[adminStats error]", e);
         return null;
       }),
+      // Absent tant qu'auth-api n'est pas à jour : la page s'affiche sans.
+      adminServices(jwt).catch(() => null),
     ]);
     rows = r.requests;
     stats = statsRes;
+    services = servicesRes;
   } catch (e) {
     error = e instanceof AuthApiError ? e.message : "Erreur de chargement.";
   }
@@ -84,6 +91,8 @@ export default async function AdminPage({
       <p className="mt-1 text-sm text-slate-600">
         Valide ou rejette les demandes de top-up en attente.
       </p>
+
+      {services && <ServicesCard data={services} />}
 
       {/* ── Cartes métriques financières ─────────────────────────────── */}
       {stats && (

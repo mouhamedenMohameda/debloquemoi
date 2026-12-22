@@ -1,0 +1,26 @@
+name: Surveillance
+
+# Depuis l'extérieur : couvre le cas où le serveur entier est éteint et ne peut
+# donc plus envoyer d'alerte lui-même. Si le site ne répond pas, ce contrôle
+# échoue et GitHub envoie un e-mail au propriétaire du dépôt.
+# Les autres pannes (IA, comptes) arrivent sur le téléphone : voir auth-api, surveillance.py.
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Le site répond
+        run: |
+          for essai in 1 2 3; do
+            curl -fsS --max-time 15 -o /dev/null https://bac.radar-mr.com/login && exit 0
+            sleep 40
+          done
+          echo "::error::BacUp ne répond pas depuis GitHub."
+          exit 1

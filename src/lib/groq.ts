@@ -1,5 +1,7 @@
 import Groq from "groq-sdk";
 
+import { createAiHealth } from "@/lib/ai-health";
+
 // Lazy : on n'instancie le client qu'au premier appel, pour éviter
 // que l'app crashe au chargement si la clé n'est pas (encore) fournie.
 let _client: Groq | null = null;
@@ -23,6 +25,24 @@ export const DEFAULT_MODEL = "openai/gpt-oss-120b";
 // remplacé par Qwen3.8-27B (multimodal). Surchargeable via GROQ_VISION_MODEL pour
 // changer de modèle sans redéployer le code.
 export const VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
+
+// Partagé par toutes les routes, même si Next charge ce module plusieurs fois.
+const shared = globalThis as { __aiHealth?: ReturnType<typeof createAiHealth> };
+const health = (shared.__aiHealth ??= createAiHealth());
+
+/** État de l'IA pour /api/sante. */
+export function aiStatus() {
+  return health.status((kind) =>
+    client().chat.completions.create(
+      {
+        model: kind === "photo" ? VISION_MODEL : DEFAULT_MODEL,
+        messages: [{ role: "user", content: "Réponds OK." }],
+        max_completion_tokens: 16,
+      },
+      { timeout: 6_000, maxRetries: 0 },
+    ),
+  );
+}
 
 // Retire les blocs <think>...</think> émis par les modèles de raisonnement.
 function stripThinking(text: string): string {
@@ -66,12 +86,14 @@ export async function chat(
   opts: { model?: string; maxTokens?: number } = {},
 ): Promise<{ content: string; usage: Usage; finishReason?: string }> {
   const model = opts.model ?? DEFAULT_MODEL;
-  const completion = await client().chat.completions.create({
-    model,
-    messages,
-    temperature: 0.4,
-    max_completion_tokens: opts.maxTokens ?? DEFAULT_MAX_TOKENS,
-  });
+  const completion = await health.watch("texte", async () =>
+    client().chat.completions.create({
+      model,
+      messages,
+      temperature: 0.4,
+      max_completion_tokens: opts.maxTokens ?? DEFAULT_MAX_TOKENS,
+    }),
+  );
   const finishReason = completion.choices[0]?.finish_reason;
   if (finishReason === "length" && process.env.NODE_ENV !== "production") {
     console.warn(
@@ -90,7 +112,7 @@ export async function extractTextFromImage(
   imageDataUrl: string,
   opts: { maxTokens?: number } = {},
 ): Promise<{ text: string; usage: Usage }> {
-  const completion = await client().chat.completions.create({
+  const completion = await health.watch("photo", async () => client().chat.completions.create({
     model: VISION_MODEL,
     temperature: 0,
     // Un énoncé complet de bac en LaTeX dépasse parfois 800 tokens.
@@ -123,7 +145,7 @@ Transcris fidèlement le texte de l'image ci-dessous (énoncé d'un exercice de 
         ],
       },
     ],
-  });
+  }));
   return {
     text: stripThinking(completion.choices[0]?.message?.content ?? ""),
     usage: toUsage(completion.usage, VISION_MODEL),
