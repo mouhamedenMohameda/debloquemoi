@@ -95,6 +95,17 @@ jobs:
           node-version: 22
       - run: node --test src/lib/annales-pdf.test.ts
 
+  cache:
+    # Cache local et données économisées : compression, ETag / 304, mémoire du
+    # serveur, et service worker (public/sw.js).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test src/lib/http-cache.test.ts src/lib/sw.test.ts
+
   latex:
     # Test « rendu fidèle » : chaque formule des annales (rag-service) doit
     # sortir du nettoyeur LaTeX exactement comme elle y est entrée.

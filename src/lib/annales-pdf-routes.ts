@@ -10,7 +10,9 @@ import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 
 import { isAnnalePdfFile, type PdfMatiere } from "./annales-pdf";
+import { annalesResponse } from "./annales-reponses";
 import { browseAnnalesPdf, CatalogError, fetchAnnalePdf, type AnnalesPdfIndex } from "./catalog";
+import { CACHE_PDF, CACHE_PDF_VERSION } from "./http-cache";
 
 /** `load` : l'index à renvoyer (par défaut celui du rag-service). */
 export function annalesPdfIndexRoute(
@@ -23,7 +25,7 @@ export function annalesPdfIndexRoute(
       return NextResponse.json({ error: "Choisis ta série (C ou D)." }, { status: 400 });
     }
     try {
-      return NextResponse.json(await load(filiere));
+      return await annalesResponse(req, `${matiere}-${filiere}`, () => load(filiere));
     } catch (e) {
       console.error(`[bac/annales-${matiere}]`, e instanceof CatalogError ? `${e.status} ${e.message}` : e);
       return NextResponse.json({ error: "Service indisponible, réessaie dans un instant." }, { status: 502 });
@@ -31,23 +33,44 @@ export function annalesPdfIndexRoute(
   };
 }
 
+/** En-têtes de l'élève transmis au rag-service : version déjà gardée, reprise d'un téléchargement. */
+const ALLER = ["if-none-match", "range", "if-range"];
+/** En-têtes du rag-service rendus à l'élève. */
+const RETOUR = ["etag", "last-modified", "accept-ranges", "content-range", "content-length"];
+
+function pick(from: Headers, names: string[]): Record<string, string> {
+  return Object.fromEntries(names.flatMap((n) => (from.has(n) ? [[n, from.get(n)!]] : [])));
+}
+
+/** « ?v= » est la version actuelle du fichier : l'appareil peut le garder sans jamais redemander. */
+function isCurrentVersion(req: Request, etag: string | null): boolean {
+  const v = new URL(req.url).searchParams.get("v");
+  return !!v && etag?.replace(/^W\//, "") === `"${v}"`;
+}
+
 export function annalesPdfFileRoute(matiere: PdfMatiere) {
-  return async function GET(_req: Request, ctx: { params: Promise<{ file: string }> }) {
+  return async function GET(req: Request, ctx: { params: Promise<{ file: string }> }) {
     const { file } = await ctx.params;
     if (!isAnnalePdfFile(matiere, file)) {
       return NextResponse.json({ error: "Annale introuvable." }, { status: 404 });
     }
     try {
-      const res = await fetchAnnalePdf(matiere, file);
+      const res = await fetchAnnalePdf(matiere, file, pick(req.headers, ALLER));
       if (res.status === 404) return NextResponse.json({ error: "Annale introuvable." }, { status: 404 });
+      const cache = {
+        "Cache-Control": isCurrentVersion(req, res.headers.get("etag")) ? CACHE_PDF_VERSION : CACHE_PDF,
+      };
+      if (res.status === 304) return new Response(null, { status: 304, headers: { ...pick(res.headers, ["etag"]), ...cache } });
+      if (res.status === 416) return new Response(null, { status: 416, headers: pick(res.headers, ["content-range"]) });
       if (!res.ok || !res.body) throw new CatalogError(res.status, res.statusText);
       return new Response(res.body, {
+        status: res.status, // 200, ou 206 pour une partie du fichier
         headers: {
           "Content-Type": "application/pdf",
           "Content-Disposition": `inline; filename="${file}"`,
-          "Cache-Control": "public, max-age=86400",
           "X-Content-Type-Options": "nosniff",
-          ...(res.headers.get("content-length") ? { "Content-Length": res.headers.get("content-length")! } : {}),
+          ...pick(res.headers, RETOUR),
+          ...cache,
         },
       });
     } catch (e) {

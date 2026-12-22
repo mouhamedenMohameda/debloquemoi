@@ -20,7 +20,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     res = await fetch(path, {
       ...init,
       credentials: "same-origin",
-      cache: "no-store",
+      // Lecture : la copie gardée par le navigateur sert si le serveur répond
+      // « inchangé » (304). Écriture : jamais de cache.
+      cache: init?.method ? "no-store" : "no-cache",
       headers: { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}) },
     });
   } catch (e) {

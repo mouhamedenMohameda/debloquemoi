@@ -9,6 +9,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 
+import { annalesResponse } from "@/lib/annales-reponses";
 import { yearForStudents } from "@/lib/annales-sujets";
 import { browseAnnales, CatalogError } from "@/lib/catalog";
 
@@ -29,8 +30,9 @@ export async function GET(req: NextRequest) {
     }
   }
   try {
-    const out = annee === undefined ? await browseAnnales(filiere) : await yearForStudents(await browseAnnales(filiere, annee));
-    return NextResponse.json(out);
+    return await annalesResponse(req, `annales-${filiere}-${annee ?? "index"}`, async () =>
+      annee === undefined ? browseAnnales(filiere) : yearForStudents(await browseAnnales(filiere, annee)),
+    );
   } catch (e) {
     console.error("[bac/annales]", e instanceof CatalogError ? `${e.status} ${e.message}` : e);
     return NextResponse.json({ error: "Service indisponible, réessaie dans un instant." }, { status: 502 });

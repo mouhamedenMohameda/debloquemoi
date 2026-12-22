@@ -10,6 +10,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { AuthApiError, historyImport, historyList } from "@/lib/auth-api";
+import { CACHE_COMPTE, cachedJson } from "@/lib/http-cache";
 import { getJwt } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -20,11 +21,12 @@ function fail(e: unknown) {
   return NextResponse.json({ error }, { status });
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const jwt = await getJwt();
   if (!jwt) return NextResponse.json({ error: "Connecte-toi pour continuer." }, { status: 401 });
   try {
-    return NextResponse.json(await historyList(jwt));
+    // Inchangé depuis la dernière visite : 304, rien à retélécharger.
+    return await cachedJson(req, await historyList(jwt), CACHE_COMPTE);
   } catch (e) {
     return fail(e);
   }
