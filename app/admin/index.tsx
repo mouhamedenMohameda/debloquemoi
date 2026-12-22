@@ -4,9 +4,10 @@ import { useCallback, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { AdminCard, AdminScreen, Notice } from "@/components/admin/AdminUi";
+import { ServicesCard } from "@/components/admin/ServicesCard";
 import { Text } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { adminApi, fmtMru, type AdminStats } from "@/lib/admin";
+import { adminApi, fmtMru, type AdminServices, type AdminStats } from "@/lib/admin";
 import { colors } from "@/lib/theme";
 
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint: string; tone: string }) {
@@ -42,6 +43,7 @@ function Entry({ icon, title, subtitle, onPress }: { icon: ReactNode; title: str
 export default function AdminHome() {
   const router = useRouter();
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [services, setServices] = useState<AdminServices | null>(null);
   const [pending, setPending] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -49,7 +51,13 @@ export default function AdminHome() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [s, p] = await Promise.all([adminApi.stats(), adminApi.topups("pending")]);
+      const [s, p, sv] = await Promise.all([
+        adminApi.stats(),
+        adminApi.topups("pending"),
+        // Absent tant que le serveur n'est pas à jour : l'écran s'affiche sans.
+        adminApi.services().catch(() => null),
+      ]);
+      setServices(sv);
       setStats(s);
       setPending(p.requests.length);
     } catch (e) {
@@ -68,6 +76,8 @@ export default function AdminHome() {
   return (
     <AdminScreen title="Espace admin" refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }}>
       {error ? <Notice ok={false} text={error} /> : null}
+
+      {services ? <ServicesCard data={services} /> : null}
 
       <Entry
         icon={<Receipt size={22} color={colors.brand} weight="duotone" />}

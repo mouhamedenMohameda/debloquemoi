@@ -1,5 +1,6 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { authApi, onUnauthenticated } from "./api";
+import { disableAlerts } from "./alerts";
 import { clearToken, loadToken, loadUser, saveToken, saveUser } from "./auth";
 import { refreshSession } from "./sessionRefresh";
 
@@ -92,6 +93,15 @@ function useSessionState() {
     return r.user;
   }, []);
 
+  /** Session reçue après l'inscription par WhatsApp. */
+  const enter = useCallback(
+    async (token: string) => {
+      await saveToken(token);
+      await refresh();
+    },
+    [refresh],
+  );
+
   const changePassword = useCallback(
     async (body: { current_password: string; new_password: string }) => {
       await authApi.post("/api/auth/change-password", body);
@@ -101,6 +111,8 @@ function useSessionState() {
   );
 
   const logout = useCallback(async () => {
+    // Un téléphone déconnecté ne reçoit plus les alertes de l'admin (3 s au plus, même sans réseau).
+    await Promise.race([disableAlerts().catch(() => undefined), new Promise((r) => setTimeout(r, 3_000))]);
     await clearToken();
     setUser(null);
   }, []);
@@ -110,7 +122,7 @@ function useSessionState() {
     setUser((u) => (u ? { ...u, dm_credits: credits } : u));
   }, []);
 
-  return { user, loading, login, changePassword, logout, refresh, setCredits };
+  return { user, loading, login, enter, changePassword, logout, refresh, setCredits };
 }
 
 type SessionValue = ReturnType<typeof useSessionState>;

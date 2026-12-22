@@ -14,6 +14,11 @@ export type AdminStats = {
   margin_multiplier: number;
 };
 
+export type AdminServices = {
+  services: { name: string; label: string; ok: boolean; checked_at: string | null }[];
+  incidents: { id: number; label: string; detail: string; started_at: string; ended_at: string | null }[];
+};
+
 export type TopupStatus = "pending" | "approved" | "rejected";
 export type TopupFilter = TopupStatus | "all";
 
@@ -47,6 +52,10 @@ export type TempPassword = { user_id: number; login: string | null; temp_passwor
 
 export const adminApi = {
   stats: () => authApi.get<AdminStats>("/api/admin/stats?app_id=debloquemoi"),
+
+  services: () => authApi.get<AdminServices>("/api/admin/services"),
+
+  pushTest: () => authApi.post<{ ok: boolean }>("/api/admin/push-test"),
 
   topups: (status: TopupFilter) =>
     authApi.get<{ requests: AdminTopup[] }>(`/api/admin/credit-topups?status=${encodeURIComponent(status)}`),
