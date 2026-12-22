@@ -12,12 +12,12 @@ export const metadata: Metadata = {
   description: "Quelles données BacUp collecte, pourquoi, et comment supprimer ton compte.",
 };
 
-const UPDATED = "14 décembre 2026";
-const UPDATED_AR = "14 ديسمبر 2026";
+const UPDATED = "22 décembre 2026";
+const UPDATED_AR = "22 ديسمبر 2026";
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-6">
+    <section id={id} className="mt-6 scroll-mt-6">
       <h2 className="text-base font-bold text-ink">{title}</h2>
       <div className="mt-2 space-y-2 text-sm leading-6 text-muted">{children}</div>
     </section>
@@ -27,6 +27,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function PrivacyPage() {
   const contactFr = whatsappContactUrl("Bonjour, j'ai une question sur mes données BacUp.");
   const contactAr = whatsappContactUrl("السلام عليكم، لدي سؤال حول بياناتي في BacUp.");
+
+  const deleteFr = whatsappContactUrl("Bonjour, je veux supprimer mon compte BacUp et mes données.");
+  const deleteAr = whatsappContactUrl("السلام عليكم، أريد حذف حسابي في BacUp وبياناتي.");
 
   return (
     <main className="app-bg min-h-[100dvh] px-5 py-10 text-ink">
@@ -57,23 +60,29 @@ export default function PrivacyPage() {
         <Section title="Traitement des exercices par l'intelligence artificielle">
           <p>
             Les exercices que tu envoies sont transmis au service Groq (États-Unis), qui fait tourner les modèles
-            d&apos;intelligence artificielle produisant la lecture des photos, les indices et les corrections. Ils ne sont
-            envoyés que pour répondre à ta demande.
+            d&apos;intelligence artificielle produisant la lecture des photos, les indices et les corrections. Le texte de l&apos;exercice peut aussi être transmis à
+            OpenAI (États-Unis) pour retrouver les passages de cours et les exercices proches. Ils ne sont envoyés que
+            pour répondre à ta demande.
           </p>
         </Section>
 
         <Section title="Conservation">
           <p>
-            Tes données de compte sont gardées tant que ton compte existe. Dans l&apos;application, l&apos;historique de tes
-            exercices reste sur ton téléphone.
+            Tes données de compte sont gardées tant que ton compte existe. L&apos;historique de tes exercices est
+            enregistré sur ton téléphone et dans ton compte, pour que tu le retrouves sur tes autres appareils ; tu peux
+            effacer chaque exercice de l&apos;historique.
           </p>
         </Section>
 
-        <Section title="Supprimer ton compte">
+        <Section id="supprimer-compte" title="Supprimer ton compte BacUp">
           <p>
             Dans l&apos;application : onglet Compte, puis « Supprimer mon compte ». Ton compte, tes crédits, tes demandes de
-            recharge et leurs captures, et tes données de parrainage sont effacés définitivement. Tu peux aussi le
-            demander sur WhatsApp.
+            recharge et leurs captures, ton historique d&apos;exercices et tes données de parrainage sont effacés
+            définitivement. Sans l&apos;application, demande la suppression{" "}
+            <a href={deleteFr} className="font-semibold text-brand underline">
+              sur WhatsApp
+            </a>{" "}
+            depuis le numéro de ton compte.
           </p>
         </Section>
 
@@ -114,18 +123,23 @@ export default function PrivacyPage() {
         <Section title="معالجة التمارين بالذكاء الاصطناعي">
           <p>
             تُرسل التمارين إلى خدمة Groq (الولايات المتحدة) التي تشغّل نماذج الذكاء الاصطناعي لقراءة الصور وإنتاج
-            التلميحات والتصحيحات، ولا تُرسل إلا للرد على طلبك.
+            التلميحات والتصحيحات. وقد يُرسل نص التمرين أيضا إلى OpenAI (الولايات المتحدة) للعثور على الدروس والتمارين
+            المشابهة. ولا تُرسل إلا للرد على طلبك.
           </p>
         </Section>
 
         <Section title="مدة الحفظ">
-          <p>نحتفظ ببيانات حسابك ما دام الحساب موجودا. في التطبيق، يبقى أرشيف تمارينك على هاتفك.</p>
+          <p>نحتفظ ببيانات حسابك ما دام الحساب موجودا. يُحفظ أرشيف تمارينك على هاتفك وفي حسابك لتجده على أجهزتك الأخرى، ويمكنك حذف أي تمرين منه.</p>
         </Section>
 
-        <Section title="حذف حسابك">
+        <Section id="supprimer-compte-ar" title="حذف حسابك في BacUp">
           <p>
-            في التطبيق : تبويب الحساب، ثم « حذف حسابي ». يُحذف حسابك ورصيدك وطلبات الشحن ولقطاتها وبيانات الإحالة نهائيا.
-            يمكنك أيضا طلب ذلك عبر واتساب.
+            في التطبيق : تبويب الحساب، ثم « حذف حسابي ». يُحذف حسابك ورصيدك وطلبات الشحن ولقطاتها وأرشيف تمارينك وبيانات الإحالة
+            نهائيا. وبدون التطبيق، اطلب الحذف{" "}
+            <a href={deleteAr} className="font-semibold text-brand underline">
+              عبر واتساب
+            </a>{" "}
+            من رقم حسابك.
           </p>
         </Section>
 
