@@ -104,7 +104,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test src/lib/http-cache.test.ts src/lib/sw.test.ts
+      - run: node --test src/lib/http-cache.test.ts src/lib/sw.test.ts src/lib/history-sync.test.ts src/lib/client-ip.test.ts src/lib/single-flight.test.ts src/lib/recent.test.ts src/lib/ai-error.test.ts
 
   latex:
     # Test « rendu fidèle » : chaque formule des annales (rag-service) doit

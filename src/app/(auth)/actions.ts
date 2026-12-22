@@ -1,11 +1,13 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   AuthApiError,
   changePassword as apiChangePassword,
   login as apiLogin,
 } from "@/lib/auth-api";
+import { clientIp } from "@/lib/client-ip";
 import { clearSessionCookie, getJwt, setMustChangeCookie, setSessionCookie } from "@/lib/session";
 
 export type ActionResult =
@@ -20,7 +22,11 @@ export async function loginAction(formData: FormData): Promise<ActionResult> {
   }
   let mustChange = false;
   try {
-    const r = await apiLogin({ email, password });
+    const r = await apiLogin({
+      email,
+      password,
+      ip: clientIp((await headers()).get("x-forwarded-for")),
+    });
     await setSessionCookie(r.access_token);
     mustChange = !!r.user.must_change_password;
     await setMustChangeCookie(mustChange);

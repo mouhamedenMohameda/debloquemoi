@@ -1,8 +1,12 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 import { extractTextFromImage, VISION_MODEL } from "@/lib/groq";
-import { AuthApiError, dmCreditsConsume, dmCreditsRefund } from "@/lib/auth-api";
+import { aiError } from "@/lib/ai-error";
+import { AuthApiError, dmCreditsConsume, dmCreditsMe, dmCreditsRefund } from "@/lib/auth-api";
 import { CostBudget } from "@/lib/cost-budget";
+import { getLocaleServer } from "@/lib/i18n";
+import { createRecent } from "@/lib/recent";
 import { getSession } from "@/lib/session";
 import { layoutStatement } from "@/lib/sub-questions";
 
@@ -16,6 +20,15 @@ export const runtime = "nodejs";
 export const maxDuration = 30;
 
 type Body = { imageDataUrl: string };
+
+type Result = { status: number; body: Record<string, unknown> };
+
+/**
+ * Photo déjà lue pour cet élève il y a moins de 30 minutes. Quand la connexion
+ * coupe avant la réponse, l'élève renvoie la même photo : il reçoit le texte
+ * sans payer un deuxième crédit.
+ */
+const recentPhotos = createRecent<Result>({ ttlMs: 30 * 60_000, max: 1000, keep: (r) => r.status === 200 });
 
 export async function POST(req: NextRequest) {
   // ─── 1. Auth obligatoire ───────────────────────────────────────────────
@@ -53,39 +66,44 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const headerLocale = req.headers.get("x-locale");
+  const ar = headerLocale ? headerLocale === "ar" : (await getLocaleServer()) === "ar";
+  const key = `${session.user_id}:${createHash("sha256").update(imageDataUrl).digest("base64url")}`;
+  const { value, reused } = await recentPhotos(key, () => readPhoto(session.user_id, imageDataUrl, ar));
+  if (!reused) return NextResponse.json(value.body, { status: value.status });
+  console.info("[ocr] photo déjà lue : texte resservi, rien débité");
+  const credits = await dmCreditsMe(session.user_id).then((c) => c.credits, () => value.body.credits);
+  return NextResponse.json({ ...value.body, debited_credits: 0, credits });
+}
+
+async function readPhoto(userId: number, imageDataUrl: string, ar: boolean): Promise<Result> {
   // ─── 3. Un crédit = une photo, débité AVANT l'appel IA ───────────────
   let creditTx: number | null = null;
   let creditsLeft = 0;
   try {
     const c = await dmCreditsConsume({
-      user_id: session.user_id,
+      user_id: userId,
       external_ref: `ocr-${Date.now()}`,
       note: "OCR énoncé",
     });
     if (!c.consumed) {
-      return NextResponse.json(
-        { error: "Plus de crédits. Recharge pour continuer.", code: "no_credits", blocked: true, credits: c.credits },
-        { status: 402 },
-      );
+      return { status: 402, body: { error: "Plus de crédits. Recharge pour continuer.", code: "no_credits", blocked: true, credits: c.credits } };
     }
     creditTx = c.transaction_id;
     creditsLeft = c.credits;
   } catch (e) {
     if (e instanceof AuthApiError && e.status === 404) {
-      return NextResponse.json({ error: "Compte introuvable. Reconnecte-toi." }, { status: 401 });
+      return { status: 401, body: { error: "Compte introuvable. Reconnecte-toi." } };
     }
     console.error("[ocr] dmCreditsConsume error", e);
-    return NextResponse.json(
-      { error: "Service temporairement indisponible. Réessaie dans quelques instants." },
-      { status: 503 },
-    );
+    return { status: 503, body: { error: "Service temporairement indisponible. Réessaie dans quelques instants." } };
   }
   const refundCredit = async (why: string) => {
     if (creditTx == null) return;
     try {
-      creditsLeft = (await dmCreditsRefund({ user_id: session.user_id, transaction_id: creditTx, note: why })).credits;
+      creditsLeft = (await dmCreditsRefund({ user_id: userId, transaction_id: creditTx, note: why })).credits;
     } catch (e) {
-      console.error("[ocr] dmCreditsRefund FAILED — user_id=%s tx=%s", session.user_id, creditTx, e);
+      console.error("[ocr] dmCreditsRefund FAILED — user_id=%s tx=%s", userId, creditTx, e);
     }
   };
 
@@ -101,23 +119,21 @@ export async function POST(req: NextRequest) {
     budget.add(VISION_MODEL, usage.prompt, usage.completion);
   } catch (err) {
     await refundCredit("Échec de l'OCR");
-    const message = err instanceof Error ? err.message : "Erreur inconnue";
-    return NextResponse.json({ error: `Erreur Groq: ${message}` }, { status: 500 });
+    console.error("[ocr] IA", err);
+    const { status, ...message } = aiError(err, ar);
+    return { status, body: { ...message, credits: creditsLeft } };
   }
 
   if (text === "IMAGE_INVALIDE" || text.length < 5) {
     // Image inutilisable : le crédit est rendu.
     await refundCredit("Image illisible");
-    return NextResponse.json(
-      { error: "Énoncé illisible. Reprends la photo, bien cadrée et nette.", usage, credits: creditsLeft },
-      { status: 422 },
-    );
+    return { status: 422, body: { error: "Énoncé illisible. Reprends la photo, bien cadrée et nette.", usage, credits: creditsLeft } };
   }
   // Une question par paragraphe (« 1° a) », « b) »…), formules intactes.
   text = layoutStatement(text);
   console.info(`[ocr] coût fournisseur ${budget.spentMRU.toFixed(4)} MRU (budget ${budget.limitMRU.toFixed(4)}, sortie max ${maxTokens})`);
 
-  return NextResponse.json({
+  return { status: 200, body: {
     text,
     usage,
     debited_units: 0,
@@ -125,5 +141,5 @@ export async function POST(req: NextRequest) {
     free_hint_used: false,
     debited_credits: 1,
     credits: creditsLeft,
-  });
+  } };
 }

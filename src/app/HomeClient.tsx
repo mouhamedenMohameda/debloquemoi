@@ -460,6 +460,7 @@ export default function HomeClient({
       const setText = target === "correction" ? setCorrection : setExercise;
 
       setLoad(true);
+      let extracted = false;
       try {
         for (const dataUrl of pending) {
           try {
@@ -475,7 +476,7 @@ export default function HomeClient({
               // On stoppe le batch — les photos restantes restent en attente
               break;
             }
-            router.refresh();
+            extracted = true;
             setText((prev) =>
               prev.trim().length === 0
                 ? data.text
@@ -501,6 +502,8 @@ export default function HomeClient({
           }
         }
       } finally {
+        // Une fois pour toutes les photos : le solde affiché.
+        if (extracted) router.refresh();
         setLoad(false);
       }
     },
@@ -584,7 +587,8 @@ export default function HomeClient({
   // Revenir sur l'onglet (après avoir travaillé sur le téléphone) : on relit le compte.
   const refreshHistory = useCallback(async () => {
     if (!hydratedRef.current) return;
-    const fromServer = await historySync.refresh();
+    // Aller-retour rapide entre onglets : pas deux vérifications en 20 secondes.
+    const fromServer = await historySync.refresh(20_000);
     if (fromServer) setSavedSessions(fromServer);
   }, [historySync]);
 
@@ -731,6 +735,12 @@ export default function HomeClient({
     return () => window.removeEventListener("paste", onPaste);
   }, [queueImage]);
 
+  // Le solde affiché vient du serveur : on ne redemande la page que s'il a
+  // changé (« Corriger toutes les questions » : une fois, pas à chaque question).
+  function refreshIfDebited(data: { debited_credits?: unknown }) {
+    if (data.debited_credits !== 0) router.refresh();
+  }
+
   // Fan-out : un indice de niveau 1 (l'idée) pour CHAQUE sous-question détectée,
   // chacune dans son propre groupe ; l'élève monte ensuite niveau par niveau.
   async function askAllQuestions() {
@@ -775,7 +785,7 @@ export default function HomeClient({
           setError(locale === "ar" ? `خطأ في ${focusLabel} : ${data.error ?? "غير معروف"}` : `Erreur sur ${focusLabel} : ${data.error ?? "inconnue"}`);
           break;
         }
-        router.refresh();
+        refreshIfDebited(data);
         adoptSubject(data);
         const newHint: Hint = {
           level: FAN_LEVEL,
@@ -855,7 +865,7 @@ export default function HomeClient({
           if (data.code === "no_credits") setNoCredits(true);
           throw new Error(data.error ?? "Erreur");
         }
-        router.refresh();
+        refreshIfDebited(data);
         adoptSubject(data);
         const newHint: Hint = {
           level: 4,
@@ -913,7 +923,7 @@ export default function HomeClient({
         if (data.code === "no_credits") setNoCredits(true);
         throw new Error(data.error ?? "Erreur");
       }
-      router.refresh();
+      refreshIfDebited(data);
       adoptSubject(data);
 
       const newHint: Hint = {
