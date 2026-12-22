@@ -49,6 +49,7 @@ import {
   replaceSections,
   statementQuestions,
 } from "@/lib/sub-questions";
+import { aiError } from "@/lib/ai-error";
 import { newFlight, type Flight } from "@/lib/single-flight";
 import { logMatchEvent, resolveExercise, reuseMode } from "@/lib/exercise-match";
 import type { Usage } from "@/lib/groq";
@@ -814,8 +815,8 @@ async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
   } catch (err) {
     console.error("Groq error", err);
     await refundCredit("Échec de l'IA");
-    const message = err instanceof Error ? err.message : "Erreur inconnue";
-    return NextResponse.json({ error: `Erreur Groq: ${message}` }, { status: 500 });
+    const { status, ...message } = aiError(err, ar);
+    return NextResponse.json({ ...message, credits: creditsLeft }, { status });
   }
 
   // Réponse complète uniquement (une réponse tronquée ou incomplète serait
