@@ -40,6 +40,7 @@ export function tombeeOf(q: QuestionLike): BacTombee | null {
     serie: t.serie,
     exercice_numero: t.exercice_numero,
     donnees_identiques: t.donnees_identiques,
+    ...(t.exercice_titre ? { exercice_titre: t.exercice_titre } : {}),
   };
 }
 
@@ -68,12 +69,15 @@ export function badgeLine(t: BacTombee, pdf: SujetLink, ar = false): string {
   const q = t.key ? (ar ? `، السؤال ${t.key}` : `, question ${t.key}`) : "";
   const lien = link(pdf, ar);
   if (ar) {
-    const where = `باكالوريا ${t.annee} شعبة ${t.serie}، ${isCompl(t.session) ? "الدورة التكميلية" : "الدورة العادية"}، التمرين ${t.exercice_numero}${q}`;
+    const exo = t.exercice_titre ? t.exercice_titre : `التمرين ${t.exercice_numero}`;
+    const where = `باكالوريا ${t.annee} شعبة ${t.serie}، ${isCompl(t.session) ? "الدورة التكميلية" : "الدورة العادية"}، ${exo}${q}`;
     return t.donnees_identiques === false
       ? `> 📌 نفس سؤال ${where}، بمعطيات أخرى : الطريقة نفسها والنتيجة تتغير.${lien}`
       : `> 📌 سبق أن جاء هذا السؤال في ${where}.${lien}`;
   }
-  const where = `bac ${t.serie} ${t.annee}, session ${isCompl(t.session) ? "complémentaire" : "normale"}, exercice ${t.exercice_numero}${q}`;
+  // Sujets récents de SVT : « QROC », « Exercice 1 des compétences méthodologiques »…
+  const exo = t.exercice_titre ? t.exercice_titre : `exercice ${t.exercice_numero}`;
+  const where = `bac ${t.serie} ${t.annee}, session ${isCompl(t.session) ? "complémentaire" : "normale"}, ${exo}${q}`;
   return t.donnees_identiques === false
     ? `> 📌 Même question qu'au ${where}, avec d'autres données : la méthode est la même, le résultat change.${lien}`
     : `> 📌 Cette question est tombée au ${where}.${lien}`;

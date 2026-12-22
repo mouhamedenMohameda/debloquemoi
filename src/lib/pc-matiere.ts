@@ -86,7 +86,24 @@ export function pcSubjectFor(
 // l'exercice reconnu dans les annales, sinon de son texte. Un lien « Ce n'est
 // pas la bonne matière ? » sous la réponse permet de la forcer.
 
-export type AppSubject = "math" | "physique" | "chimie";
+export type AppSubject = "math" | "physique" | "chimie" | "svt";
+
+/** Marques propres à la SVT (génétique, reproduction, nerfs, immunité, régulation, géologie). */
+const SVT: RegExp[] = [
+  w(String.raw`\ball[èe]les?\b|\bg[ée]notypes?\b|\bph[ée]notypes?\b|\bh[ée]t[ée]rozygotes?\b|\bhomozygotes?\b|\bhybrides?\b`),
+  w(String.raw`\bcroisements?\b|\bdrosophiles?\b|\barbre\s+g[ée]n[ée]alogique\b|\bg[èe]nes?\s+(?:li[ée]s|ind[ée]pendants)\b|\bcaryotype\b|\bm[ée]iose\b|\bgam[èe]tes?\b`),
+  w(String.raw`\bovaires?\b|\bfollicules?\b|\bovulation\b|\but[ée]rus\b|\bendom[èe]tre\b|\bvoies\s+g[ée]nitales\b`),
+  w(String.raw`\btesticules?\b|\bspermato(?:zo[ïi]des?|g[ée]n[èe]se)\b|\bovocytes?\b|\bovules?\b|\bf[ée]cond(?:ation|[ée]e?s?)\b|\bnidation\b`),
+  w(String.raw`\bcycle\s+(?:sexuel|menstruel|ovarien|ut[ée]rin)\b|\b(?:œ|oe)stradiol\b|\bprogest[ée]rone\b|\btestost[ée]rone\b|\bhypophyse\b|\bhypothalamus\b|\bgonadostimulines?\b`),
+  w(String.raw`\bneurones?\b|\bsynapses?\b|\bpotentiel\s+(?:d['’]action|de\s+repos|post-?synaptique)\b`),
+  w(String.raw`\binflux\s+nerveux\b|\bmessage\s+nerveux\b`),
+  w(String.raw`\bfibres?\s+nerveuses?\b|\bnerfs?\b|\bmoelle\s+[ée]pini[èe]re\b`),
+  w(String.raw`\bneurotransmetteurs?\b|\bac[ée]tylcholine\b|\br[ée]flexes?\b|\bmotoneurones?\b|\bmyotatique\b|\bmuscles?\s+(?:extenseur|fl[ée]chisseur)s?\b`),
+  w(String.raw`\banticorps\b|\bantig[èe]nes?\b|\blymphocytes?\b|\bmacrophages?\b|\bphagocytose\b`),
+  w(String.raw`\bimmunit[ée]\b|\bimmunitaires?\b|\bvaccin(?:ation)?\b|\bVIH\b|\bsida\b|\banaphylactiques?\b|\ballergi|\bhistamine\b`),
+  w(String.raw`\bglyc[ée]mie\b|\binsuline\b|\bglucagon\b|\bpancr[ée]as\b|\bpression\s+art[ée]rielle\b|\bn[ée]phrons?\b|\baldost[ée]rone\b|\bADH\b|\bvol[ée]mie\b|\bhormones?\b`),
+  w(String.raw`\bs[ée]ismes?\b|\bplaques?\s+(?:tectoniques?|lithosph[ée]riques?)\b|\bsubduction\b|\bdorsale\b|\bfossiles?\b|\bstrates?\b|\bstratigraph|\bmagma\b|\bgranites?\b|\bbasaltes?\b|\bm[ée]tamorphisme\b`),
+];
 
 /** Marques propres aux maths (absentes des sujets de physique-chimie). */
 const MATH: RegExp[] = [
@@ -103,8 +120,8 @@ const MATH: RegExp[] = [
 ];
 
 /**
- * Matière de l'exercice d'après son texte (maths, physique ou chimie), ou
- * null si rien ne ressort (texte trop court, autant de maths que de
+ * Matière de l'exercice d'après son texte (maths, physique, chimie ou SVT),
+ * ou null si rien ne ressort (texte trop court, autant de maths que de
  * physique-chimie).
  */
 export function subjectFromText(text: string): AppSubject | null {
@@ -112,6 +129,10 @@ export function subjectFromText(text: string): AppSubject | null {
   const m = hits(t, MATH);
   const c = hits(t, CHIMIE);
   const p = hits(t, PHYSIQUE);
+  // SVT : au moins deux marques, et plus que toutes les autres matières
+  // réunies (un exercice de neurophysiologie parle aussi d'intensité, de m/s).
+  const s = hits(t, SVT);
+  if (s >= 2 && s > m + c + p) return "svt";
   if (m > c + p) return "math";
   if (c + p > m) return c > p ? "chimie" : "physique";
   return null;
@@ -127,6 +148,7 @@ export function autoSubjectFor(
   known?: { matiere_id?: string | null; chapitre?: string | null } | null,
 ): AppSubject {
   if (known?.matiere_id === "math") return "math";
+  if (known?.matiere_id === "svt") return "svt";
   if (known?.matiere_id === "pc" && known.chapitre) {
     return CHAPITRE_CHIMIE.test(known.chapitre) ? "chimie" : "physique";
   }

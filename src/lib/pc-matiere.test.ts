@@ -84,3 +84,19 @@ test("sans matière choisie : l'exercice reconnu décide, sinon les maths par d�
   assert.equal(autoSubjectFor(RAILS), "physique");
   assert.equal(autoSubjectFor("Calculer x."), "math");
 });
+
+// ─── SVT (textes du bac D 2019, session normale) ───────────────────────────
+const GENETIQUE = `L'arbre généalogique ci-contre est celui d'une famille dont certains membres sont atteints d'une maladie héréditaire. 1-Discutez le mode de transmission de cette maladie : Hypothèse 1 : L'allèle de la maladie est dominant, porté par X. 3-b-Donnez les génotypes des individus 1, 2 et 6.`;
+const NEURO = `On porte sur une fibre des stimulations d'intensités croissantes. On excite au point E et on place des électrodes réceptrices en A et B. Intensité (mA) : 1 2 3 4 5 8 ; ddp (mV) : 5 10 15 100 100 100. 4-Déduisez deux propriétés de la fibre nerveuse. 5-Représentez le tracé obtenu en B suite à une stimulation d'intensité 6mA, sachant que la vitesse de l'influx nerveux est de 60 m/s.`;
+const IMMUNO = `La piqûre par une guêpe entraine une augmentation de l'histamine dans le sang, à l'origine d'un choc anaphylactique. 4-Cette réaction anaphylactique est-elle une réponse au premier ou au second contact ? 5-Donnez le nom de ce type d'antigène.`;
+const REPRO = `Les figures 1, 2 et 3 illustrent des étapes d'un phénomène qui se déroule dans les voies génitales d'une femelle de mammifères. 4-Des ovules de souris sont fécondés in vitro. a-Décrivez l'état de l'utérus de la femelle porteuse au moment de l'implantation.`;
+
+test("SVT reconnue d'après le texte, sans prendre la physique ni les maths", () => {
+  assert.equal(subjectFromText(GENETIQUE), "svt");
+  assert.equal(subjectFromText(NEURO), "svt");
+  assert.equal(subjectFromText(IMMUNO), "svt");
+  assert.equal(subjectFromText(REPRO), "svt");
+  for (const t of [FONCTION, SUITE, COMPLEXES, CINETIQUE, ESTER, RAILS, RL]) assert.notEqual(subjectFromText(t), "svt");
+  assert.equal(autoSubjectFor("Calculer x.", { matiere_id: "svt" }), "svt");
+  assert.equal(autoSubjectFor(GENETIQUE), "svt");
+});
