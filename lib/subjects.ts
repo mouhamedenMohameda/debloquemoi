@@ -106,9 +106,10 @@ export function getSubject(id: string): Subject | undefined {
   return SUBJECTS.find((s) => s.id === id);
 }
 
-/** Matières proposées dans l'app (comme APP_SUBJECTS sur le site). */
+/** Matières proposées dans l'app (comme APP_SUBJECTS sur le site). SVT : correction
+ * rédigée par l'IA, badge « tombée au bac » pour les sujets vérifiés contre leur PDF. */
 export const APP_SUBJECTS: Subject[] = SUBJECTS.filter((s) =>
-  ["math", "physique", "chimie"].includes(s.id),
+  ["math", "physique", "chimie", "svt"].includes(s.id),
 );
 
 /** « Ma copie » (l'IA juge la correction de l'élève) : maths uniquement. */
