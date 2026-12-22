@@ -618,3 +618,16 @@ export async function historyImport(
   });
   return jsonOrThrow(res);
 }
+
+// ─── Surveillance (compte admin) ─────────────────────────────────────────────
+
+export type AdminServices = {
+  services: { name: string; label: string; ok: boolean; checked_at: string | null }[];
+  incidents: { id: number; label: string; detail: string; started_at: string; ended_at: string | null }[];
+};
+
+/** État des services et pannes récentes, écrits chaque minute par la surveillance d'auth-api. */
+export async function adminServices(jwt: string): Promise<AdminServices> {
+  const res = await fetch(`${BASE}/api/admin/services`, { headers: authHeaders(jwt), cache: "no-store" });
+  return jsonOrThrow(res);
+}
