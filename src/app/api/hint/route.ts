@@ -194,8 +194,10 @@ export async function POST(req: NextRequest) {
   // change d'onglet (subject_id dans la réponse).
   // Sans matière choisie : maths, physique ou chimie d'après l'exercice
   // (annales reconnues, sinon texte). Matière forcée par l'élève : respectée.
+  // SVT : la SVT non vérifiée n'est jamais « reconnue » (rag-service répond
+  // unknown avec matiere_id « svt ») ; c'est seulement un indice de matière.
   const subjectChoice = autoSubject
-    ? autoSubjectFor(exercise, publishedChapter)
+    ? autoSubjectFor(exercise, publishedChapter ?? (analysis?.matiere_id === "svt" ? { matiere_id: "svt" } : null))
     : subjectLocked
       ? requested.id
       : pcSubjectFor(requested.id, exercise, publishedChapter);
@@ -272,11 +274,13 @@ export async function POST(req: NextRequest) {
   // Questions de l'énoncé déjà tombées au bac (rag-service /catalog/questions) :
   // lancé tout de suite, pour le badge sous chaque question (aussi quand la
   // correction est resservie du cache) et pour les réponses des corrigés du
-  // prompt. Seulement sans corrigé de l'exercice entier ; pas de banque de
-  // questions en SVT. Tolérant aux erreurs (null).
+  // prompt. Seulement sans corrigé de l'exercice entier. SVT : sujets vérifiés
+  // contre leur PDF, badge seulement (aucune réponse de corrigé). Tolérant aux
+  // erreurs (null).
+  const bacMatiere = subject.id === "math" ? "math" : subject.id === "svt" ? "svt" : "pc";
   const bacQuestionsP: Promise<BacQuestions | null> =
-    !isExplain && !verifiedCorrection && filiere && subject.id !== "svt"
-      ? matchQuestions(filiere, exercise.slice(0, 20000), subject.id === "math" ? "math" : "pc")
+    !isExplain && !verifiedCorrection && filiere
+      ? matchQuestions(filiere, exercise.slice(0, 20000), bacMatiere)
       : Promise.resolve(null);
 
   /**
@@ -289,8 +293,10 @@ export async function POST(req: NextRequest) {
     if (isExplain) return text + chapterFooter;
     try {
       const bac = await bacQuestionsP;
+      // Le sujet de la matière des questions reconnues (la SVT a ses propres PDF).
+      const pdfMatiere = bacMatiere === "svt" ? "svt" : (analysis?.matiere_id ?? subject.id);
       const sujet = async (serie: string, annee: number, session: string) =>
-        (await pdfRefs(analysis?.matiere_id ?? subject.id, serie, annee, session)).sujets_pdf[0] ?? null;
+        (await pdfRefs(pdfMatiere, serie, annee, session)).sujets_pdf[0] ?? null;
       const badges: { key: string; line: string }[] = [];
       for (const q of bac?.questions ?? []) {
         const t = tombeeOf(q);

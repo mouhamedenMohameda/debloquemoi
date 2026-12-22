@@ -99,3 +99,13 @@ test("exercice reconnu en entier", () => {
     "> 📌 Cet exercice est tombé au bac C 2024, session normale, exercice 2. [Voir le sujet](/api/bac/annales-pc/pdf/PC_C_2024_sn_sujet.pdf)",
   );
 });
+
+test("SVT : nom de la partie du sujet quand ce n'est pas « Exercice N »", () => {
+  const t = { ...D2019, id: "bac-d-2025-sn-svt-ex2", annee: 2025, key: "3", exercice_numero: 2, exercice_titre: "QROC" };
+  const pdf = { url: "/api/bac/annales-svt/pdf/SVT_D_2025_sn_sujet_ressaisi.pdf", source: "BacUp", note: "ressaisi" };
+  assert.equal(
+    m.badgeLine(m.tombeeOf({ tombee: t })!, pdf),
+    "> 📌 Cette question est tombée au bac D 2025, session normale, QROC, question 3. [Voir le sujet](/api/bac/annales-svt/pdf/SVT_D_2025_sn_sujet_ressaisi.pdf) (sujet ressaisi)",
+  );
+  assert.ok(m.badgeLine(m.tombeeOf({ tombee: t })!, pdf, true).includes("QROC"));
+});
