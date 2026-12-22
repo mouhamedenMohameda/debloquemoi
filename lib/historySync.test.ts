@@ -312,6 +312,75 @@ test("envoi groupé après une pause (pas une requête par frappe)", async () =>
   assert.equal(server.list(42)[0].exercise, "Soi");
 });
 
+/** Serveur récent : liste avec etag, 304 si rien n'a changé. */
+function etagTransport(server: FakeServer, log: string[], user = 42) {
+  const etagOf = () => show(server.list(user));
+  return {
+    ...server.transport(user),
+    listIfChanged: async (etag: string | null) => {
+      const list = await server.transport(user).list();
+      const now = etagOf();
+      log.push(etag === now ? "304" : "200");
+      return etag === now ? { etag } : { data: list, etag: now };
+    },
+  };
+}
+
+test("historique inchangé : rien n'est retéléchargé, même après réouverture", async () => {
+  const server = new FakeServer();
+  server.store(42, sess("a", 1));
+  const log: string[] = [];
+  const store = device();
+  const open = () =>
+    new HistorySync<S>({ cacheKey: KEY, transport: etagTransport(server, log), store, validate, timers: noTimers });
+  const h = open();
+  await h.refresh();
+  assert.deepEqual((await h.refresh())?.map((s) => s.id), ["a"]);
+  assert.deepEqual((await open().refresh())?.map((s) => s.id), ["a"]);
+  assert.deepEqual(log, ["200", "304", "304"]);
+  // Fait sur le PC : la nouvelle liste arrive.
+  server.store(42, sess("b", 2));
+  const again = open();
+  assert.deepEqual((await again.refresh())?.map((s) => s.id), ["b", "a"]);
+  // Fait ici : envoyé, rien n'est perdu.
+  await again.persist([sess("c", 3), sess("b", 2), sess("a", 1)]);
+  assert.deepEqual((await again.refresh())?.map((s) => s.id), ["c", "b", "a"]);
+  assert.deepEqual((await open().refresh())?.map((s) => s.id), ["c", "b", "a"]);
+  assert.deepEqual(log.slice(3), ["200", "200", "304"]);
+});
+
+test("copie locale perdue ou stockage plein : la liste complète est redemandée", async () => {
+  const server = new FakeServer();
+  server.store(42, sess("a", 1));
+  const log: string[] = [];
+  const store = device();
+  const open = (st: ReturnType<typeof device>) =>
+    new HistorySync<S>({ cacheKey: KEY, transport: etagTransport(server, log), store: st, validate, timers: noTimers });
+  await open(store).refresh();
+  store.m.delete(KEY);
+  assert.deepEqual((await open(store).refresh())?.map((s) => s.id), ["a"]);
+  store.m.set(KEY, "{abîmé");
+  assert.deepEqual((await open(store).refresh())?.map((s) => s.id), ["a"]);
+  const full = { ...device(), set: (k: string): undefined => { if (k === KEY) throw new Error("plein"); return undefined; } };
+  await open(full).refresh();
+  assert.deepEqual((await open(full).refresh())?.map((s) => s.id), ["a"]);
+  assert.ok(!log.includes("304"), "jamais « inchangé » sans copie");
+});
+
+test("vérifié à l'instant : pas de nouvel appel, sauf si on le demande", async () => {
+  const server = new FakeServer();
+  let now = 1000;
+  const h = new HistorySync<S>({ cacheKey: KEY, transport: server.transport(42), store: device(), validate, timers: noTimers, now: () => now });
+  await h.refresh(20_000);
+  now += 5_000;
+  assert.equal(await h.refresh(20_000), null);
+  assert.deepEqual(server.calls, ["list"]);
+  now += 20_000;
+  await h.refresh(20_000);
+  await h.refresh();
+  assert.deepEqual(server.calls, ["list", "list", "list"]);
+});
+
 test("diffSessions / overlayPending / isPermanentError", () => {
   const before = new Map([["a", 1], ["b", 2]]);
   assert.deepEqual(diffSessions(before, [sess("a", 1), sess("b", 3), sess("c", 1)]), [["b", "put"], ["c", "put"]]);

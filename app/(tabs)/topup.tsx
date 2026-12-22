@@ -26,6 +26,7 @@ import { whatsappContactUrl } from "@/lib/contact";
 import { useTranslation } from "@/lib/i18n";
 import { colors, MONO, shadowBrand } from "@/lib/theme";
 import { useCanBuyCredits } from "@/lib/storePolicy";
+import { reducedAsset } from "@/lib/photo";
 import { useSession } from "@/lib/useSession";
 
 /** Numéros de paiement : identiques au site (app/src/app/topup/page.tsx). */
@@ -143,9 +144,9 @@ function Topup() {
         return;
       }
     }
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 });
     if (!r.canceled && r.assets[0]) {
-      setAsset(r.assets[0]);
+      setAsset(await reducedAsset(r.assets[0]));
       setError(null);
       setSuccess(null);
     }

@@ -104,6 +104,10 @@ export function createHistorySync(userId: string): HistorySync<SavedSession> {
     },
     transport: {
       list: async () => (await authApi.get<{ sessions: unknown[] }>("/api/history/sessions")).sessions as SavedSession[],
+      listIfChanged: async (etag) => {
+        const r = await authApi.getIfChanged<{ sessions: unknown[] }>("/api/history/sessions", etag);
+        return { data: r.data?.sessions as SavedSession[] | undefined, etag: r.etag };
+      },
       importMany: async (sessions) =>
         (await authApi.post<{ sessions: unknown[] }>("/api/history/sessions/import", { sessions }))
           .sessions as SavedSession[],
@@ -168,7 +172,7 @@ function normalize(s: unknown): SavedSession | null {
 export async function clearSessions(userId: string): Promise<void> {
   try {
     const key = keyFor(userId);
-    await AsyncStorage.multiRemove([key, `${key}:pending`, `${key}:synced`]);
+    await AsyncStorage.multiRemove([key, `${key}:pending`, `${key}:synced`, `${key}:etag`]);
   } catch {
     // stockage indisponible : rien à effacer
   }

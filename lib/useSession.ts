@@ -1,6 +1,7 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { authApi, ApiError, onUnauthenticated } from "./api";
-import { clearToken, loadToken, saveToken } from "./auth";
+import { authApi, onUnauthenticated } from "./api";
+import { clearToken, loadToken, loadUser, saveToken, saveUser } from "./auth";
+import { refreshSession } from "./sessionRefresh";
 
 export type SessionUser = {
   email: string;
@@ -41,24 +42,30 @@ function useSessionState() {
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    const token = await loadToken();
-    if (!token) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
     try {
-      const me = await authApi.get<MeResponse>("/api/auth/me");
-      setUser(me.authenticated && me.user ? me.user : null);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        await clearToken();
-      }
-      setUser(null);
+      await refreshSession<SessionUser>({
+        loadToken,
+        clearToken,
+        loadUser,
+        fetchUser: async () => {
+          const me = await authApi.get<MeResponse>("/api/auth/me");
+          return me.authenticated && me.user ? me.user : null;
+        },
+        show: (next, keep) => {
+          setUser((u) => (keep ? (u ?? next) : next));
+          // Le profil gardé suffit pour entrer, sans attendre la réponse du serveur.
+          if (next) setLoading(false);
+        },
+      });
     } finally {
       setLoading(false);
     }
   }, []);
+
+  // Dernier profil connu, pour la prochaine ouverture (même sans réseau).
+  useEffect(() => {
+    if (user) void saveUser(JSON.stringify(user)).catch(() => undefined);
+  }, [user]);
 
   useEffect(() => {
     void refresh();

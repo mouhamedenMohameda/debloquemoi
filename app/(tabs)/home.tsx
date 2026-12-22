@@ -54,6 +54,7 @@ import { EXERCISE_PRICE_CREDITS, EXERCISE_REUSED_PRICE_CREDITS, loadExercisePass
 import { APP_SUBJECTS, copieAllowed, getSubject } from "@/lib/subjects";
 import { colors, shadowSoft } from "@/lib/theme";
 import { noCreditsMessage, useCanBuyCredits } from "@/lib/storePolicy";
+import { photoDataUrl } from "@/lib/photo";
 import { useSession } from "@/lib/useSession";
 
 
@@ -265,7 +266,8 @@ export default function Home() {
 
   const refreshHistory = useCallback(async () => {
     if (!historySync || !hydrated.current) return;
-    const fromServer = await historySync.refresh();
+    // Appareil photo, galerie, tiroir rouvert : pas deux vérifications en 20 secondes.
+    const fromServer = await historySync.refresh(20_000);
     if (fromServer) setSavedSessions(fromServer);
   }, [historySync]);
 
@@ -401,7 +403,7 @@ export default function Home() {
         return;
       }
     }
-    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], base64: true, quality: 0.7 };
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1 };
     const r =
       source === "camera"
         ? await ImagePicker.launchCameraAsync(options)
@@ -411,10 +413,16 @@ export default function Home() {
             selectionLimit: allowed,
           });
     if (r.canceled) return;
-    const urls = r.assets
-      .filter((a) => !!a.base64)
-      .slice(0, allowed)
-      .map((a) => `data:${a.mimeType ?? "image/jpeg"};base64,${a.base64}`);
+    const urls: string[] = [];
+    // Une par une : plusieurs photos entières en mémoire feraient fermer l'appli.
+    for (const a of r.assets.slice(0, allowed)) {
+      const url = await photoDataUrl(a);
+      if (url) urls.push(url);
+    }
+    if (urls.length === 0) {
+      setError(ar ? "تعذّرت قراءة الصورة." : "Lecture de la photo impossible.");
+      return;
+    }
     if (startsNew) {
       // On vide l'ancien exercice seulement une fois la photo prise (pas si l'élève annule),
       // et on remonte pour qu'il voie la photo et le bouton « Extraire le texte ».
