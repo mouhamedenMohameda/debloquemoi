@@ -1,11 +1,11 @@
-# Bac/mobile — App mobile BacUp (Expo SDK 56)
+# Bac/mobile — App mobile BacUp (Expo SDK 58)
 
 Application mobile React Native (Expo) qui consomme le backend Next.js
 de `Bac/app` (API routes hébergées sur Vercel/VPS).
 
 ## Stack
 
-- Expo SDK 56 + React Native 0.85 + React 19
+- Expo SDK 58 + React Native 0.88 + React 19.3 (builds iOS : Xcode 27, SDK iOS 27)
 - Expo Router (routing fichier-based)
 - NativeWind v4 (Tailwind CSS pour RN)
 - `expo-secure-store` pour le token de session

@@ -25,7 +25,7 @@ import {
   X,
 } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, AppState, Image, Modal, Platform, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, AppState, Image, Modal, Platform, Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
 
 import { BacBlancCarte } from "@/components/bacBlanc/BacBlancCarte";
 import { FurtherReading } from "@/components/FurtherReading";
@@ -123,7 +123,7 @@ export default function Home() {
   const credits = user?.dm_credits ?? 0;
   const historyUser = user?.email ?? null;
   const historySync = useMemo(() => (historyUser ? createHistorySync(historyUser) : null), [historyUser]);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const levelTitles: Record<HintLevel, string> = {
     1: ar ? "الفكرة العامة" : "Idée générale",

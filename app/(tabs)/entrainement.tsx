@@ -1,6 +1,6 @@
 import { useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
+import { ActivityIndicator, ScrollView, View, type ScrollViewInstance } from "react-native";
 
 import { Entrainement, type Vue } from "@/components/bacBlanc/Entrainement";
 import { TabScreen } from "@/components/TabScreen";
@@ -14,7 +14,7 @@ export default function EntrainementScreen() {
   const { banque, etats, chapitre, recharger, majChapitre, choisirChapitre } = useBacBlanc();
   const [vue, setVue] = useState<Vue>("accueil");
   const [rafraichit, setRafraichit] = useState(false);
-  const scrollRef = useRef<ScrollView | null>(null);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
   const navigation = useNavigation();
   // Le jour change si l'appli reste ouverte après minuit : recalculé à chaque ouverture de l'onglet.
   const [maintenant, setMaintenant] = useState(() => new Date());

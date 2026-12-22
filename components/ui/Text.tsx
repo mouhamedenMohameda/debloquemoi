@@ -1,4 +1,4 @@
-import { Text as RNText, TextInput as RNTextInput, type TextInputProps, type TextProps } from "react-native";
+import { Text as RNText, TextInput as RNTextInput, type TextInputInstance, type TextInputProps, type TextProps } from "react-native";
 import { forwardRef } from "react";
 
 import { familyFor } from "@/lib/fonts";
@@ -17,7 +17,7 @@ export function Text({ className = "", style, ...props }: TextProps & { classNam
   );
 }
 
-export const TextInput = forwardRef<RNTextInput, TextInputProps & { className?: string }>(
+export const TextInput = forwardRef<TextInputInstance, TextInputProps & { className?: string }>(
   function TextInput({ className = "", style, ...props }, ref) {
     return (
       <RNTextInput

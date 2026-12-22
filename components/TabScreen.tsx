@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from "react";
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View, type ScrollViewInstance } from "react-native";
 
 import { AppHeader } from "@/components/AppHeader";
 import { DOCK_SPACE } from "@/components/TabDock";
@@ -19,7 +19,7 @@ export function TabScreen({
   onRefresh?: () => void;
   scroll?: boolean;
   /** Pour faire défiler l'écran depuis le code (ex. vers la dernière correction). */
-  scrollRef?: RefObject<ScrollView | null>;
+  scrollRef?: RefObject<ScrollViewInstance | null>;
   /** Éléments posés au-dessus de l'écran (modales, tiroirs). */
   overlay?: ReactNode;
 }) {

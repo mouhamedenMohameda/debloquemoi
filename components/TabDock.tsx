@@ -1,4 +1,4 @@
-import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { BookOpenText, Books, Gift, House, Target, UserCircle, Wallet } from "phosphor-react-native";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,7 +21,7 @@ const ALL_TABS: TabName[] = ["home", "entrainement", "annales", "library", "topu
 export const DOCK_SPACE = 104;
 
 /** Dock flottant du site (NavBar mobile) : icône + libellé court. */
-export function TabDock({ state, navigation }: BottomTabBarProps) {
+export function TabDock({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const canBuy = useCanBuyCredits();
@@ -67,8 +67,8 @@ export function TabDock({ state, navigation }: BottomTabBarProps) {
               accessibilityState={{ selected: active }}
               accessibilityLabel={labels[name]}
               onPress={() => {
-                const e = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-                if (!active && !e.defaultPrevented) navigation.navigate(route.name);
+                const e = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+                if (!active && !e.defaultPrevented) navigateToTab(route.key);
               }}
               className="flex-1 items-center gap-0.5 py-1 active:scale-[0.96]"
             >
