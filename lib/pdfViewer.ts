@@ -47,8 +47,11 @@ function scriptString(s: string): string {
   return JSON.stringify(s).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
 }
 
-/** Page HTML du lecteur Android : télécharge le PDF, puis dessine les pages visibles. */
-export function pdfViewerHtml(url: string, background = "#fff8ef"): string {
+/** Au-delà, la page Android télécharge le PDF elle-même : le WebView refuse une page de plus de 20 Mo. */
+export const PDF_INLINE_MAX = 12 * 1024 * 1024;
+
+/** Page HTML du lecteur Android : dessine les pages visibles du PDF, donné en base64 (copie du téléphone) ou téléchargé. */
+export function pdfViewerHtml(url: string, background = "#fff8ef", base64: string | null = null): string {
   return `<!doctype html>
 <html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes">
@@ -59,6 +62,7 @@ export function pdfViewerHtml(url: string, background = "#fff8ef"): string {
   .page canvas{display:block;width:100%;height:100%;}
 </style></head>
 <body><div id="pages"></div>
+${base64 ? `<script type="application/octet-stream" id="pdf">${base64.replace(/[^A-Za-z0-9+/=]/g, "")}</script>` : ""}
 <script type="module">
   const URL_PDF = ${scriptString(url)};
   const post = (m) => window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(m));
@@ -67,7 +71,8 @@ export function pdfViewerHtml(url: string, background = "#fff8ef"): string {
     const pdfjsLib = await import(${scriptString(`${PDFJS_BASE}/pdf.min.mjs`)});
     pdfjsLib.GlobalWorkerOptions.workerSrc = ${scriptString(`${PDFJS_BASE}/pdf.worker.min.mjs`)};
 
-    const bytes = await new Promise((resolve, reject) => {
+    const inline = document.getElementById("pdf");
+    const bytes = inline ? Uint8Array.from(atob(inline.textContent), (c) => c.charCodeAt(0)) : await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open("GET", URL_PDF);
       xhr.responseType = "arraybuffer";

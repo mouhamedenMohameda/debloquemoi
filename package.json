@@ -9,6 +9,7 @@
     "expo-camera": "~17.0.0",
     "expo-clipboard": "~8.0.8",
     "expo-constants": "~18.0.0",
+    "expo-file-system": "~19.0.23",
     "expo-font": "~14.0.12",
     "expo-image-picker": "~17.0.0",
     "expo-linear-gradient": "~15.0.8",
@@ -44,7 +45,7 @@
     "web": "expo start --web",
     "check-version": "node scripts/check-store-version.mjs",
     "eas-build-pre-install": "node scripts/check-store-version.mjs --eas",
-    "test": "bun run lib/latex-sanitize.test.ts && bun run lib/mathSegments.test.ts && bun run lib/subQuestions.test.ts && bun run lib/library.test.ts && bun run lib/bacBlanc.test.ts && bun run lib/externalLink.test.ts && bun run lib/newExercise.test.ts && bun run lib/noCredits.test.ts && bun run lib/annalesPc.test.ts && bun run lib/phone.test.ts"
+    "test": "bun run lib/latex-sanitize.test.ts && bun run lib/mathSegments.test.ts && bun run lib/subQuestions.test.ts && bun run lib/library.test.ts && bun run lib/bacBlanc.test.ts && bun run lib/externalLink.test.ts && bun run lib/newExercise.test.ts && bun run lib/noCredits.test.ts && bun run lib/annalesPc.test.ts && bun run lib/phone.test.ts && bun run lib/cacheLocal.test.ts && bun run lib/pdfCache.test.ts"
   },
   "private": true
 }
