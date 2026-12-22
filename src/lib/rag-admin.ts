@@ -436,4 +436,123 @@ export async function createRegistryNotion(body: {
   });
 }
 
+// ─── Savoir-faire des annales (savoir_faire.py) ──────────────────────────────
+
+export type SkillStatut = "propose" | "valide";
+
+export type SkillRow = {
+  id: string;
+  label: string;
+  statut: SkillStatut;
+  generique: boolean;
+  nouveau: boolean;
+  notions: number;
+  questions: number;
+  questions_heritees: number;
+  sujets: number;
+  premiere_annee: number | null;
+  derniere_annee: number | null;
+};
+
+export type SkillOverview = {
+  matiere: string;
+  chapitres: { chapitre: string; skills: SkillRow[] }[];
+  totaux: {
+    skills: number;
+    valides: number;
+    notions: number;
+    notions_sans: number;
+    questions: number;
+    questions_sans: number;
+    questions_heritees: number;
+    sujets: number;
+  };
+};
+
+export type SkillRef = { id: string; label: string; chapitre?: string };
+
+export type SkillQuestion = {
+  exo_id: string;
+  key: string;
+  question: string;
+  annee: number | null;
+  filiere: string | null;
+  session: string | null;
+  exercice: string | number | null;
+  source: "admin" | "motifs" | "herite" | "aucun";
+  skills: SkillRef[];
+};
+
+export type SkillNotion = {
+  id: string;
+  label: string;
+  exercices: number;
+  source: "admin" | "propose" | "motifs";
+  skills: string[];
+};
+
+export type SkillDetail = {
+  skill: { id: string; label: string; chapitre: string; statut: SkillStatut; generique: boolean; nouveau: boolean };
+  notions: SkillNotion[];
+  questions: SkillQuestion[];
+  questions_total: number;
+  autres: SkillRef[];
+};
+
+export type SkillsToClassify = {
+  notions: { id: string; label: string }[];
+  questions: SkillQuestion[];
+  questions_total: number;
+  autres: SkillRef[];
+};
+
+export type SkillAction =
+  | { action: "skill"; id: string; label?: string; statut?: SkillStatut }
+  | { action: "nouveau"; chapitre: string; label: string }
+  | { action: "fusion"; source: string; target: string }
+  | { action: "notion"; notion_id: string; skills: string[] }
+  | { action: "question"; exo_id: string; key: string; skills: string[] };
+
+export async function getSkillOverview(matiere = "math"): Promise<SkillOverview> {
+  return call(`/admin/savoir-faire?${new URLSearchParams({ matiere })}`);
+}
+
+export async function getSkillDetail(id: string, matiere = "math"): Promise<SkillDetail> {
+  return call(`/admin/savoir-faire/detail?${new URLSearchParams({ id, matiere })}`);
+}
+
+export async function getSkillsToClassify(matiere = "math"): Promise<SkillsToClassify> {
+  return call(`/admin/savoir-faire/a-classer?${new URLSearchParams({ matiere })}`);
+}
+
+export async function applySkillAction(a: SkillAction, matiere = "math"): Promise<unknown> {
+  switch (a.action) {
+    case "skill":
+      return call(`/admin/savoir-faire/skill`, {
+        method: "PUT",
+        body: JSON.stringify({ matiere, id: a.id, label: a.label, statut: a.statut }),
+      });
+    case "nouveau":
+      return call(`/admin/savoir-faire/skill`, {
+        method: "POST",
+        body: JSON.stringify({ matiere, chapitre: a.chapitre, label: a.label }),
+      });
+    case "fusion":
+      return call(`/admin/savoir-faire/merge`, {
+        method: "POST",
+        body: JSON.stringify({ matiere, source: a.source, target: a.target }),
+      });
+    case "notion":
+      return call(`/admin/savoir-faire/notion`, {
+        method: "PUT",
+        body: JSON.stringify({ matiere, notion_id: a.notion_id, skills: a.skills }),
+      });
+    case "question":
+      return call(`/admin/savoir-faire/question`, {
+        method: "PUT",
+        body: JSON.stringify({ matiere, exo_id: a.exo_id, key: a.key, skills: a.skills }),
+      });
+  }
+}
+
 export { RagAdminError };
