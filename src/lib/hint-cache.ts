@@ -86,7 +86,9 @@ export function hintCacheKey(k: HintCacheKeyInput): string {
     // tombées et définitions du bac — les longues réponses d'avant ne sont plus resservies.
     // v6 : phrases encadrées réparées sans IA (avant v6, elles étaient gardées
     // en LaTeX brut dans le cache).
-    v: 6,
+    // v7 : style propre à la matière (corrigés officiels de maths et de SVT,
+    // rag-service docs/habitudes-correcteurs.md) — les réponses d'avant ne sont plus resservies.
+    v: 7,
     ex: k.exerciseId
       ? `id:${k.exerciseId}`
       : k.canonId
