@@ -22,7 +22,7 @@ import { useRouter } from "next/navigation";
 import { CHAPITRE_CHIMIE } from "@/lib/pc-matiere";
 
 import { ChapterView, type ChapterViewData } from "@/components/ChapterView";
-import { MathText } from "@/components/MathText";
+import { MathTextLazy as MathText } from "@/components/MathTextLazy";
 import { BacBrowsePdf } from "./BacBrowsePdf";
 import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
 import type { PdfLink } from "@/lib/annales-pdf";

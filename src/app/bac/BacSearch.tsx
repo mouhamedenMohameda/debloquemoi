@@ -16,7 +16,7 @@ import {
   SealCheck,
 } from "@phosphor-icons/react";
 import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
-import { MathText } from "@/components/MathText";
+import { MathTextLazy as MathText } from "@/components/MathTextLazy";
 import type { PdfLink } from "@/lib/annales-pdf";
 import { useTranslation } from "@/components/LanguageProvider";
 

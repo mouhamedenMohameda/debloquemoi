@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { APP_SUBJECTS, SUBJECTS, copieAllowed } from "@/lib/subjects";
-import dynamic from "next/dynamic";
+import { MathSkeleton, MathTextLazy, preloadMathText } from "@/components/MathTextLazy";
 import { detectSubQuestions, splitExercises, type StatementExercise } from "@/lib/sub-questions";
 import { EXERCISE_PRICE_CREDITS, EXERCISE_REUSED_PRICE_CREDITS, allExercisesPrice } from "@/lib/exercise-price";
 import { loadExercisePass, saveExercisePass } from "@/lib/exercise-pass-client";
@@ -52,19 +52,7 @@ const LEVEL_ICON: Record<HintLevel, { Icon: Icon; tint: string }> = {
 
 // KaTeX + Markdown ne se chargent qu'au moment d'afficher un indice : l'accueil
 // (saisie de l'exercice) s'ouvre plus vite, surtout sur téléphone.
-const MathText = dynamic(
-  () => import("@/components/MathText").then((m) => m.MathText),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="space-y-2" aria-busy="true">
-        <div className="h-3 w-11/12 animate-pulse rounded bg-slate-100" />
-        <div className="h-3 w-9/12 animate-pulse rounded bg-slate-100" />
-        <div className="h-3 w-10/12 animate-pulse rounded bg-slate-100" />
-      </div>
-    ),
-  },
-);
+const MathText = MathTextLazy;
 
 type Usage = { prompt: number; completion: number; total: number; model: string };
 /** 1 idée, 2 étape, 3 calcul amorcé (IA) ; 4 corrigé vérifié (jamais généré par l'IA). */
@@ -313,6 +301,11 @@ export default function HomeClient({
   // Toutes les corrections produites, organisées par question (focusKey)
   const [groups, setGroups] = useState<CorrectionGroup[]>([]);
   const [loading, setLoading] = useState(false);
+  // Pendant que l'IA répond, le rendu des formules se télécharge : la réponse
+  // s'affiche dès qu'elle arrive.
+  useEffect(() => {
+    if (loading) preloadMathText();
+  }, [loading]);
   // Progression du fan-out "Tout l'exercice"
   const [fanProgress, setFanProgress] = useState<{
     current: number;
@@ -1725,7 +1718,10 @@ export default function HomeClient({
           <div className="lg:col-span-2 space-y-6">
             
             {/* Case A: Empty Workspace -> ShowGuided Visual Onboarding */}
-            {groups.length === 0 && (
+            {/* En attendant la toute première réponse : la carte en lignes grises. */}
+            {groups.length === 0 && loading && <AnswerSkeleton />}
+
+            {groups.length === 0 && !loading && (
               <div className="surface flex flex-col items-center px-5 py-10 text-center sm:py-14">
                 <span className="float-y bg-brand-grad flex h-20 w-20 items-center justify-center rounded-[1.6rem] text-white shadow-[0_20px_40px_-16px_rgba(194, 65, 12,0.8)]">
                   <Lightbulb size={40} weight="fill" />
@@ -1872,6 +1868,7 @@ export default function HomeClient({
                       </div>
                     </article>
                   ))}
+                  {loading && <AnswerSkeleton />}
                 </div>
 
                 {/* Session Cost Recap Box */}
@@ -2198,6 +2195,21 @@ function ImagePreviewList({
           <UsageBadge usage={ocrUsage} variant="dark" credits={count} />
         </div>
       )}
+    </div>
+  );
+}
+
+/** Carte de réponse en attente : l'élève voit où la réponse va arriver. */
+function AnswerSkeleton() {
+  return (
+    <div className="surface overflow-hidden" aria-busy="true" aria-live="polite">
+      <div className="flex items-center gap-3 border-b border-[var(--line)] px-5 py-4">
+        <span className="h-9 w-9 animate-pulse rounded-xl bg-slate-100" />
+        <span className="h-3.5 w-40 animate-pulse rounded bg-slate-100" />
+      </div>
+      <div className="px-5 py-5 sm:px-6">
+        <MathSkeleton lines={4} />
+      </div>
     </div>
   );
 }

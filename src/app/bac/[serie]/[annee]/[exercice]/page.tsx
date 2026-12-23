@@ -10,7 +10,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ArrowLeft, ArrowRight, FilePdf, LockSimple, SealCheck } from "@phosphor-icons/react/dist/ssr";
 
-import { MathText } from "@/components/MathText";
+import { MathTextStatic } from "@/components/MathTextStatic";
 import { PublicPage } from "@/components/PublicPage";
 import { pdfRefs } from "@/lib/annales-sujets";
 import { anneeSerie } from "@/lib/annales-public";
@@ -146,7 +146,7 @@ export default async function ExercicePage({ params }: Props) {
           <>
             {corrige.debut && (
               <div className="mt-3 rounded-2xl bg-[#fff8ef] p-4">
-                <MathText copie text={corrige.debut} />
+                <MathTextStatic copie text={corrige.debut} />
               </div>
             )}
             {corrige.coupe && (

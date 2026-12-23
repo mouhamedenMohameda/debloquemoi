@@ -71,7 +71,13 @@ export default function EntrainementClient({
     );
   }
   if (!etats) {
-    return <main className="mx-auto max-w-xl px-4 py-16 text-center text-slate-500">Chargement…</main>;
+    return (
+      <main className="mx-auto max-w-xl space-y-4 px-4 py-10" aria-busy="true">
+        <div className="h-7 w-2/3 animate-pulse rounded-lg bg-slate-100" />
+        <div className="h-28 animate-pulse rounded-2xl bg-slate-100" />
+        <div className="h-28 animate-pulse rounded-2xl bg-slate-100" />
+      </main>
+    );
   }
 
   const ch = chapitres.find((c) => c.id === chapitreId);
