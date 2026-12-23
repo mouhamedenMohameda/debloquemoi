@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { MathText } from "@/components/MathText";
+import { MathTextStatic } from "@/components/MathTextStatic";
 import { RAPPELS, rappelParId } from "@/lib/rappels";
 
 type Props = { params: Promise<{ id: string }> };
@@ -33,7 +33,7 @@ export default async function RappelPage({ params }: Props) {
         <h1 className="mt-3 text-2xl font-extrabold">{r.titre}</h1>
         <p className="mt-1 text-sm italic text-muted">{r.manuel}</p>
         <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <MathText text={r.contenu} />
+          <MathTextStatic text={r.contenu} />
         </div>
       </article>
     </main>

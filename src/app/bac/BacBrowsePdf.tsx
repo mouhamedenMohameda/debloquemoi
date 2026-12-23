@@ -13,7 +13,7 @@
 import { useEffect, useState } from "react";
 
 import { Atom, Books, CalendarBlank, CaretUp, FilePdf, Hourglass, Leaf, SealCheck, Student } from "@phosphor-icons/react";
-import { MathText } from "@/components/MathText";
+import { MathTextLazy as MathText } from "@/components/MathTextLazy";
 import { useTranslation } from "@/components/LanguageProvider";
 import {
   annalePdfPath,

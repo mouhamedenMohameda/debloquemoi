@@ -91,6 +91,7 @@ export async function analyzeExercise(filiere: string, text: string, statement?:
     headers: { "X-Api-Key": S2S_KEY, "Content-Type": "application/json" },
     body: JSON.stringify(statement ? { filiere, text, statement } : { filiere, text }),
     cache: "no-store",
+    signal: AbortSignal.timeout(CATALOG_TIMEOUT_MS),
   });
   if (!res.ok) {
     const t = await res.text().catch(() => "");
@@ -106,6 +107,11 @@ export async function analyzeExercise(filiere: string, text: string, statement?:
 export type { BacQuestions, BacQuestionMatch, BacDefinition } from "./prompts";
 
 const QUESTIONS_TIMEOUT_MS = 4000;
+/** Reconnaissance et recherche (calcul local du rag-service, sans IA) : quelques
+ *  centaines de ms d'habitude ; au-delà de 15 s, le service est en panne. */
+const CATALOG_TIMEOUT_MS = 15_000;
+/** Listes d'annales (lecture de fichiers) : au-delà de 10 s, le service est en panne. */
+const BROWSE_TIMEOUT_MS = 10_000;
 
 /**
  * Questions de l'exercice déjà tombées au bac, avec la réponse de leur corrigé
@@ -184,6 +190,7 @@ export async function searchExercises(
     headers: { "X-Api-Key": S2S_KEY, "Content-Type": "application/json" },
     body: JSON.stringify({ query, filiere, user }),
     cache: "no-store",
+    signal: AbortSignal.timeout(CATALOG_TIMEOUT_MS),
   });
   if (!res.ok) {
     const t = await res.text().catch(() => "");
@@ -245,6 +252,7 @@ export async function browseAnnalesPdf(matiere: PdfMatiere, filiere: string): Pr
   const res = await fetch(`${BASE}/catalog/${PDF_MATIERES[matiere].route}?${new URLSearchParams({ filiere })}`, {
     headers: { "X-Api-Key": S2S_KEY },
     cache: "no-store",
+    signal: AbortSignal.timeout(BROWSE_TIMEOUT_MS),
   });
   if (!res.ok) {
     const t = await res.text().catch(() => "");
@@ -285,6 +293,7 @@ export async function browseAnnales(
   const res = await fetch(`${BASE}/catalog/annales?${qs}`, {
     headers: { "X-Api-Key": S2S_KEY },
     ...(opts.revalidate ? { next: { revalidate: opts.revalidate } } : { cache: "no-store" as const }),
+    signal: AbortSignal.timeout(BROWSE_TIMEOUT_MS),
   });
   if (!res.ok) {
     const t = await res.text().catch(() => "");

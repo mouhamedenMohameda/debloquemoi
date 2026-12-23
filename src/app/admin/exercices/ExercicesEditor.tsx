@@ -88,6 +88,14 @@ export function ExercicesEditor() {
   const [onlyUnvalidated, setOnlyUnvalidated] = useState(true);
   const [skeletonFilter, setSkeletonFilter] = useState<"all" | "skeleton" | "filled">("all");
   const [search, setSearch] = useState("");
+  // Recherche envoyée au serveur 300 ms après la dernière touche, pas à chaque lettre.
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  // Seule la dernière demande de liste s'affiche, même si une ancienne répond après.
+  const listRequest = useRef(0);
 
   // ── Données
   const [list, setList] = useState<ListItem[]>([]);
@@ -109,6 +117,7 @@ export function ExercicesEditor() {
 
   // ── Charge la liste (et les stats)
   const reloadList = useCallback(async () => {
+    const n = ++listRequest.current;
     setLoadingList(true);
     const qs = new URLSearchParams({ limit: "1500" });
     if (matiere) qs.set("matiere", matiere);
@@ -116,20 +125,21 @@ export function ExercicesEditor() {
     if (onlyUnvalidated) qs.set("validated", "false");
     if (skeletonFilter === "skeleton") qs.set("skeleton", "true");
     if (skeletonFilter === "filled") qs.set("skeleton", "false");
-    if (search.trim()) qs.set("q", search.trim());
+    if (query) qs.set("q", query);
     // Tri chronologique : année récente d'abord, normale avant compl., PC ensemble
     qs.set("sort", "chronological");
     try {
       const r = await fetch(`/api/admin/exercices?${qs.toString()}`, { cache: "no-store" });
       if (r.ok) {
         const d = await r.json();
+        if (n !== listRequest.current) return;
         setList(d.items ?? []);
         setTotal(d.total ?? 0);
       }
     } finally {
-      setLoadingList(false);
+      if (n === listRequest.current) setLoadingList(false);
     }
-  }, [matiere, filiere, onlyUnvalidated, skeletonFilter, search]);
+  }, [matiere, filiere, onlyUnvalidated, skeletonFilter, query]);
 
   const reloadStats = useCallback(async () => {
     try {
@@ -138,7 +148,9 @@ export function ExercicesEditor() {
     } catch { /* silently */ }
   }, []);
 
-  useEffect(() => { void reloadList(); void reloadStats(); }, [reloadList, reloadStats]);
+  useEffect(() => { void reloadList(); }, [reloadList]);
+  // Les statistiques ne dépendent pas des filtres : une fois à l'ouverture (et après un enregistrement).
+  useEffect(() => { void reloadStats(); }, [reloadStats]);
 
   // ── Charge le détail + voisins quand on sélectionne
   useEffect(() => {
@@ -386,7 +398,8 @@ export function ExercicesEditor() {
                   )}
                   <button
                     onClick={() => setSelectedId(it.id)}
-                    className={`block w-full border-b border-slate-100 px-3 py-2 text-left text-sm hover:bg-slate-50 ${
+                    // Jusqu'à 1 500 lignes : le navigateur ne dessine que celles à l'écran.
+                    className={`block w-full border-b border-slate-100 px-3 py-2 text-left text-sm [contain-intrinsic-size:auto_3.5rem] [content-visibility:auto] hover:bg-slate-50 ${
                       selectedId === it.id ? "bg-indigo-50 ring-1 ring-indigo-300" : ""
                     }`}
                   >
