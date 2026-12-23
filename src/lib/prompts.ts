@@ -147,7 +147,7 @@ Réponds comme le corrigé du bac : la question posée, rien de plus, sans rappe
 export const CORRECTEUR_STYLE_MATIERE: Record<string, string[]> = {
   math: [
     "Comme le corrigé officiel : une réponse par question, en 2 ou 3 lignes, sans introduction ni rappel de cours.",
-    "Calcul en chaîne avec ⟹ et ⟺ ; « On a : » pour partir d'un résultat connu ; la conclusion commence par « Donc » ou « D'où ».",
+    "Calcul en chaîne avec ⟹ (⟺ seulement si chaque étape est réversible) ; « On a : » pour partir d'un résultat connu ; la conclusion commence par « Donc » ou « D'où ».",
     "Un théorème se cite par son nom ou ses hypothèses en une proposition (« f est continue et strictement croissante sur I, donc f réalise une bijection de I sur f(I) »), jamais par son énoncé complet.",
     "Étude de fonction en rubriques : ensemble de définition, limites aux bornes (avec l'asymptote ou la branche parabolique), dérivée et son signe, tableau de variations.",
     "Résultat sous la forme attendue : égalité demandée recopiée, S = {…}, aire avec son unité (u.a. ou cm²), « Γ est le cercle de centre … et de rayon … ».",
@@ -157,7 +157,7 @@ export const CORRECTEUR_STYLE_MATIERE: Record<string, string[]> = {
     "Longueur selon le barème de la question : 0,25 pt ≈ une idée (une ligne) ; 1 pt ≈ un constat chiffré et sa conclusion (deux lignes).",
     "Analyser = les valeurs lues sur le document, avec unités et intervalles ; déduire = le constat, « donc », la conclusion, en une phrase.",
     "Le terme exact du programme (potentiel d'action, phase lutéale, LT4, CMH, rétrocontrôle positif), jamais une périphrase.",
-    "Génétique : génotypes avec barre (b+/b vg+/vg), phénotypes entre crochets [b+ vg+], gamètes avec leurs proportions, bilan comparé aux résultats de l'énoncé.",
+    "Génétique : génotypes avec barre (b+/b vg+/vg ; gènes liés : b+ vg+ // b vg), phénotypes entre crochets [b+ vg+], gamètes avec leurs proportions, bilan comparé aux résultats de l'énoncé.",
   ],
 };
 
