@@ -11,6 +11,13 @@ import "server-only";
 const BASE = process.env.AUTH_API_URL ?? "https://api.radar-mr.com";
 const S2S_KEY = process.env.AUTH_API_S2S_KEY ?? "";
 
+/** Lectures et connexions : au-delà de 10 s, auth-api ne répondra plus utilement ;
+ *  mieux vaut une erreur claire qu'une page qui tourne sans fin. Les débits et
+ *  crédits de solde n'en ont pas : couper un débit en cours laisserait un doute
+ *  sur ce qui a été pris. */
+const AUTH_TIMEOUT_MS = 10_000;
+const quick = () => AbortSignal.timeout(AUTH_TIMEOUT_MS);
+
 if (!S2S_KEY && process.env.NODE_ENV !== "test") {
   // En dev, on warn une fois au boot. En prod, on laisse passer pour pouvoir
   // lire les logs au démarrage avant de crash.
@@ -176,7 +183,7 @@ export async function login(input: {
       ...(ip && S2S_KEY ? { "X-Api-Key": S2S_KEY, "X-Client-Ip": ip } : {}),
     },
     body: JSON.stringify(credentials),
-    cache: "no-store",
+    cache: "no-store", signal: quick(),
   });
   return jsonOrThrow<LoginResult>(res);
 }
@@ -191,7 +198,7 @@ async function signupCall<T>(step: "config" | "start" | "status", body: object, 
       ...(ip && S2S_KEY ? { "X-Api-Key": S2S_KEY, "X-Client-Ip": ip } : {}),
     },
     body: JSON.stringify(body),
-    cache: "no-store",
+    cache: "no-store", signal: quick(),
   });
   return jsonOrThrow<T>(res);
 }
@@ -228,7 +235,7 @@ export async function changePassword(
     method: "POST",
     headers: { Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    cache: "no-store",
+    cache: "no-store", signal: quick(),
   });
   return jsonOrThrow(res);
 }
@@ -236,7 +243,7 @@ export async function changePassword(
 export async function me(jwt: string): Promise<{ authenticated: true; user: AuthUser }> {
   const res = await fetch(`${BASE}/api/auth/me`, {
     headers: { Authorization: `Bearer ${jwt}` },
-    cache: "no-store",
+    cache: "no-store", signal: quick(),
   });
   return jsonOrThrow<{ authenticated: true; user: AuthUser }>(res);
 }
@@ -248,7 +255,7 @@ export async function walletInfo(userId: number): Promise<WalletInfo> {
     `${BASE}/s2s/wallet/me?user_id=${userId}`,
     {
       headers: { "X-Api-Key": S2S_KEY },
-      cache: "no-store",
+      cache: "no-store", signal: quick(),
     },
   );
   return jsonOrThrow<WalletInfo>(res);
@@ -283,7 +290,7 @@ export type DmConsumeResult = {
 export async function dmCreditsMe(userId: number): Promise<{ user_id: number; credits: number }> {
   const res = await fetch(`${BASE}/s2s/dm-credits/me?user_id=${userId}`, {
     headers: { "X-Api-Key": S2S_KEY },
-    cache: "no-store",
+    cache: "no-store", signal: quick(),
   });
   return jsonOrThrow(res);
 }
@@ -369,7 +376,7 @@ function authHeaders(jwt: string): HeadersInit {
 export async function creditsMe(jwt: string): Promise<CreditsMe> {
   const res = await fetch(`${BASE}/api/credits/me`, {
     headers: authHeaders(jwt),
-    cache: "no-store",
+    cache: "no-store", signal: quick(),
   });
   return jsonOrThrow<CreditsMe>(res);
 }
@@ -380,7 +387,7 @@ export async function myTopupRequests(
 ): Promise<{ requests: TopupRequest[] }> {
   const res = await fetch(`${BASE}/api/credits/topup-requests/mine`, {
     headers: authHeaders(jwt),
-    cache: "no-store",
+    cache: "no-store", signal: quick(),
   });
   return jsonOrThrow(res);
 }
@@ -407,7 +414,7 @@ export async function createTopupRequest(
 export async function referralInfo(jwt: string): Promise<ReferralInfo> {
   const res = await fetch(`${BASE}/api/referrals/me`, {
     headers: authHeaders(jwt),
-    cache: "no-store",
+    cache: "no-store", signal: quick(),
   });
   return jsonOrThrow<ReferralInfo>(res);
 }
@@ -420,7 +427,7 @@ export async function adminListTopups(
 ): Promise<{ requests: AdminTopupRequest[] }> {
   const res = await fetch(
     `${BASE}/api/admin/credit-topups?status=${encodeURIComponent(status)}`,
-    { headers: authHeaders(jwt), cache: "no-store" },
+    { headers: authHeaders(jwt), cache: "no-store", signal: quick() },
   );
   return jsonOrThrow(res);
 }
@@ -541,7 +548,7 @@ export async function adminListUsers(
   const qs = params.toString();
   const res = await fetch(`${BASE}/api/admin/users${qs ? `?${qs}` : ""}`, {
     headers: authHeaders(jwt),
-    cache: "no-store",
+    cache: "no-store", signal: quick(),
   });
   return jsonOrThrow(res);
 }
@@ -587,7 +594,7 @@ export async function adminStats(
 ): Promise<AdminStats> {
   const res = await fetch(
     `${BASE}/api/admin/stats?app_id=${encodeURIComponent(appId)}`,
-    { headers: authHeaders(jwt), cache: "no-store" },
+    { headers: authHeaders(jwt), cache: "no-store", signal: quick() },
   );
   return jsonOrThrow<AdminStats>(res);
 }
@@ -603,7 +610,7 @@ export async function updateBacFiliere(
     method: "PATCH",
     headers: { ...authHeaders(jwt), "Content-Type": "application/json" },
     body: JSON.stringify({ bac_filiere }),
-    cache: "no-store",
+    cache: "no-store", signal: quick(),
   });
   return jsonOrThrow(res);
 }
@@ -616,7 +623,7 @@ export type HistorySessionPayload = Record<string, unknown> & { id: string };
 export async function historyList(jwt: string): Promise<{ sessions: HistorySessionPayload[] }> {
   const res = await fetch(`${BASE}/api/history/sessions`, {
     headers: authHeaders(jwt),
-    cache: "no-store",
+    cache: "no-store", signal: quick(),
   });
   return jsonOrThrow(res);
 }
@@ -630,7 +637,7 @@ export async function historyPut(
     method: "PUT",
     headers: { ...authHeaders(jwt), "Content-Type": "application/json" },
     body: JSON.stringify(session),
-    cache: "no-store",
+    cache: "no-store", signal: quick(),
   });
   return jsonOrThrow(res);
 }
@@ -639,7 +646,7 @@ export async function historyDelete(jwt: string, id: string): Promise<{ ok: true
   const res = await fetch(`${BASE}/api/history/sessions/${encodeURIComponent(id)}`, {
     method: "DELETE",
     headers: authHeaders(jwt),
-    cache: "no-store",
+    cache: "no-store", signal: quick(),
   });
   return jsonOrThrow(res);
 }
@@ -652,7 +659,7 @@ export async function historyImport(
     method: "POST",
     headers: { ...authHeaders(jwt), "Content-Type": "application/json" },
     body: JSON.stringify({ sessions }),
-    cache: "no-store",
+    cache: "no-store", signal: quick(),
   });
   return jsonOrThrow(res);
 }
@@ -666,6 +673,6 @@ export type AdminServices = {
 
 /** État des services et pannes récentes, écrits chaque minute par la surveillance d'auth-api. */
 export async function adminServices(jwt: string): Promise<AdminServices> {
-  const res = await fetch(`${BASE}/api/admin/services`, { headers: authHeaders(jwt), cache: "no-store" });
+  const res = await fetch(`${BASE}/api/admin/services`, { headers: authHeaders(jwt), cache: "no-store", signal: quick() });
   return jsonOrThrow(res);
 }

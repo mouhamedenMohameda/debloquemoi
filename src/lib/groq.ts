@@ -81,6 +81,13 @@ function toUsage(
 // questions, démonstrations détaillées, etc.).
 const DEFAULT_MAX_TOKENS = 16384;
 
+// Délai par appel (le SDK attend 10 minutes par défaut, puis réessaie) : une
+// longue correction de 16k tokens tient en une minute chez Groq ; au-delà,
+// l'appel est bloqué et l'élève attendrait pour rien.
+const CHAT_TIMEOUT_MS = 120_000;
+// Lecture d'une photo : quelques secondes d'habitude.
+const VISION_TIMEOUT_MS = 60_000;
+
 export async function chat(
   messages: ChatMessage[],
   opts: { model?: string; maxTokens?: number } = {},
@@ -92,7 +99,7 @@ export async function chat(
       messages,
       temperature: 0.4,
       max_completion_tokens: opts.maxTokens ?? DEFAULT_MAX_TOKENS,
-    }),
+    }, { timeout: CHAT_TIMEOUT_MS }),
   );
   const finishReason = completion.choices[0]?.finish_reason;
   if (finishReason === "length" && process.env.NODE_ENV !== "production") {
@@ -145,7 +152,7 @@ Transcris fidèlement le texte de l'image ci-dessous (énoncé d'un exercice de 
         ],
       },
     ],
-  }));
+  }, { timeout: VISION_TIMEOUT_MS }));
   return {
     text: stripThinking(completion.choices[0]?.message?.content ?? ""),
     usage: toUsage(completion.usage, VISION_MODEL),
