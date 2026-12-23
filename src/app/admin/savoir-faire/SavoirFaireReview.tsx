@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Relecture des savoir-faire des annales (maths pour l'instant).
+ * Relecture des savoir-faire des annales, en maths, physique-chimie ou SVT.
  *
  * À gauche : les chapitres et leurs savoir-faire, avec le nombre de questions
  * des annales, de sujets et de notions rangés dedans. À droite : le
@@ -31,6 +31,14 @@ const SOURCE_LABEL: Record<SkillQuestion["source"], string> = {
   aucun: "aucune",
 };
 
+type Matiere = "math" | "pc" | "svt";
+
+const MATIERES: { id: Matiere; label: string }[] = [
+  { id: "math", label: "Maths" },
+  { id: "pc", label: "Physique-chimie" },
+  { id: "svt", label: "SVT" },
+];
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, { cache: "no-store", ...init });
   const d = await r.json().catch(() => ({}));
@@ -38,11 +46,11 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return d as T;
 }
 
-function post(a: SkillAction) {
+function post(a: SkillAction, matiere: Matiere) {
   return api("/api/admin/savoir-faire", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(a),
+    body: JSON.stringify({ ...a, matiere }),
   });
 }
 
@@ -166,10 +174,12 @@ function QuestionItem({
 
 function DetailPanel({
   id,
+  matiere,
   onChanged,
   onOpen,
 }: {
   id: string;
+  matiere: Matiere;
   onChanged: () => void;
   onOpen: (id: string) => void;
 }) {
@@ -184,13 +194,15 @@ function DetailPanel({
   const load = useCallback(async () => {
     setError(null);
     try {
-      const r = await api<SkillDetail>(`/api/admin/savoir-faire?vue=detail&id=${encodeURIComponent(id)}`);
+      const r = await api<SkillDetail>(
+        `/api/admin/savoir-faire?vue=detail&id=${encodeURIComponent(id)}&matiere=${matiere}`,
+      );
       setD(r);
       setLabel(r.skill.label);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, [id]);
+  }, [id, matiere]);
 
   useEffect(() => {
     setD(null);
@@ -202,7 +214,7 @@ function DetailPanel({
     setBusy(true);
     setError(null);
     try {
-      await post(a);
+      await post(a, matiere);
       if (reload) await load();
       onChanged();
       return true;
@@ -347,7 +359,7 @@ function DetailPanel({
   );
 }
 
-function ToClassifyPanel({ onChanged }: { onChanged: () => void }) {
+function ToClassifyPanel({ matiere, onChanged }: { matiere: Matiere; onChanged: () => void }) {
   const [d, setD] = useState<SkillsToClassify | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -355,11 +367,11 @@ function ToClassifyPanel({ onChanged }: { onChanged: () => void }) {
 
   const load = useCallback(async () => {
     try {
-      setD(await api<SkillsToClassify>("/api/admin/savoir-faire?vue=a-classer"));
+      setD(await api<SkillsToClassify>(`/api/admin/savoir-faire?vue=a-classer&matiere=${matiere}`));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, []);
+  }, [matiere]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -368,7 +380,7 @@ function ToClassifyPanel({ onChanged }: { onChanged: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await post(a);
+      await post(a, matiere);
       await load();
       onChanged();
     } catch (e) {
@@ -473,6 +485,7 @@ function SkillLine({ s, active, onOpen }: { s: SkillRow; active: boolean; onOpen
 }
 
 export function SavoirFaireReview() {
+  const [matiere, setMatiere] = useState<Matiere>("math");
   const [data, setData] = useState<SkillOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null); // id, ou "__a_classer"
@@ -482,11 +495,12 @@ export function SavoirFaireReview() {
 
   const load = useCallback(async () => {
     try {
-      setData(await api<SkillOverview>("/api/admin/savoir-faire"));
+      setError(null);
+      setData(await api<SkillOverview>(`/api/admin/savoir-faire?matiere=${matiere}`));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, []);
+  }, [matiere]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -502,7 +516,7 @@ export function SavoirFaireReview() {
 
   const create = async () => {
     try {
-      const r = await post({ action: "nouveau", chapitre: newChap, label: newLabel.trim() });
+      const r = await post({ action: "nouveau", chapitre: newChap, label: newLabel.trim() }, matiere);
       setNewLabel("");
       await load();
       const id = (r as { id?: string }).id;
@@ -522,9 +536,29 @@ export function SavoirFaireReview() {
         rangé, puis valide-le. Ce qui est validé servira aux fréquences par chapitre et à la révision après une
         erreur.
       </p>
+      <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Matière">
+        {MATIERES.map((m) => (
+          <button
+            key={m.id}
+            role="tab"
+            aria-selected={matiere === m.id}
+            onClick={() => {
+              if (m.id === matiere) return;
+              setMatiere(m.id);
+              setData(null);
+              setOpen(null);
+              setNewChap("");
+            }}
+            className={`rounded-full px-3 py-1 text-sm font-semibold ring-1 ${
+              matiere === m.id ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-700 ring-slate-200"
+            }`}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
       {t && (
         <div className="mt-3 flex flex-wrap gap-1.5">
-          <Pill tone="indigo">Maths</Pill>
           <Pill>{t.skills} savoir-faire</Pill>
           <Pill tone={t.valides === t.skills ? "green" : "amber"}>
             {t.valides} validé{t.valides > 1 ? "s" : ""}
@@ -594,9 +628,9 @@ export function SavoirFaireReview() {
           </aside>
           <section className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
             {open === "__a_classer" ? (
-              <ToClassifyPanel onChanged={() => void load()} />
+              <ToClassifyPanel key={matiere} matiere={matiere} onChanged={() => void load()} />
             ) : open ? (
-              <DetailPanel id={open} onChanged={() => void load()} onOpen={setOpen} />
+              <DetailPanel id={open} matiere={matiere} onChanged={() => void load()} onOpen={setOpen} />
             ) : (
               <p className="text-sm text-slate-500">Choisis un savoir-faire à gauche pour le relire.</p>
             )}
