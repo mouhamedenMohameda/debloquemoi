@@ -85,6 +85,14 @@ export function CoursEditor() {
   const [hasCourse, setHasCourse] = useState<"all" | "yes" | "no">("all");
   const [minExos, setMinExos] = useState(3);
   const [search, setSearch] = useState("");
+  // Recherche envoyée au serveur 300 ms après la dernière touche, pas à chaque lettre.
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  // Seule la dernière demande de liste s'affiche, même si une ancienne répond après.
+  const listRequest = useRef(0);
 
   // Données
   const [list, setList] = useState<NotionListItem[]>([]);
@@ -110,6 +118,7 @@ export function CoursEditor() {
 
   // ─── Fetch liste notions ────────────────────────────────────────────────
   const fetchList = useCallback(async () => {
+    const n = ++listRequest.current;
     setLoadingList(true);
     try {
       const qs = new URLSearchParams();
@@ -117,7 +126,7 @@ export function CoursEditor() {
       if (filiere) qs.set("filiere", filiere);
       qs.set("min_exos", String(minExos));
       if (hasCourse !== "all") qs.set("has_course", hasCourse === "yes" ? "true" : "false");
-      if (search.trim()) qs.set("q", search.trim());
+      if (query) qs.set("q", query);
       qs.set("limit", "500");
       const r = await fetch(`/api/admin/courses/notions?${qs.toString()}`, {
         cache: "no-store",
@@ -127,13 +136,14 @@ export function CoursEditor() {
         return;
       }
       const data: NotionListResponse = await r.json();
+      if (n !== listRequest.current) return;
       setList(data.items);
       setTotal(data.total);
       setListMeta(data.stats);
     } finally {
-      setLoadingList(false);
+      if (n === listRequest.current) setLoadingList(false);
     }
-  }, [matiere, filiere, minExos, hasCourse, search]);
+  }, [matiere, filiere, minExos, hasCourse, query]);
 
   useEffect(() => {
     fetchList();
