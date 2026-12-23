@@ -15,7 +15,7 @@ import {
   WifiHigh,
   type IconProps,
 } from "phosphor-react-native";
-import type { ComponentType } from "react";
+import { memo, type ComponentType } from "react";
 import { Pressable, View } from "react-native";
 
 import { Surface, Text } from "@/components/ui";
@@ -44,7 +44,7 @@ function Tag({ label, tone = "neutral" }: { label: string; tone?: "neutral" | "g
   );
 }
 
-export function LibraryCard({ resource: r, compact = false }: { resource: LibraryResource; compact?: boolean }) {
+function LibraryCardBase({ resource: r, compact = false }: { resource: LibraryResource; compact?: boolean }) {
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const { Icon, bg, fg } = iconFor(r);
@@ -110,3 +110,6 @@ export function LibraryCard({ resource: r, compact = false }: { resource: Librar
     </Pressable>
   );
 }
+
+// Mémoïsé : taper dans la recherche de la bibliothèque ne redessine pas les lignes inchangées.
+export const LibraryCard = memo(LibraryCardBase);

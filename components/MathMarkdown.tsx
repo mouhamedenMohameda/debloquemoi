@@ -28,6 +28,9 @@ import { estLienExterne, idRappel } from "@/lib/externalLink";
  */
 export function MathMarkdown({ markdown }: { markdown: string }) {
   const [height, setHeight] = useState(80);
+  // Tant que KaTeX n'a pas dessiné la page (première hauteur reçue) : des
+  // lignes grises plutôt qu'un cadre vide.
+  const [ready, setReady] = useState(false);
 
   // Sanitization côté RN : le résultat (déjà normalisé) est injecté dans la page.
   const html = useMemo(() => buildHtml(sanitizeLatex(markdown ?? "")), [markdown]);
@@ -57,9 +60,27 @@ export function MathMarkdown({ markdown }: { markdown: string }) {
         }}
         onMessage={(e) => {
           const n = Number(e.nativeEvent.data);
-          if (!Number.isNaN(n) && n > 0) setHeight(Math.ceil(n) + 4);
+          if (!Number.isNaN(n) && n > 0) {
+            setHeight(Math.ceil(n) + 4);
+            setReady(true);
+          }
         }}
       />
+      {ready ? null : <MathSkeleton />}
+    </View>
+  );
+}
+
+function MathSkeleton() {
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityLabel="Chargement"
+      style={{ position: "absolute", top: 8, left: 0, right: 0, gap: 8 }}
+    >
+      {["92%", "75%", "84%"].map((w) => (
+        <View key={w} style={{ width: w as `${number}%`, height: 12, borderRadius: 6, backgroundColor: "rgba(15,23,42,0.06)" }} />
+      ))}
     </View>
   );
 }

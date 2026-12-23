@@ -1,3 +1,4 @@
+import { memo } from "react";
 /**
  * Fiche d'un cours (BacUp ou libre) : titre de l'auteur, source, crédit
  * (auteur, et licence pour un cours libre, comme la licence le demande) et ouverture dans l'appli (PDF) ou
@@ -23,7 +24,7 @@ function Tag({ label }: { label: string }) {
   );
 }
 
-export function CourseCard({ course: c }: { course: OpenCourse }) {
+function CourseCardBase({ course: c }: { course: OpenCourse }) {
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const pdf = c.format === "pdf";
@@ -81,3 +82,6 @@ export function CourseCard({ course: c }: { course: OpenCourse }) {
     </Pressable>
   );
 }
+
+// Mémoïsé : taper dans la recherche de la bibliothèque ne redessine pas les lignes inchangées.
+export const CourseCard = memo(CourseCardBase);
