@@ -12,12 +12,12 @@ export const metadata: Metadata = {
   description: "Quelles données BacUp collecte, pourquoi, et comment supprimer ton compte.",
 };
 
-const UPDATED = "14 décembre 2026";
-const UPDATED_AR = "14 ديسمبر 2026";
+const UPDATED = "23 décembre 2026";
+const UPDATED_AR = "23 ديسمبر 2026";
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-6">
+    <section id={id} className="mt-6 scroll-mt-6">
       <h2 className="text-base font-bold text-ink">{title}</h2>
       <div className="mt-2 space-y-2 text-sm leading-6 text-muted">{children}</div>
     </section>
@@ -64,16 +64,18 @@ export default function PrivacyPage() {
 
         <Section title="Conservation">
           <p>
-            Tes données de compte sont gardées tant que ton compte existe. Dans l&apos;application, l&apos;historique de tes
-            exercices reste sur ton téléphone.
+            Tes données de compte sont gardées tant que ton compte existe. L&apos;historique de tes exercices (tes 50
+            derniers exercices et leurs corrections) est enregistré sur ton compte, pour que tu le retrouves dans
+            l&apos;application et sur le site. Tu peux effacer un exercice de l&apos;historique à tout moment : il disparaît
+            sur tous tes appareils.
           </p>
         </Section>
 
-        <Section title="Supprimer ton compte">
+        <Section id="supprimer-compte" title="Supprimer ton compte">
           <p>
             Dans l&apos;application : onglet Compte, puis « Supprimer mon compte ». Ton compte, tes crédits, tes demandes de
-            recharge et leurs captures, et tes données de parrainage sont effacés définitivement. Tu peux aussi le
-            demander sur WhatsApp.
+            recharge et leurs captures, l&apos;historique de tes exercices et tes données de parrainage sont effacés
+            définitivement. Tu peux aussi le demander sur WhatsApp.
           </p>
         </Section>
 
@@ -119,12 +121,15 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="مدة الحفظ">
-          <p>نحتفظ ببيانات حسابك ما دام الحساب موجودا. في التطبيق، يبقى أرشيف تمارينك على هاتفك.</p>
+          <p>
+            نحتفظ ببيانات حسابك ما دام الحساب موجودا. يُحفظ أرشيف تمارينك (آخر 50 تمرينا مع تصحيحاتها) في حسابك، لتجده في
+            التطبيق وفي الموقع. يمكنك حذف أي تمرين من الأرشيف في أي وقت، فيختفي من كل أجهزتك.
+          </p>
         </Section>
 
         <Section title="حذف حسابك">
           <p>
-            في التطبيق : تبويب الحساب، ثم « حذف حسابي ». يُحذف حسابك ورصيدك وطلبات الشحن ولقطاتها وبيانات الإحالة نهائيا.
+            في التطبيق : تبويب الحساب، ثم « حذف حسابي ». يُحذف حسابك ورصيدك وطلبات الشحن ولقطاتها وأرشيف تمارينك وبيانات الإحالة نهائيا.
             يمكنك أيضا طلب ذلك عبر واتساب.
           </p>
         </Section>
