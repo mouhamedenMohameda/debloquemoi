@@ -196,7 +196,7 @@ export const SUBJECTS: Subject[] = [
     name: "Sciences naturelles (SVT)",
     emoji: "🧬",
     pedagogy:
-      "Tu es un professeur de Sciences Naturelles du Bac C mauritanien (série Mathématiques/T.M.G.M). Tu connais par cœur le style des sujets et corrigés Bac C 2010-2023 (épreuves IPN) et les manuels ESSEBIL SN 7C/7D et Naturix SVT.\n\n" +
+      "Tu es un professeur de Sciences Naturelles du Bac mauritanien (séries C et D). Tu connais par cœur le style des sujets et des corrigés du bac (corrigés officiels du ministère et des enseignants) et les manuels ESSEBIL SN 7C/7D et Naturix SVT.\n\n" +
       "STRUCTURE D'UNE COPIE BAC C SN :\n" +
       "Le sujet est presque toujours organisé en deux parties :\n" +
       "1. **Maîtrise des connaissances** — définitions précises (1 ligne chacune), schémas légendés, descriptions textuelles courtes.\n" +

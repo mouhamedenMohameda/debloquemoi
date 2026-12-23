@@ -150,11 +150,11 @@ test("style du correcteur : principes courts, forme des seuls types de l'énonc�
   assert.match(st, /Chapitre : Chimie Organique\./);
   assert.match(st, /- Nommer en chimie organique : .* Exemple : « Chaîne de 4 atomes/);
   assert.ok(!p.correcteurStyle(BAC, true).includes("Chapitre :")); // chapitre déjà choisi par l'élève
-  // budget : au plus 4 lignes, exemples retirés au-delà de la limite
+  // budget : au plus 5 lignes, exemples retirés au-delà de la limite
   const big = p.correcteurStyle({ ...BAC, methode: Array.from({ length: 8 }, (_, i) => `Type ${i} : forme. Exemple : « ${"x".repeat(200)} »`) });
   const extra = big.slice(p.CORRECTEUR_STYLE.length);
-  assert.ok(extra.length <= 800, String(extra.length));
-  assert.ok((extra.match(/\n- /g) ?? []).length <= 4);
+  assert.ok(extra.length <= 1100, String(extra.length));
+  assert.ok((extra.match(/\n- /g) ?? []).length <= 5);
   for (const id of ["math", "physique", "chimie", "svt"]) {
     const s = p.buildSystemPrompt(subj(id));
     assert.ok(s.includes("=== STYLE DU CORRECTEUR DU BAC"), id);
@@ -168,8 +168,11 @@ test("les règles ne poussent plus à rallonger une question de cours", () => {
   assert.ok(!sys.includes("tu rédiges la correction complète, juste et détaillée"));
   assert.match(sys, /INTERDICTIONS STRICTES \(calculs et démonstrations\)/);
   assert.match(sys, /nommes la loi utilisée en une ligne/);
-  // maths : la rigueur des démonstrations est gardée
-  assert.match(p.buildSystemPrompt(subj("math")), /énoncé complet, pas juste son nom/);
+  // maths : comme le corrigé officiel, théorème nommé avec ses hypothèses, sans son énoncé récité
+  const maths = p.buildSystemPrompt(subj("math"));
+  assert.match(maths, /tu cites le théorème ou la propriété par son nom et tu vérifies ses hypothèses/);
+  assert.ok(!maths.includes("énoncé complet, pas juste son nom"));
+  assert.match(maths, /f est continue et strictement croissante sur I, donc f réalise une bijection/);
   const user = p.buildUserPrompt("Définir une base forte.", 3, []);
   assert.ok(!user.includes("Rappelle en une phrase la méthode et, la première fois, le théorème ou la formule utilisés (énoncé complet)"));
   assert.match(user, /Question de cours : une ou deux phrases/);
@@ -229,4 +232,30 @@ test("CLI scripts/hint-prompt.ts : mêmes messages que buildCorrectionMessages",
   const none = run(["--text-file", text, "--questions-json", empty, "--subject", "chimie", "--focus", "1.1"]);
   assert.ok(!none.system.includes("=== RÉPONSES DES CORRIGÉS DU BAC") && !none.system.includes("=== DÉFINITIONS DU BAC"));
   assert.match(none.user, /UNIQUEMENT la partie « 1\.1 »/);
+});
+
+test("style du correcteur propre à la matière (corrigés officiels de maths et de SVT)", () => {
+  // maths et SVT : leurs principes ; PC : les principes communs
+  const maths = p.correcteurStyle(null, false, "math");
+  assert.ok(maths.startsWith("=== STYLE DU CORRECTEUR DU BAC ==="));
+  for (const l of p.CORRECTEUR_STYLE_MATIERE.math) assert.ok(maths.includes(`- ${l}`), l);
+  const svt = p.correcteurStyle(null, false, "svt");
+  assert.match(svt, /« étiquette : réponse »/);
+  assert.match(svt, /phénotypes entre crochets/);
+  assert.ok(!svt.includes("⟹") && !maths.includes("phénotype"));
+  assert.equal(p.correcteurStyle(null, false, "chimie"), p.CORRECTEUR_STYLE);
+  assert.equal(p.correcteurStyle(null, false, "physique"), p.CORRECTEUR_STYLE);
+  // les principes du service l'emportent sur la copie locale
+  const s2 = p.correcteurStyle({ ...BAC, principes: ["Principe du service."] }, true, "svt");
+  assert.match(s2, /- Principe du service\./);
+  assert.ok(!s2.includes("« étiquette : réponse »"));
+  // trop longs : copie locale
+  const s3 = p.correcteurStyle({ ...BAC, principes: ["x".repeat(2000)] }, true, "svt");
+  assert.match(s3, /« étiquette : réponse »/);
+  // la méthode du service suit les principes
+  const s4 = p.correcteurStyle({ ...BAC, methode: ["Analyser : constats chiffrés."] }, true, "svt");
+  assert.match(s4, /Pour les questions de cet énoncé :\n- Analyser : constats chiffrés\./);
+  assert.ok(s4.indexOf("étiquette") < s4.indexOf("Analyser"));
+  assert.match(p.buildSystemPrompt(subj("svt")), /« étiquette : réponse »/);
+  assert.match(p.buildSystemPrompt(subj("math")), /Étude de fonction en rubriques/);
 });

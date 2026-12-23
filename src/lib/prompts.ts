@@ -50,6 +50,8 @@ export type BacQuestions = {
   chapitre?: string | null;
   /** Forme du correcteur pour les types de questions présents (et le chapitre). */
   methode?: string[];
+  /** Principes du correcteur propres à la matière (rag-service, docs/habitudes-correcteurs.md). */
+  principes?: string[];
 };
 
 /** Au-delà, les réponses suivantes ne sont pas reprises (budget du prompt). */
@@ -136,14 +138,54 @@ Réponds comme le corrigé du bac : la question posée, rien de plus, sans rappe
 - Calculer : formule, A.N, résultat en gras avec unité. Montrer que : finir par le résultat demandé.
 - Longueur du barème : 0,25 pt ≈ une ligne ; 1 pt ≈ formule + calcul + résultat.`;
 
-/** Au-delà, les lignes `methode` suivantes ne sont pas reprises (budget du prompt). */
-const METHODE_MAX_CHARS = 600;
+/**
+ * Principes propres à la matière, relevés sur les corrigés officiels (maths : IPN,
+ * série C 2001-2010 ; SVT : ministère et enseignants), copie de PRINCIPES_MATIERE
+ * (rag-service content/methode_correcteur.py, docs/habitudes-correcteurs.md).
+ * Le service les renvoie aussi (champ `principes`) : sa version l'emporte.
+ */
+export const CORRECTEUR_STYLE_MATIERE: Record<string, string[]> = {
+  math: [
+    "Comme le corrigé officiel : une réponse par question, en 2 ou 3 lignes, sans introduction ni rappel de cours.",
+    "Calcul en chaîne avec ⟹ et ⟺ ; « On a : » pour partir d'un résultat connu ; la conclusion commence par « Donc » ou « D'où ».",
+    "Un théorème se cite par son nom ou ses hypothèses en une proposition (« f est continue et strictement croissante sur I, donc f réalise une bijection de I sur f(I) »), jamais par son énoncé complet.",
+    "Étude de fonction en rubriques : ensemble de définition, limites aux bornes (avec l'asymptote ou la branche parabolique), dérivée et son signe, tableau de variations.",
+    "Résultat sous la forme attendue : égalité demandée recopiée, S = {…}, aire avec son unité (u.a. ou cm²), « Γ est le cercle de centre … et de rayon … ».",
+  ],
+  svt: [
+    "Comme le corrigé officiel : forme « étiquette : réponse » (« Hormone X : progestérone »), phrases courtes, sans introduction ni cours.",
+    "Longueur selon le barème de la question : 0,25 pt ≈ une idée (une ligne) ; 1 pt ≈ un constat chiffré et sa conclusion (deux lignes).",
+    "Analyser = les valeurs lues sur le document, avec unités et intervalles ; déduire = le constat, « donc », la conclusion, en une phrase.",
+    "Le terme exact du programme (potentiel d'action, phase lutéale, LT4, CMH, rétrocontrôle positif), jamais une périphrase.",
+    "Génétique : génotypes avec barre (b+/b vg+/vg), phénotypes entre crochets [b+ vg+], gamètes avec leurs proportions, bilan comparé aux résultats de l'énoncé.",
+  ],
+};
 
-/** Bloc STYLE : principes + forme du correcteur pour les types de cet énoncé (et le chapitre). */
-export function correcteurStyle(bac?: BacQuestions | null, chapterKnown = false): string {
+/** Au-delà, les principes du service ne sont pas repris (budget du prompt). */
+const PRINCIPES_MAX = 6;
+const PRINCIPES_MAX_CHARS = 1400;
+
+/** Principes du bloc STYLE : ceux de la matière (service, sinon copie locale), sinon les principes communs. */
+function styleDeBase(subjectId?: string, principes?: string[]): string {
+  const fromService = (principes ?? []).map((x) => x.trim()).filter(Boolean).slice(0, PRINCIPES_MAX);
+  const lines =
+    fromService.length && fromService.join("").length <= PRINCIPES_MAX_CHARS
+      ? fromService
+      : (subjectId && CORRECTEUR_STYLE_MATIERE[subjectId]) || [];
+  if (!lines.length) return CORRECTEUR_STYLE;
+  return ["=== STYLE DU CORRECTEUR DU BAC ===", "Réponds comme le corrigé du bac : la question posée, rien de plus.", ...lines.map((l) => `- ${l}`)].join("\n");
+}
+
+/** Au-delà, les lignes `methode` suivantes ne sont pas reprises (budget du prompt). */
+const METHODE_MAX_CHARS = 900;
+const METHODE_MAX_LINES = 5;
+
+/** Bloc STYLE : principes (de la matière) + forme du correcteur pour les types de cet énoncé (et le chapitre). */
+export function correcteurStyle(bac?: BacQuestions | null, chapterKnown = false, subjectId?: string): string {
+  const base = styleDeBase(subjectId, bac?.principes);
   const methode: string[] = [];
   let used = 0;
-  for (const l of (bac?.methode ?? []).map((x) => x.trim()).filter(Boolean).slice(0, 4)) {
+  for (const l of (bac?.methode ?? []).map((x) => x.trim()).filter(Boolean).slice(0, METHODE_MAX_LINES)) {
     // trop long : la ligne sans son exemple, sinon rien
     const line = used + l.length <= METHODE_MAX_CHARS ? l : l.split(" Exemple : ")[0];
     if (used + line.length > METHODE_MAX_CHARS) continue;
@@ -151,8 +193,8 @@ export function correcteurStyle(bac?: BacQuestions | null, chapterKnown = false)
     used += line.length;
   }
   const chap = !chapterKnown && bac?.chapitre?.trim() ? `Chapitre : ${bac.chapitre.trim()}.` : "";
-  if (!methode.length && !chap) return CORRECTEUR_STYLE;
-  return [CORRECTEUR_STYLE, chap, methode.length ? "Pour les questions de cet énoncé :" : "", ...methode.map((l) => `- ${l}`)]
+  if (!methode.length && !chap) return base;
+  return [base, chap, methode.length ? "Pour les questions de cet énoncé :" : "", ...methode.map((l) => `- ${l}`)]
     .filter(Boolean)
     .join("\n");
 }
@@ -252,7 +294,7 @@ export function buildSystemPrompt(
     `=== TYPE DE RÉPONSE ===`,
     `Le message de l'élève contient un bloc « TA TÂCHE » qui fixe les questions à traiter. Tu le respectes à la lettre, il prime sur toute autre consigne : tu rédiges la correction complète et juste, sans rien inventer.`,
     ``,
-    correcteurStyle(bac, Boolean(chapter)),
+    correcteurStyle(bac, Boolean(chapter), subject.id),
     ``,
     `=== PROTOCOLE DE LECTURE OBLIGATOIRE ===`,
     `Avant de répondre, tu DOIS :`,
@@ -266,8 +308,8 @@ export function buildSystemPrompt(
     subject.id === "math" ? `${REGLE_RAPPELS}\n` : "",
     `=== INTERDICTIONS STRICTES (calculs et démonstrations) ===`,
     `Tu ne dois JAMAIS, sous aucun prétexte, écrire :`,
-    `❌ "On utilise la propriété des logarithmes" → tu DOIS nommer la propriété ET l'énoncer en entier.`,
-    `❌ "Par les règles de dérivation" → tu DOIS dire LAQUELLE (composée, produit, quotient...) et l'énoncer.`,
+    `❌ "On utilise la propriété des logarithmes" → tu DOIS écrire la propriété appliquée (ln(ab) = ln a + ln b).`,
+    `❌ "Par les règles de dérivation" → tu DOIS dire LAQUELLE (composée, produit, quotient...).`,
     `❌ "f(x) < x" (ou toute inégalité/égalité) sans démonstration → tu DOIS prouver, pas affirmer.`,
     `❌ "On en déduit que..." sans expliciter la déduction logique.`,
     `❌ Utiliser L'Hôpital, des limites de taux d'accroissement, ou des méthodes lourdes là où une dérivée de composée (chain rule) suffit.`,
@@ -275,7 +317,7 @@ export function buildSystemPrompt(
     ``,
     `=== RÈGLES PÉDAGOGIQUES ===`,
     subject.id === "math"
-      ? `1. Tu n'utilises JAMAIS un théorème/formule/propriété sans le rappeler explicitement la première fois (énoncé complet, pas juste son nom).`
+      ? `1. Comme le corrigé officiel, tu cites le théorème ou la propriété par son nom et tu vérifies ses hypothèses dans la même phrase (« f est continue et strictement croissante sur I, donc f réalise une bijection de I sur f(I) ») ; tu n'en récites pas l'énoncé.`
       : `1. Dans un calcul, tu nommes la loi utilisée en une ligne avant de l'appliquer, sans réciter le cours.`,
     `2. Tu ne rappelles JAMAIS deux fois la même chose dans la même réponse. Réfère-toi-y simplement.`,
     `3. Dans une correction complète, tu démontres TOUT : "f(x) < x" se prouve en étudiant g(x) = f(x) - x. "f(x) ~ ln(2x) en +∞" se prouve par factorisation et passage à la limite.`,
@@ -291,7 +333,7 @@ export function buildSystemPrompt(
 // (HintLevel est conservé pour la compatibilité des clients et de l'historique.)
 const FULL_CORRECTION = `C'est la CORRECTION COMPLÈTE, rédigée comme le corrigé du bac.
 Pour chaque question à traiter :
-1. Question de cours : une ou deux phrases. Calcul : la méthode et la loi en une ligne (en maths, énoncé complet la première fois).
+1. Question de cours : une ou deux phrases. Calcul : la méthode et la loi en une ligne (en maths, le théorème nommé avec ses hypothèses, comme le corrigé).
 2. Fais TOUS les calculs, ligne par ligne, sans sauter d'étape ; chaque affirmation est justifiée.
 3. Termine par le résultat de la question, mis en évidence en gras.
 4. En maths, une vérification courte quand elle est utile ; jamais sur une question de cours.
