@@ -1,3 +1,4 @@
+import { memo } from "react";
 /**
  * Un sujet d'olympiade : titre, année, source, puis un bouton par fichier PDF
  * (sujet, corrigé, langue). Chaque bouton ouvre le PDF de la source dans le
@@ -12,7 +13,7 @@ import { fileLabel, type OlympiadPaper } from "@/lib/olympiadPapers";
 import { openPdf } from "@/lib/openPdf";
 import { colors } from "@/lib/theme";
 
-export function PaperRow({ paper: p, showYear = false }: { paper: OlympiadPaper; showYear?: boolean }) {
+function PaperRowBase({ paper: p, showYear = false }: { paper: OlympiadPaper; showYear?: boolean }) {
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const year = p.yearLabel ?? String(p.year);
@@ -50,3 +51,6 @@ export function PaperRow({ paper: p, showYear = false }: { paper: OlympiadPaper;
     </Surface>
   );
 }
+
+// Mémoïsé : taper dans la recherche de la bibliothèque ne redessine pas les lignes inchangées.
+export const PaperRow = memo(PaperRowBase);

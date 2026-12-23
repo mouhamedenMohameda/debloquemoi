@@ -46,6 +46,9 @@ function notifyUnauthenticated() {
   }
 }
 
+/** Au-delà, une lecture (annales, historique, solde…) est abandonnée. */
+export const GET_TIMEOUT_MS = 30_000;
+
 async function request<T>(
   base: string,
   method: Method,
@@ -68,11 +71,18 @@ async function request<T>(
   if (locale) headers["X-Locale"] = locale;
 
   const url = `${base}${path}`;
+  // Lectures (GET) : coupées au-delà de GET_TIMEOUT_MS, pour qu'un réseau
+  // bloqué affiche une erreur au lieu d'un écran qui tourne sans fin. Pas
+  // d'envoi coupé (correction par l'IA, photo, recharge) : couper une demande
+  // déjà partie laisserait un doute sur ce que le serveur a fait.
+  const ctrl = method === "GET" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), GET_TIMEOUT_MS) : null;
   let res: Response;
   try {
     res = await fetch(url, {
       method,
       headers,
+      signal: ctrl?.signal,
       body:
         body === undefined
           ? undefined
@@ -81,6 +91,11 @@ async function request<T>(
             : JSON.stringify(body),
     });
   } catch (e) {
+    if (timer) clearTimeout(timer);
+    if (ctrl?.signal.aborted) {
+      console.warn(`[api] timeout ${method} ${url}`);
+      throw new ApiError(0, "Le serveur met trop de temps à répondre. Réessaie.", null);
+    }
     // Échec réseau (offline, DNS, CORS, certif). Remonte un ApiError lisible
     // plutôt qu'un TypeError opaque ("Network request failed").
     const msg = e instanceof Error ? e.message : "Erreur réseau.";
@@ -91,10 +106,21 @@ async function request<T>(
   if (meta) {
     meta.status = res.status;
     meta.etag = res.headers.get("etag");
-    if (res.status === 304) return undefined as T;
+    if (res.status === 304) {
+      if (timer) clearTimeout(timer);
+      return undefined as T;
+    }
   }
 
-  const text = await res.text();
+  let text: string;
+  try {
+    text = await res.text();
+  } catch (e) {
+    if (ctrl?.signal.aborted) throw new ApiError(0, "Le serveur met trop de temps à répondre. Réessaie.", null);
+    throw new ApiError(0, `Erreur réseau : ${e instanceof Error ? e.message : "réponse coupée."}`, null);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   const parsed: unknown = text ? safeJson(text) : null;
 
   if (!res.ok) {

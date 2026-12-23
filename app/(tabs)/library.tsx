@@ -12,7 +12,7 @@
  * se parcourt sans connexion. Chaque fiche est un lien crédité vers sa source.
  */
 import { BookOpenText, Books, GraduationCap, MagnifyingGlass, Trophy, X } from "phosphor-react-native";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { CourseCard } from "@/components/CourseCard";
@@ -53,25 +53,27 @@ export default function Library() {
   const [chapter, setChapter] = useState<ChapterId | null>(null);
   const [competition, setCompetition] = useState<CompetitionId>("mauritanie");
   const [query, setQuery] = useState("");
-  const searching = query.trim().length > 0;
+  // La liste se met à jour juste après la frappe : le clavier reste fluide.
+  const shown = useDeferredValue(query);
+  const searching = shown.trim().length > 0;
   const chapters = useMemo(() => CHAPTERS.filter((c) => chaptersWithCourses().includes(c.id)), []);
   const bacPapers = useMemo(() => bacPapersFor(filiere), [filiere]);
 
   const resources = useMemo(() => {
-    if (searching) return searchLibrary(query);
+    if (searching) return searchLibrary(shown);
     if (tab === "bac") return resourcesFor("bac", { filiere });
     return [];
-  }, [searching, query, tab, filiere]);
+  }, [searching, shown, tab, filiere]);
   const courses = useMemo(
-    () => (searching ? searchCourses(query) : tab === "cours" ? coursesFor(chapter) : []),
-    [searching, query, tab, chapter],
+    () => (searching ? searchCourses(shown) : tab === "cours" ? coursesFor(chapter) : []),
+    [searching, shown, tab, chapter],
   );
   const papers = useMemo(() => {
-    if (searching) return searchPapers(query).slice(0, 30);
+    if (searching) return searchPapers(shown).slice(0, 30);
     if (tab === "bac") return bacPapers;
     if (tab === "olympiades") return papersFor(competition);
     return [];
-  }, [searching, query, tab, competition, bacPapers]);
+  }, [searching, shown, tab, competition, bacPapers]);
   const empty = resources.length === 0 && courses.length === 0 && papers.length === 0;
 
   function pickTab(t: Tab) {
@@ -109,7 +111,7 @@ export default function Library() {
           className="flex-1 px-3 py-4 text-[15px] text-ink"
           style={{ outlineStyle: "none" } as object}
         />
-        {searching ? (
+        {query.trim() ? (
           <Pressable
             onPress={() => setQuery("")}
             accessibilityLabel={ar ? "مسح البحث" : "Effacer la recherche"}
