@@ -182,3 +182,19 @@ Les passages entre crochets sont à compléter par toi.
 10. Dans App Store Connect : fiche, captures, étiquette de confidentialité,
     classification par âge, URL de confidentialité, notes et compte démo,
     disponibilité (pays), puis « Soumettre pour vérification ».
+
+## 8. Version 1.0.3 (23 déc. 2026)
+
+Version : 1.0.3 dans `app.json`. Le numéro de build et le versionCode
+Android montent tout seuls (EAS). Dans App Store Connect, crée la version
+1.0.3 et joins-y la nouvelle build.
+
+« Nouveautés de cette version » :
+
+> Nouveau : la physique-chimie et la SVT. Photographie un exercice : BacUp reconnaît la matière et le corrige. La Bibliothèque a maintenant des cours en PDF de maths, de physique-chimie et de SVT, un par chapitre. Les annales et les PDF déjà ouverts restent lisibles sans connexion, et tu peux photographier plusieurs exercices puis choisir lequel corriger.
+
+> جديد : الفيزياء والكيمياء وعلوم الحياة والأرض. صوّر تمرينا : يتعرّف BacUp على المادة ويصححه. وفي المكتبة الآن دروس PDF في الرياضيات والفيزياء والكيمياء وعلوم الحياة والأرض، درس لكل فصل. الحوليات وملفات PDF التي فتحتها تبقى مقروءة دون اتصال، ويمكنك تصوير عدة تمارين ثم اختيار التمرين الذي تريد تصحيحه.
+
+La description de la fiche parle encore seulement des maths : ajoute la
+physique-chimie et la SVT si tu veux qu'elle suive (Apple accepte une
+description qui décrit ce que l'équipe de revue voit).
