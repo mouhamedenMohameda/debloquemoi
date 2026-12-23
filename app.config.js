@@ -11,6 +11,9 @@
  * - iPhone seulement (évite les captures iPad et la revue sur iPad) ;
  * - version d'exécution et URL des mises à jour OTA (expo-updates).
  *
+ * Et pour Google Play : le manifeste d'expo-camera ajoute RECORD_AUDIO même
+ * avec recordAudioAndroid: false ; on le bloque (l'app n'enregistre aucun son).
+ *
  * Après `eas init`, l'identifiant du projet va dans app.json :
  *   "extra": { "eas": { "projectId": "…" } }
  */
@@ -44,6 +47,13 @@ module.exports = ({ config }) => {
       fr: "./locales/fr.json",
       ar: "./locales/ar.json",
       ...config.locales,
+    },
+    android: {
+      ...config.android,
+      blockedPermissions: [
+        ...(config.android?.blockedPermissions ?? []),
+        "android.permission.RECORD_AUDIO",
+      ],
     },
     ios: {
       ...config.ios,

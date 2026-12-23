@@ -1,4 +1,6 @@
 {
-  "NSCameraUsageDescription": "نستعمل الكاميرا لتصوير التمرين الذي تريد تصحيحه.",
-  "NSPhotoLibraryUsageDescription": "نستعمل صورك لاختيار صورة تمرين."
+  "ios": {
+    "NSCameraUsageDescription": "نستعمل الكاميرا لتصوير التمرين الذي تريد تصحيحه.",
+    "NSPhotoLibraryUsageDescription": "نستعمل صورك لاختيار صورة تمرين."
+  }
 }
