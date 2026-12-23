@@ -5,6 +5,11 @@
 import {
   bacPapersFor,
   BACUP_COURSES,
+  BACUP_PC_COURSES,
+  BACUP_SVT_COURSES,
+  COURSE_SUBJECTS,
+  coursesOfSubject,
+  subjectOf,
   BACUP_COURSES_BASE,
   BAC_PAPERS,
   chaptersWithCourses,
@@ -131,7 +136,11 @@ test("sujets du bac : recherche « bac C 2024 », en arabe", () => {
 // ── Cours libres ────────────────────────────────────────────────────────────
 
 test("cours libres : PDF ouverts de niveau lycée, auteur et licence partout", () => {
-  assert.equal(CHAPTERS.length, 12);
+  assert.equal(CHAPTERS.filter((c) => c.subject === "maths").length, 12);
+  assert.equal(CHAPTERS.filter((c) => c.subject === "pc").length, 12);
+  assert.equal(CHAPTERS.filter((c) => c.subject === "svt").length, 5);
+  assert.equal(new Set(CHAPTERS.map((c) => c.id)).size, CHAPTERS.length);
+  for (const ch of CHAPTERS) assert.ok(/[؀-ۿ]/.test(ch.label.ar), `libellé arabe : ${ch.id}`);
   const seen = new Set<string>();
   for (const c of OPEN_COURSES) {
     assert.ok(!seen.has(c.id), `id en double : ${c.id}`);
@@ -160,22 +169,41 @@ test("cours libres : chapitres couverts et chapitres vides", () => {
   assert.equal(creditLine(BACUP_COURSES[0]), "BacUp");
 });
 
-test("cours BacUp : 13 PDF sur le site BacUp, un par chapitre, en tête de chaque chapitre", () => {
+test("cours BacUp : 13 PDF de maths, 12 de physique-chimie, 5 de SVT sur le site BacUp, en tête de chaque chapitre", () => {
   assert.equal(BACUP_COURSES.length, 13);
-  for (const c of BACUP_COURSES) {
+  assert.equal(BACUP_PC_COURSES.length, 12);
+  assert.equal(BACUP_SVT_COURSES.length, 5);
+  for (const c of [...BACUP_COURSES, ...BACUP_PC_COURSES, ...BACUP_SVT_COURSES]) {
     assert.ok(/^https:\/\/bac\.radar-mr\.com\/static\/cours\/[a-z-]+-bacup\.pdf$/.test(c.url), `adresse : ${c.url}`);
     assert.ok(c.url.startsWith(BACUP_COURSES_BASE));
     assert.ok(isViewablePdfUrl(c.url), `lecteur : ${c.id}`);
     assert.ok(c.note && /[؀-ۿ]/.test(c.note.ar), `note arabe : ${c.id}`);
     assert.equal(OPEN_COURSES.filter((x) => x.id === c.id).length, 1);
   }
-  assert.equal(show([...new Set(BACUP_COURSES.flatMap((c) => c.chapters))].sort()), show(CHAPTERS.map((c) => c.id).sort()));
+  assert.equal(
+    show([...new Set([...BACUP_COURSES, ...BACUP_PC_COURSES, ...BACUP_SVT_COURSES].flatMap((c) => c.chapters))].sort()),
+    show(CHAPTERS.map((c) => c.id).sort()),
+  );
   for (const ch of CHAPTERS) {
     assert.equal(coursesFor(ch.id)[0].author, "BacUp", `chapitre ${ch.id}`);
   }
   assert.equal(show(ids(coursesFor("fonctions")).slice(0, 2)), show(["bacup-limites-continuite", "bacup-etude-de-fonctions"]));
   assert.ok(ids(searchCourses("bacup coniques")).includes("bacup-coniques"));
   assert.ok(ids(searchCourses("الإحصاء")).includes("bacup-statistique-deux-variables"));
+  assert.ok(ids(searchCourses("RLC")).includes("bacup-circuits-rc-rl-rlc"));
+  assert.ok(ids(searchCourses("علم المناعة")).includes("bacup-immunologie-svt"));
+});
+
+test("cours par matière : chaque matière a ses chapitres et seulement ses cours", () => {
+  assert.equal(show(chaptersWithCourses(OPEN_COURSES, "pc")), show(CHAPTERS.filter((c) => c.subject === "pc").map((c) => c.id)));
+  assert.equal(show(chaptersWithCourses(OPEN_COURSES, "svt")), show(CHAPTERS.filter((c) => c.subject === "svt").map((c) => c.id)));
+  assert.equal(coursesOfSubject("pc").length, 12);
+  assert.equal(coursesOfSubject("svt").length, 5);
+  assert.equal(coursesOfSubject("maths").length + 17, OPEN_COURSES.length);
+  assert.ok(coursesOfSubject("maths").every((c) => subjectOf(c) === "maths"));
+  assert.equal(show(ids(coursesFor(null, coursesOfSubject("svt")))), show(ids(BACUP_SVT_COURSES)));
+  assert.equal(show(ids(coursesFor("pc-rlc", coursesOfSubject("pc")))), show(["bacup-circuits-rc-rl-rlc"]));
+  assert.equal(COURSE_SUBJECTS.length, 3);
 });
 
 test("cours libres : recherche par chapitre, auteur, en arabe", () => {

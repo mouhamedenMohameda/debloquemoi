@@ -73,11 +73,19 @@ eas build --profile production --platform all
 ```
 
 Ensuite :
-- iOS : `eas submit --platform ios --latest` (besoin de remplir
-  `ascAppId` et `appleTeamId` dans `eas.json` au préalable).
-- Android : créer un compte Google Play Console (25 € unique), poser un
-  fichier `google-play-service-account.json` à la racine, puis
-  `eas submit --platform android --latest`.
+- iOS : `eas submit --platform ios --latest`. `ascAppId` (BacUp,
+  6847114792) est déjà dans `eas.json` : EAS demande seulement l'Apple ID.
+- Android : `eas submit --platform android --latest`. Il faut le fichier
+  `google-play-service-account.json` à la racine (jamais dans git, il est
+  dans `.gitignore`). La build part sur la piste « Tests internes » en
+  brouillon (`releaseStatus: draft`) : tu la publies dans la Play Console.
+  Pour une appli qui n'a encore aucune build sur Google Play, Google exige
+  que le premier `.aab` soit envoyé à la main dans la Play Console ;
+  `eas submit` marche à partir du deuxième.
+- Le numéro de build (iOS) et le versionCode (Android) sont gardés par EAS
+  (`appVersionSource: remote`) et montent à chaque build. Pour les voir :
+  `eas build:version:get -p android`. Si Google refuse un versionCode déjà
+  utilisé, monte-le avec `eas build:version:set -p android`.
 
 ## 6. Updates OTA (sans rebuild)
 

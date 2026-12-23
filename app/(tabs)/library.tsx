@@ -26,9 +26,10 @@ import {
   CHAPTERS,
   chaptersWithCourses,
   COMPETITIONS,
+  COURSE_SUBJECTS,
   coursesFor,
+  coursesOfSubject,
   OLYMPIAD_PAPERS,
-  OPEN_COURSES,
   papersFor,
   paperFileCount,
   resourcesFor,
@@ -38,6 +39,7 @@ import {
   TRACK_LABEL,
   type ChapterId,
   type CompetitionId,
+  type CourseSubject,
   type LibraryTrack,
 } from "@/lib/library";
 import { colors, shadowSoft } from "@/lib/theme";
@@ -50,13 +52,18 @@ export default function Library() {
   const filiere = user?.bac_filiere === "C" || user?.bac_filiere === "D" ? user.bac_filiere : null;
 
   const [tab, setTab] = useState<Tab>("bac");
+  const [subject, setSubject] = useState<CourseSubject>("maths");
   const [chapter, setChapter] = useState<ChapterId | null>(null);
   const [competition, setCompetition] = useState<CompetitionId>("mauritanie");
   const [query, setQuery] = useState("");
   // La liste se met à jour juste après la frappe : le clavier reste fluide.
   const shown = useDeferredValue(query);
   const searching = shown.trim().length > 0;
-  const chapters = useMemo(() => CHAPTERS.filter((c) => chaptersWithCourses().includes(c.id)), []);
+  const subjectCourses = useMemo(() => coursesOfSubject(subject), [subject]);
+  const chapters = useMemo(() => {
+    const ids = chaptersWithCourses(subjectCourses, subject);
+    return CHAPTERS.filter((c) => ids.includes(c.id));
+  }, [subjectCourses, subject]);
   const bacPapers = useMemo(() => bacPapersFor(filiere), [filiere]);
 
   const resources = useMemo(() => {
@@ -65,8 +72,8 @@ export default function Library() {
     return [];
   }, [searching, shown, tab, filiere]);
   const courses = useMemo(
-    () => (searching ? searchCourses(shown) : tab === "cours" ? coursesFor(chapter) : []),
-    [searching, shown, tab, chapter],
+    () => (searching ? searchCourses(shown) : tab === "cours" ? coursesFor(chapter, subjectCourses) : []),
+    [searching, shown, tab, chapter, subjectCourses],
   );
   const papers = useMemo(() => {
     if (searching) return searchPapers(shown).slice(0, 30);
@@ -78,6 +85,11 @@ export default function Library() {
 
   function pickTab(t: Tab) {
     setTab(t);
+    setChapter(null);
+  }
+
+  function pickSubject(s: CourseSubject) {
+    setSubject(s);
     setChapter(null);
   }
 
@@ -158,6 +170,12 @@ export default function Library() {
 
           {tab === "cours" ? (
             <>
+              {/* Matière : maths, physique-chimie ou SVT */}
+              <View className="mt-3 flex-row gap-2">
+                {COURSE_SUBJECTS.map((s) => (
+                  <SubjectButton key={s.id} label={s.label[locale]} active={subject === s.id} onPress={() => pickSubject(s.id)} />
+                ))}
+              </View>
               <View className="mt-3 flex-row flex-wrap gap-2">
                 <SectionChip label={ar ? "كل الفصول" : "Tous les chapitres"} active={chapter === null} onPress={() => setChapter(null)} />
                 {chapters.map((c) => (
@@ -165,9 +183,13 @@ export default function Library() {
                 ))}
               </View>
               <Text className="mt-2 px-1 text-xs leading-[18px] text-muted">
-                {ar
-                  ? `${OPEN_COURSES.length} درساً مجانياً بصيغة PDF وبالفرنسية: دروس BacUp أولاً، ثم دروس تحت رخصة حرة. اسم المؤلف تحت كل درس.`
-                  : `${OPEN_COURSES.length} cours gratuits en PDF, en français : d'abord les cours BacUp, puis des cours sous licence libre. L'auteur est indiqué sous chaque cours.`}
+                {subject === "maths"
+                  ? ar
+                    ? `${subjectCourses.length} درساً مجانياً بصيغة PDF وبالفرنسية: دروس BacUp أولاً، ثم دروس تحت رخصة حرة. اسم المؤلف تحت كل درس.`
+                    : `${subjectCourses.length} cours gratuits en PDF, en français : d'abord les cours BacUp, puis des cours sous licence libre. L'auteur est indiqué sous chaque cours.`
+                  : ar
+                    ? `${subjectCourses.length} دروس BacUp مجانية بصيغة PDF وبالفرنسية، درس لكل فصل، مع مواضيع الباك الموريتاني.`
+                    : `${subjectCourses.length} cours BacUp gratuits en PDF, en français, un par chapitre, avec les vrais sujets du bac mauritanien.`}
               </Text>
             </>
           ) : null}
@@ -260,6 +282,27 @@ const TAB_LABEL: Record<Tab, { fr: string; ar: string }> = {
 
 function GroupLabel({ text }: { text: string }) {
   return <Text className="mt-1 px-1 text-[11px] font-bold uppercase tracking-wide text-muted">{text}</Text>;
+}
+
+/** Bouton de matière (Maths, Physique-chimie, SVT) : trois boutons de même largeur. */
+function SubjectButton({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      className="flex-1 items-center justify-center rounded-2xl px-2 py-2.5 active:scale-[0.97]"
+      style={{
+        backgroundColor: active ? "rgba(194,65,12,0.1)" : "rgba(255,255,255,0.9)",
+        borderWidth: 1,
+        borderColor: active ? colors.brand : colors.line,
+      }}
+    >
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} className="text-center text-[13px] font-bold" style={{ color: active ? colors.brand : colors.ink }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
 }
 
 function SectionChip({
