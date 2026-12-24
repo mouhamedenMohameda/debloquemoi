@@ -141,3 +141,5 @@ jobs:
         with:
           node-version: 22
       - run: node --test src/lib/sub-questions.test.ts src/lib/plusieurs-exercices.test.ts
+      # Bac C 2019, exercice 1 : « ≡ » lu « = », sujet d'une autre série, réponse du corrigé.
+      - run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/correcteur-bac-c-2019.test.ts

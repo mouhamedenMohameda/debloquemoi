@@ -306,6 +306,7 @@ export function buildSystemPrompt(
     ``,
     // Maths : repères [[rappel:NXX]] vers les fiches de 5e et 6e (lib/rappels.ts).
     subject.id === "math" ? `${REGLE_RAPPELS}\n` : "",
+    subject.id === "math" ? `${REGLE_CONGRUENCES}\n` : "",
     `=== INTERDICTIONS STRICTES (calculs et démonstrations) ===`,
     `Tu ne dois JAMAIS, sous aucun prétexte, écrire :`,
     `❌ "On utilise la propriété des logarithmes" → tu DOIS écrire la propriété appliquée (ln(ab) = ln a + ln b).`,
@@ -331,6 +332,11 @@ export function buildSystemPrompt(
 
 // Correction en UNE étape : chaque demande renvoie la correction complète.
 // (HintLevel est conservé pour la compatibilité des clients et de l'historique.)
+/** Notations de l'énoncé que l'IA a déjà mal lues (Bac C 2019 : A ≡ 24 [35] pris pour 24·35). */
+export const REGLE_CONGRUENCES = `=== CONGRUENCES ET NUMÉRATION ===
+« a ≡ b [n] » (écrit parfois « a = b [n] » ou « a = b[n] ») se lit « a est congru à b modulo n » : a = b + kn avec k entier. Ce n'est JAMAIS le produit b × n.
+Un nombre écrit en base n a tous ses chiffres strictement inférieurs à n : cette condition se vérifie en premier.`;
+
 const FULL_CORRECTION = `C'est la CORRECTION COMPLÈTE, rédigée comme le corrigé du bac.
 Pour chaque question à traiter :
 1. Question de cours : une ou deux phrases. Calcul : la méthode et la loi en une ligne (en maths, le théorème nommé avec ses hypothèses, comme le corrigé).
@@ -340,7 +346,7 @@ Pour chaque question à traiter :
 Les formules sont en LaTeX ($...$ et $$...$$). Pas d'introduction ni de conclusion générale.
 Si l'énoncé est incomplet ou illisible pour une question, dis-le et n'invente aucune donnée.
 Pour un QCM, donne la bonne réponse et justifie-la (et pourquoi les autres sont fausses si c'est rapide).
-Si une question n'a pas de solution (hypothèse contradictoire), montre-le au lieu d'inventer un résultat.`;
+Si tu arrives à « aucune solution » alors que l'énoncé demande de déterminer une valeur, relis d'abord les notations de l'énoncé et refais le calcul : l'erreur vient presque toujours de ta lecture. Si la question n'a vraiment pas de solution (hypothèse contradictoire), montre-le au lieu d'inventer un résultat.`;
 
 function buildTaskBlock(
   _level: HintLevel,
@@ -349,7 +355,7 @@ function buildTaskBlock(
   bacLabels?: string[],
 ): string {
   const scope = focus
-    ? `UNIQUEMENT la partie « ${focus} » de l'énoncé. N'aborde aucune autre question. Si tu as besoin du résultat d'une question précédente, écris : "*On admet le résultat de la question X : ...*" sans le redémontrer.`
+    ? `UNIQUEMENT la partie « ${focus} » de l'énoncé. N'aborde aucune autre question. Si tu as besoin du résultat d'une question précédente, écris : "*On admet le résultat de la question X : ...*" sans le redémontrer, en recopiant ce résultat exactement comme l'énoncé le donne.`
     : "TOUTES les questions de l'énoncé, dans l'ordre, sans en sauter aucune (y compris les sous-questions a), b)…).";
 
   // Liste exacte des questions de l'énoncé (détectée sans IA) : un titre par

@@ -137,6 +137,7 @@ Transcris fidèlement le texte de l'image ci-dessous (énoncé d'un exercice de 
 - Utilise LaTeX entre $...$ pour les formules.
 - Garde la numérotation exacte des questions (1°, 2°, a), b)…) et commence chaque question sur une nouvelle ligne.
 - Recopie les couples, intervalles et ensembles avec leur séparateur exact, par exemple $(10 ; 5)$ ou $[0 ; 1]$.
+- Congruences : recopie le signe à trois barres avec $\\equiv$, jamais « = » : « A ≡ 24 [35] » s'écrit $A \\equiv 24\\ [35]$.
 - L'énoncé peut s'appuyer sur un tableau, un graphe ou un schéma : ne l'ignore jamais, transcris-le en texte à l'endroit où il apparaît.
   - Tableau : recopie-le en tableau Markdown, avec toutes ses lignes, ses colonnes et ses unités.
   - Graphe ou courbe : une ligne « [Graphe : … ] » qui donne les grandeurs et unités des axes, les graduations, les points dont les coordonnées se lisent nettement, et les tangentes, asymptotes ou droites tracées avec les points qu'elles traversent.
