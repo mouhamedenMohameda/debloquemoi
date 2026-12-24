@@ -28,8 +28,6 @@ type Annale = {
   /** Le sujet en PDF : l'énoncé retapé n'est plus envoyé. */
   sujets_pdf?: PdfLink[];
   corriges_pdf?: PdfLink[];
-  correction: string | null;
-  verified: boolean;
 };
 
 /** Même clé que dans HomeClient (bouton « Réponse guidée (bêta) »). */
@@ -71,7 +69,6 @@ export default function GuideClient({ credits: initialCredits }: { credits: numb
   const [mention, setMention] = useState<string | null>(null);
   const [annale, setAnnale] = useState<Annale | null>(null);
   const [showAnnale, setShowAnnale] = useState(false);
-  const [showAnnaleCorrection, setShowAnnaleCorrection] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   const [closing, setClosing] = useState<string | null>(null);
@@ -189,7 +186,6 @@ export default function GuideClient({ credits: initialCredits }: { credits: numb
     setMention(null);
     setAnnale(null);
     setShowAnnale(false);
-    setShowAnnaleCorrection(false);
     setToken(null);
     setClosed(false);
     setClosing(null);
@@ -333,25 +329,6 @@ export default function GuideClient({ credits: initialCredits }: { credits: numb
                     <p className="mt-2 text-[12px] text-muted">
                       {L("Résous-le sur ton cahier avant de regarder la correction.", "حلّه في دفترك قبل أن تنظر إلى التصحيح.")}
                     </p>
-                    {annale.correction && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setShowAnnaleCorrection((v) => !v)}
-                          className="press mt-2 cursor-pointer rounded-full bg-ink/5 px-3 py-1.5 text-[13px] font-bold text-ink"
-                        >
-                          {showAnnaleCorrection ? L("Cacher la correction", "إخفاء التصحيح") : L("Voir la correction", "عرض التصحيح")}
-                        </button>
-                        {showAnnaleCorrection && (
-                          <div className="mt-2">
-                            <p className="mb-1 text-[12px] font-bold">
-                              {annale.verified ? L("✅ Corrigé vérifié", "✅ تصحيح موثق") : L("⚠️ Corrigé non vérifié", "⚠️ تصحيح غير موثق")}
-                            </p>
-                            <MathText text={annale.correction} copie />
-                          </div>
-                        )}
-                      </>
-                    )}
                   </div>
                 )}
               </div>

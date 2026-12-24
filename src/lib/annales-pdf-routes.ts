@@ -12,7 +12,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAnnalePdfFile, type PdfMatiere } from "./annales-pdf";
 import { annalesResponse } from "./annales-reponses";
 import { browseAnnalesPdf, CatalogError, fetchAnnalePdf, type AnnalesPdfIndex } from "./catalog";
-import { CACHE_PDF, CACHE_PDF_VERSION } from "./http-cache";
+import { corrigeBacupPdf } from "./corriges-bacup";
+import { CACHE_PDF, CACHE_PDF_VERSION, sameEtag } from "./http-cache";
 
 /** `load` : l'index à renvoyer (par défaut celui du rag-service). */
 export function annalesPdfIndexRoute(
@@ -53,6 +54,21 @@ export function annalesPdfFileRoute(matiere: PdfMatiere) {
     const { file } = await ctx.params;
     if (!isAnnalePdfFile(matiere, file)) {
       return NextResponse.json({ error: "Annale introuvable." }, { status: 404 });
+    }
+    const bacup = await corrigeBacupPdf(file);
+    if (bacup) {
+      const etag = `"${bacup.v}"`;
+      const headers = { ETag: etag, "Cache-Control": isCurrentVersion(req, etag) ? CACHE_PDF_VERSION : CACHE_PDF };
+      if (sameEtag(req.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
+      return new Response(bacup.data, {
+        headers: {
+          ...headers,
+          "Content-Type": "application/pdf",
+          "Content-Length": String(bacup.bytes),
+          "Content-Disposition": `inline; filename="${file}"`,
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
     }
     try {
       const res = await fetchAnnalePdf(matiere, file, pick(req.headers, ALLER));

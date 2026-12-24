@@ -16,7 +16,8 @@
  *     caches.keys().then((k) => Promise.all(k.map((n) => caches.delete(n)))),
  *     self.registration.unregister()])));
  */
-const LISTES = "bacup-listes-v1";
+// v2 : efface les anciennes listes, qui contenaient des corrections en texte.
+const LISTES = "bacup-listes-v2";
 const PDFS = "bacup-pdf-v1";
 
 /** Place prise au maximum par les PDF : les plus anciens partent d'abord. */

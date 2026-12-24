@@ -2,10 +2,11 @@
 
 /**
  * Vue élève d'un chapitre : pour chaque notion, les années où elle est tombée
- * au bac, le cours (validé par l'admin) et les exercices avec leur correction.
+ * au bac, le cours (validé par l'admin) et les exercices, en PDF.
  *
  * Utilisée par l'aperçu admin (/admin/chapitres/apercu) et, plus tard, par
- * l'écran résultat élève. Avec `adminInfo`, affiche ce qui est caché aux élèves.
+ * l'écran résultat élève. Avec `adminInfo`, affiche ce qui est caché aux élèves,
+ * dont le texte des énoncés et des corrections (relecture).
  */
 
 import { useState } from "react";
@@ -32,9 +33,9 @@ export type ChapterViewData = {
       session: string;
       exercice_numero: string | number;
       chapitre: string;
-      /** Vide pour l'élève : le sujet s'ouvre en PDF (sujets_pdf). Rempli dans l'aperçu admin. */
-      enonce: string;
-      correction: string | null;
+      /** Aperçu admin seulement : l'élève n'a que les PDF (sujets_pdf, corriges_pdf). */
+      enonce?: string;
+      correction?: string | null;
       sujets_pdf?: PdfLink[];
       corriges_pdf?: PdfLink[];
     }[];
@@ -52,7 +53,7 @@ function sessionLong(s: string, ar: boolean): string {
   return compl ? "session complémentaire" : "session normale";
 }
 
-function Occurrence({ o }: { o: ChapterViewData["notions"][number]["occurrences"][number] }) {
+function Occurrence({ o, adminInfo }: { o: ChapterViewData["notions"][number]["occurrences"][number]; adminInfo: boolean }) {
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const [open, setOpen] = useState(false);
@@ -73,7 +74,7 @@ function Occurrence({ o }: { o: ChapterViewData["notions"][number]["occurrences"
       </button>
       {open && (
         <div className="animate-in border-t border-[var(--line)] bg-white px-4 py-4">
-          {o.enonce ? (
+          {adminInfo && o.enonce ? (
             <MathText copie text={o.enonce} />
           ) : (o.sujets_pdf?.length ?? 0) + (o.corriges_pdf?.length ?? 0) > 0 ? (
             <div className="flex flex-wrap gap-2">
@@ -82,7 +83,7 @@ function Occurrence({ o }: { o: ChapterViewData["notions"][number]["occurrences"
           ) : (
             <p className="text-xs text-muted">{ar ? "الموضوع بصيغة PDF غير متوفر بعد." : "Sujet en PDF pas encore disponible."}</p>
           )}
-          {o.correction ? (
+          {adminInfo && o.correction ? (
             <div className="mt-3">
               <button
                 onClick={() => setShowCorrection((v) => !v)}
@@ -99,7 +100,7 @@ function Occurrence({ o }: { o: ChapterViewData["notions"][number]["occurrences"
                 </div>
               )}
             </div>
-          ) : (
+          ) : (o.corriges_pdf?.length ?? 0) > 0 ? null : (
             <p className="mt-3 text-xs text-muted">{ar ? "التصحيح غير متوفر بعد." : "Correction pas encore disponible."}</p>
           )}
         </div>
@@ -196,7 +197,7 @@ export function ChapterView({
           {n.occurrences.length > 0 && (!compact || openList.has(n.notion_id)) && (
             <div className="mt-3 space-y-2">
               {n.occurrences.map((o) => (
-                <Occurrence key={o.id} o={o} />
+                <Occurrence key={o.id} o={o} adminInfo={adminInfo} />
               ))}
             </div>
           )}

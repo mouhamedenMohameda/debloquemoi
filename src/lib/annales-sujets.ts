@@ -8,21 +8,25 @@
  * indices, correction de copie) : seules les réponses envoyées à l'élève sont
  * changées, sur le site comme dans l'appli.
  *
- * SVT : la correction rédigée n'est pas renvoyée non plus (aucune n'est encore
- * vérifiée par un professeur) ; l'élève ouvre le corrigé en PDF.
+ * Les corrections rédigées ne sont pas renvoyées non plus, dans aucune matière :
+ * l'élève ouvre le corrigé en PDF. `correction: null` reste dans les réponses
+ * pour les versions de l'appli déjà installées, qui cachent alors leur bouton.
  */
 import "server-only";
 
 import {
-  hidesStoredCorrection,
+  annalePdfPath,
+  corrigeBacupName,
   mathSujet,
   pdfLinksIn,
   pdfMatiereOf,
+  withCorrigesBacup,
   withMaurimath,
   type PdfLink,
   type PdfMatiere,
 } from "./annales-pdf";
 import { browseAnnalesPdf, type AnalyzeResult, type AnnalesPdfIndex, type AnnalesYear, type SearchResult } from "./catalog";
+import { corrigesBacup } from "./corriges-bacup";
 
 export type { PdfLink } from "./annales-pdf";
 
@@ -47,6 +51,13 @@ function pdfIndex(matiere: PdfMatiere, filiere: string): Promise<AnnalesPdfIndex
   return index;
 }
 
+/** Corrigé rédigé par BacUp, quand l'archive n'a pas de corrigé en PDF. */
+async function corrigeBacup(matiere: PdfMatiere, filiere: string, annee: number, session: string): Promise<PdfLink[]> {
+  const file = corrigeBacupName(matiere, filiere, annee, session);
+  const found = (await corrigesBacup()).some((f) => f.file === file);
+  return found ? [{ url: annalePdfPath(matiere, file), source: "BacUp", note: "nonofficiel" }] : [];
+}
+
 /** Sujet(s) et corrigé(s) en PDF d'une épreuve : PDF BacUp (maths, PC, SVT) ; maths sans PDF BacUp → maurimath.net. */
 export async function pdfRefs(
   matiereId: string | null | undefined,
@@ -58,17 +69,18 @@ export async function pdfRefs(
   if (!m) return { sujets_pdf: [], corriges_pdf: [] };
   const index = await pdfIndex(m, filiere.toUpperCase());
   const sujets = pdfLinksIn(m, index, annee, session, "sujets");
+  const corriges = pdfLinksIn(m, index, annee, session, "corriges");
   // Maths : l'archive BacUp d'abord, sinon le sujet de maurimath.net.
   const secours = m === "maths" && sujets.length === 0 ? mathSujet(filiere, annee, session) : null;
   return {
     sujets_pdf: secours ? [secours] : sujets,
-    corriges_pdf: pdfLinksIn(m, index, annee, session, "corriges"),
+    corriges_pdf: corriges.length === 0 ? await corrigeBacup(m, filiere, annee, session) : corriges,
   };
 }
 
 /**
  * Ancienne liste par exercice (/api/bac/annales, lue par les versions de
- * l'appli d'avant décembre 2026) : énoncés retirés, PDF ajoutés à chaque session.
+ * l'appli d'avant décembre 2026) : énoncés et corrections retirés, PDF ajoutés à chaque session.
  */
 export async function yearForStudents(year: AnnalesYear) {
   return {
@@ -77,7 +89,7 @@ export async function yearForStudents(year: AnnalesYear) {
       year.sessions.map(async (s) => ({
         ...s,
         ...(await pdfRefs("math", year.filiere_id, year.annee, s.session)),
-        exercises: s.exercises.map((r) => ({ ...r, enonce: undefined })),
+        exercises: s.exercises.map((r) => ({ ...r, enonce: undefined, correction: null, has_correction: false })),
       })),
     ),
   };
@@ -86,10 +98,15 @@ export async function yearForStudents(year: AnnalesYear) {
 /** Index des PDF de maths pour « Parcourir les annales » : archive BacUp, complétée par maurimath.net. */
 export async function mathsIndexForStudents(filiere: string): Promise<AnnalesPdfIndex> {
   const own = (await pdfIndex("maths", filiere.toUpperCase())) ?? { filiere_id: filiere, years: [], recueils: [] };
-  return withMaurimath(own, filiere);
+  return withCorrigesBacup("maths", withMaurimath(own, filiere), filiere, await corrigesBacup());
 }
 
-/** Recherche écrite : énoncés retirés, PDF ajoutés, corrections de SVT retirées. */
+/** Index des PDF de physique-chimie : archive BacUp, complétée par nos corrigés. */
+export async function pcIndexForStudents(filiere: string): Promise<AnnalesPdfIndex> {
+  return withCorrigesBacup("pc", await browseAnnalesPdf("pc", filiere), filiere, await corrigesBacup());
+}
+
+/** Recherche écrite : énoncés et corrections retirés, PDF ajoutés. */
 export async function searchForStudents(res: SearchResult) {
   return {
     ...res,
@@ -97,22 +114,23 @@ export async function searchForStudents(res: SearchResult) {
       res.results.map(async (h) => ({
         ...h,
         enonce: "",
-        correction: hidesStoredCorrection(h.matiere_id) ? null : h.correction,
+        correction: null,
         ...(await pdfRefs(h.matiere_id, h.filiere_id, h.annee, h.session)),
       })),
     ),
   };
 }
 
-/** Résultat d'une photo : énoncés retirés (exercice reconnu et exercices des notions), PDF ajoutés. */
+/** Résultat d'une photo : énoncés et corrections retirés (exercice reconnu et exercices des notions), PDF ajoutés. */
 export async function analyzeForStudents(res: AnalyzeResult) {
   const f = res.filiere_id;
-  const hide = hidesStoredCorrection(res.matiere_id);
   const exercise = res.exercise
     ? {
         ...res.exercise,
         enonce: "",
-        correction: hide ? null : res.exercise.correction,
+        correction: null,
+        // L'écran dit seulement si les indices s'appuient sur une correction vérifiée.
+        has_correction: !!res.exercise.correction,
         ...(await pdfRefs(res.matiere_id, f, res.exercise.annee, res.exercise.session)),
       }
     : res.exercise;
@@ -124,7 +142,7 @@ export async function analyzeForStudents(res: AnalyzeResult) {
             n.occurrences.map(async (o) => ({
               ...o,
               enonce: "",
-              correction: hide ? null : o.correction,
+              correction: null,
               ...(await pdfRefs(res.matiere_id, f, o.annee, o.session)),
             })),
           ),

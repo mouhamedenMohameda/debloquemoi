@@ -187,23 +187,33 @@ export function withMaurimath<T extends { years: PdfIndexYear[] }>(index: T, fil
   return { ...index, years };
 }
 
-/** Les corrections rédigées de SVT ne sont pas montrées : aucune n'est encore vérifiée. */
-export function hidesStoredCorrection(matiereId: string | null | undefined): boolean {
-  return pdfMatiereOf(matiereId) === "svt";
+// ── Corrigés BacUp en PDF ───────────────────────────────────────────────────
+
+/** Un corrigé BacUp : « MATH_C_2019_sn_corrige_nonofficiel.pdf ». */
+export type CorrigeBacup = { file: string; bytes: number; v: string };
+
+/** Nom du corrigé BacUp d'une épreuve : ce n'est pas celui du jury, d'où la mention. */
+export function corrigeBacupName(matiere: PdfMatiere, filiere: string, annee: number, session: string): string {
+  return `${PDF_MATIERES[matiere].prefix}_${filiere.toUpperCase()}_${annee}_${sessionOf(session) === "complementaire" ? "sc" : "sn"}_corrige_nonofficiel.pdf`;
 }
 
-// ── Corrigé BacUp : les corrections rédigées d'une session, sans énoncé ─────
-
-export type SessionRow = { exercice_numero: string | number; available?: boolean; correction?: string | null };
-
-/** Les corrections rédigées d'une session (exercices vérifiés seulement), dans l'ordre du sujet. */
-export function sessionCorrections(rows: SessionRow[] | null | undefined): { numero: string; correction: string }[] {
-  return (rows ?? [])
-    .filter((r) => r.available !== false && typeof r.correction === "string" && r.correction.trim() !== "")
-    .map((r) => ({ numero: String(r.exercice_numero), correction: r.correction as string }));
-}
-
-/** Une seule page : « Exercice 1 », sa correction, puis l'exercice suivant. */
-export function correctionsMarkdown(list: { numero: string; correction: string }[], ar = false): string {
-  return list.map((c) => `### ${ar ? "التمرين" : "Exercice"} ${c.numero}\n\n${c.correction.trim()}`).join("\n\n---\n\n");
+/**
+ * Index d'une matière complété par les corrigés rédigés par BacUp : une session de
+ * la liste reçoit le sien seulement si l'archive n'a aucun corrigé en PDF pour elle.
+ */
+export function withCorrigesBacup<T extends { years: PdfIndexYear[] }>(
+  matiere: PdfMatiere,
+  index: T,
+  filiere: string,
+  files: CorrigeBacup[],
+): T {
+  const years = index.years.map((y) => ({
+    ...y,
+    sessions: y.sessions.map((s) => {
+      const name = corrigeBacupName(matiere, filiere, y.annee, s.session);
+      const f = s.corriges.length === 0 ? files.find((x) => x.file === name) : undefined;
+      return f ? { ...s, corriges: [{ ...f, note: "nonofficiel" as const }] } : s;
+    }),
+  }));
+  return { ...index, years };
 }
