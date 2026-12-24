@@ -13,7 +13,6 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 
-import { hidesStoredCorrection } from "@/lib/annales-pdf";
 import { pdfRefs } from "@/lib/annales-sujets";
 import { AuthApiError, dmCreditsConsume, dmCreditsRefund, me } from "@/lib/auth-api";
 import { analyzeExercise, type AnalyzeResult } from "@/lib/catalog";
@@ -112,9 +111,8 @@ async function callModel(messages: ChatMessage[]) {
 }
 
 /**
- * Ce que l'élève voit de l'exercice de bac du même type : le sujet en PDF (plus
- * l'énoncé retapé), et le corrigé gardé pour le bouton (sauf en SVT, où aucune
- * correction rédigée n'est encore vérifiée : le corrigé en PDF à la place).
+ * Ce que l'élève voit de l'exercice de bac du même type : le sujet et
+ * le corrigé en PDF, jamais le texte de l'énoncé ni de la correction.
  */
 async function publicAnnale(a: AnnaleRef | null, filiere: string | null, matiereId: string | null | undefined) {
   if (!a) return null;
@@ -126,8 +124,6 @@ async function publicAnnale(a: AnnaleRef | null, filiere: string | null, matiere
     exercice_numero: a.exercice_numero,
     filiere,
     notion: a.notion,
-    correction: hidesStoredCorrection(matiereId) ? null : a.correction,
-    verified: a.verified,
     ...pdf,
   };
 }

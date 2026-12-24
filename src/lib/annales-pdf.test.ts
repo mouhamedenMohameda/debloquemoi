@@ -4,6 +4,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 
 type Mod = typeof import("./annales-pdf");
 const m: Mod = await import(new URL("./annales-pdf.ts", import.meta.url).href);
@@ -104,30 +105,36 @@ test("maths : noms MATH_, et maurimath.net quand l'archive n'a pas le sujet", ()
   assert.deepEqual(m.pdfLinksIn("maths", bad, 2019, "normale", "sujets"), []);
 });
 
-test("matières : SVT sans correction rédigée", () => {
+test("matières", () => {
   assert.equal(m.pdfMatiereOf("svt"), "svt");
   assert.equal(m.pdfMatiereOf("pc"), "pc");
   assert.equal(m.pdfMatiereOf("chimie"), "pc");
   assert.equal(m.pdfMatiereOf("math"), "maths");
   assert.equal(m.pdfMatiereOf("biologie"), null);
-  assert.ok(m.hidesStoredCorrection("svt"));
-  assert.ok(!m.hidesStoredCorrection("pc"));
-  assert.ok(!m.hidesStoredCorrection("math"));
 });
 
-test("Corrigé BacUp : corrections de la session, sans énoncé", () => {
-  const rows = [
-    { exercice_numero: 1, available: true, correction: "  A  " },
-    { exercice_numero: 2, available: false, correction: "caché" },
-    { exercice_numero: 3, available: true, correction: null },
-    { exercice_numero: "4", available: true, correction: "D" },
-  ];
-  const list = m.sessionCorrections(rows);
-  assert.deepEqual(list, [
-    { numero: "1", correction: "  A  " },
-    { numero: "4", correction: "D" },
-  ]);
-  assert.equal(m.correctionsMarkdown(list), "### Exercice 1\n\nA\n\n---\n\n### Exercice 4\n\nD");
-  assert.equal(m.correctionsMarkdown(list.slice(1), true), "### التمرين 4\n\nD");
-  assert.deepEqual(m.sessionCorrections(undefined), []);
+test("corrigé BacUp en PDF, seulement quand l'archive n'a pas de corrigé", () => {
+  const files = ["C_2019_sn", "C_2018_sn", "C_2001_sn", "D_2019_sn"].map((k) => ({ file: `MATH_${k}_corrige_nonofficiel.pdf`, bytes: 5, v: "a1" }));
+  const own = {
+    years: [
+      { annee: 2019, sessions: [{ session: "normale" as const, sujets: [], corriges: [] }, { session: "complementaire" as const, sujets: [], corriges: [] }] },
+      { annee: 2018, sessions: [{ session: "normale" as const, sujets: [], corriges: [{ file: "MATH_C_2018_sn_corrige.pdf" }] }] },
+    ],
+  };
+  const idx = m.withCorrigesBacup("maths", own, "c", files);
+  assert.deepEqual(idx.years[0].sessions[0].corriges, [{ file: "MATH_C_2019_sn_corrige_nonofficiel.pdf", bytes: 5, v: "a1", note: "nonofficiel" }]);
+  assert.deepEqual(idx.years[0].sessions[1].corriges, []);
+  assert.deepEqual(idx.years[1].sessions[0].corriges, [{ file: "MATH_C_2018_sn_corrige.pdf" }]);
+  assert.equal(idx.years.length, 2, "aucune année ajoutée");
+  assert.deepEqual(own.years[0].sessions[0].corriges, [], "index d'origine intact");
+  assert.equal(m.corrigeBacupName("pc", "d", 2026, "Session complémentaire"), "PC_D_2026_sc_corrige_nonofficiel.pdf");
+});
+
+test("chaque corrigé BacUp rangé a un nom que le site et l'appli acceptent", () => {
+  const files = readdirSync(new URL("../../content/corriges-bacup/", import.meta.url));
+  assert.ok(files.length > 0);
+  for (const f of files) {
+    assert.ok(m.isAnnalePdfFile(f.startsWith("PC_") ? "pc" : "maths", f), f);
+    assert.match(f, /_corrige_nonofficiel\.pdf$/);
+  }
 });

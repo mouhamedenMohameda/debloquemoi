@@ -10,7 +10,7 @@
  *       par année et session (BacBrowsePdf), à la place des exercices retapés.
  *   2. Photo → texte (via /api/ocr, image compressée avant l'envoi), modifiable.
  *   3. Résultat (/api/bac/analyze, gratuit) :
- *        - sujet de bac reconnu → sa correction validée ;
+ *        - sujet de bac reconnu → son sujet et son corrigé en PDF ;
  *        - sinon chapitre + notions, avec les années, les exercices et les cours ;
  *        - chapitre non publié → « Pas encore disponible ».
  *   4. « Indices pas à pas » → page d'accueil avec l'énoncé déjà rempli.
@@ -22,7 +22,6 @@ import { useRouter } from "next/navigation";
 import { CHAPITRE_CHIMIE } from "@/lib/pc-matiere";
 
 import { ChapterView, type ChapterViewData } from "@/components/ChapterView";
-import { MathTextLazy as MathText } from "@/components/MathTextLazy";
 import { BacBrowsePdf } from "./BacBrowsePdf";
 import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
 import type { PdfLink } from "@/lib/annales-pdf";
@@ -33,8 +32,6 @@ import {
   BookOpenText,
   Camera,
   ChartBar,
-  Eye,
-  EyeSlash,
   GraduationCap,
   Hourglass,
   Leaf,
@@ -61,7 +58,8 @@ type AnalyzeResult = {
     annee: number;
     session: string;
     exercice_numero: string | number;
-    correction: string | null;
+    /** Une correction existe côté serveur (elle guide les indices) ; son texte n'est jamais envoyé. */
+    has_correction?: boolean;
     sujets_pdf?: PdfLink[];
     corriges_pdf?: PdfLink[];
   } | null;
@@ -121,7 +119,6 @@ export function BacClient({
   const [busy, setBusy] = useState<null | "ocr" | "analyze" | "filiere">(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalyzeResult | null>(null);
-  const [showCorrection, setShowCorrection] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [guestCta, setGuestCta] = useState<null | "photo" | "hints">(null);
 
@@ -198,7 +195,6 @@ export function BacClient({
     }
     setBusy("analyze");
     setError(null);
-    setShowCorrection(false);
     try {
       const r = await fetch("/api/bac/analyze", {
         method: "POST",
@@ -452,24 +448,7 @@ export function BacClient({
                       <AnnalePdfLinks sujets={result.exercise.sujets_pdf} corriges={result.exercise.corriges_pdf} />
                     </div>
                   )}
-                  {result.exercise.correction ? (
-                    <>
-                      <button
-                        onClick={() => setShowCorrection((v) => !v)}
-                        className="press mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full bg-brand-2 px-4 py-2.5 text-sm font-bold text-white shadow-[0_10px_22px_-10px_rgba(21, 127, 59,0.9)]"
-                      >
-                        {showCorrection ? <EyeSlash size={17} weight="bold" /> : <Eye size={17} weight="bold" />}
-                        {showCorrection
-                          ? ar ? "إخفاء التصحيح" : "Masquer"
-                          : ar ? "عرض التصحيح" : "Voir la correction"}
-                      </button>
-                      {showCorrection && (
-                        <div className="animate-in mt-4 rounded-2xl bg-[#fff8ef] p-4">
-                          <MathText copie text={result.exercise.correction} />
-                        </div>
-                      )}
-                    </>
-                  ) : (result.exercise.corriges_pdf?.length ?? 0) > 0 ? null : (
+                  {(result.exercise.corriges_pdf?.length ?? 0) === 0 && (
                     <p className="mt-3 flex items-center gap-1.5 text-sm text-muted">
                       <Hourglass size={16} /> {ar ? "التصحيح قادم قريباً." : "Correction bientôt."}
                     </p>
@@ -514,7 +493,7 @@ export function BacClient({
             <span className="min-w-0 flex-1">
               <span className="font-display block font-bold">{ar ? "تلميحات خطوة بخطوة" : "Indices pas à pas"}</span>
               <span className="block text-xs text-white/60">
-                {result.status === "matched" && result.exercise?.correction
+                {result.status === "matched" && result.exercise?.has_correction
                   ? ar ? "مبنية على التصحيح المُراجَع" : "Basés sur la correction vérifiée"
                   : ar ? "بالذكاء الاصطناعي · غير مُراجَعة" : "Par l'IA · non vérifiés"}
               </span>

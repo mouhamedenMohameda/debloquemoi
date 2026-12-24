@@ -4,7 +4,7 @@
  * Recherche par question écrite dans les annales (V1).
  * « exercice nombres complexes bac C 2019 » → exercices cités avec leur source.
  * Seuls les exercices vérifiés sont cités ; les autres sont seulement comptés.
- * L'énoncé s'ouvre en PDF (sujet officiel) ; la correction reste en texte.
+ * Sujet et corrigé s'ouvrent en PDF : jamais d'énoncé ni de corrigé en texte.
  */
 import { useState } from "react";
 
@@ -13,10 +13,8 @@ import {
   FileText,
   Hourglass,
   MagnifyingGlass,
-  SealCheck,
 } from "@phosphor-icons/react";
 import { AnnalePdfLinks } from "@/components/AnnalePdfLinks";
-import { MathTextLazy as MathText } from "@/components/MathTextLazy";
 import type { PdfLink } from "@/lib/annales-pdf";
 import { useTranslation } from "@/components/LanguageProvider";
 
@@ -28,7 +26,6 @@ type Hit = {
   session: string;
   exercice_numero: string | number;
   chapitre: string;
-  correction: string | null;
   sujets_pdf?: PdfLink[];
   corriges_pdf?: PdfLink[];
 };
@@ -54,7 +51,6 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [res, setRes] = useState<Result | null>(null);
-  const [open, setOpen] = useState<Record<string, boolean>>({});
 
   async function run() {
     if (q.trim().length < 2) return;
@@ -69,15 +65,12 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || (ar ? "حدث خطأ، أعد المحاولة." : "Erreur, réessaie."));
       setRes(d as Result);
-      setOpen({});
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   }
-
-  const toggle = (id: string) => setOpen((o) => ({ ...o, [id]: !o[id] }));
 
   return (
     <section className="mt-5">
@@ -133,21 +126,10 @@ export function BacSearch({ filiere = null }: { filiere?: string | null }) {
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <AnnalePdfLinks sujets={h.sujets_pdf} corriges={h.corriges_pdf} />
-                {h.correction && (
-                  <button
-                    onClick={() => toggle(h.id)}
-                    className={`pill press cursor-pointer ${open[h.id] ? "bg-teal-600 text-white" : "bg-brand-2/15 text-green-800"}`}
-                  >
-                    <SealCheck size={15} weight="fill" />
-                    {ar ? "التصحيح" : "Correction"}
-                  </button>
+                {(h.sujets_pdf?.length ?? 0) + (h.corriges_pdf?.length ?? 0) === 0 && (
+                  <span className="text-xs text-muted">{ar ? "ملف PDF غير متوفر بعد." : "PDF pas encore disponible."}</span>
                 )}
               </div>
-              {open[h.id] && h.correction && (
-                <div className="animate-in mt-3 rounded-2xl bg-[#fff8ef] p-4">
-                  <MathText copie text={h.correction} />
-                </div>
-              )}
             </div>
           ))}
           {res.pending_total > 0 && (

@@ -184,7 +184,7 @@ test("cache indisponible : le site marche comme avant", async () => {
 
 test("à l'activation, les anciens caches de BacUp sont effacés, pas ceux des autres", async () => {
   const w = worker(horsLigne);
-  for (const n of ["bacup-listes-v0", "bacup-pdf-v1", "autre"]) w.stores.set(n, new FakeCache());
+  for (const n of ["bacup-listes-v1", "bacup-pdf-v1", "autre"]) w.stores.set(n, new FakeCache());
   await w.lancer("activate");
   assert.deepEqual([...w.stores.keys()], ["bacup-pdf-v1", "autre"]);
 });

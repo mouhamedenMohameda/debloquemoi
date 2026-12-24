@@ -6,24 +6,19 @@
  * /api/bac/annales-svt). On ouvre le PDF de l'épreuve tel quel ; la mention
  * « non officiel » ou « ressaisi » suit le nom du fichier.
  *
- * Maths : un bouton « Corrigé BacUp » ouvre, sous les PDF, toutes les
- * corrections rédigées de la session sur une seule page, sans aucun énoncé
- * (GET /api/bac/annales?filiere=C&annee=2019, exercices vérifiés seulement).
+ * Jamais d'énoncé ni de corrigé en texte ici : les corrections rédigées par
+ * BacUp sont elles aussi des PDF (lib/corriges-bacup.ts).
  */
 import { useEffect, useState } from "react";
 
-import { Atom, Books, CalendarBlank, CaretUp, FilePdf, Hourglass, Leaf, SealCheck, Student } from "@phosphor-icons/react";
-import { MathTextLazy as MathText } from "@/components/MathTextLazy";
+import { Atom, Books, CalendarBlank, CaretUp, FilePdf, Hourglass, Leaf, SealCheck } from "@phosphor-icons/react";
 import { useTranslation } from "@/components/LanguageProvider";
 import {
   annalePdfPath,
-  correctionsMarkdown,
   noteLabel,
   noteOf,
-  sessionCorrections,
   type PdfMatiere,
   type PdfNote,
-  type SessionRow,
 } from "@/lib/annales-pdf";
 
 type Session = "normale" | "complementaire";
@@ -100,9 +95,6 @@ export function BacBrowsePdf({ matiere, filiere }: { matiere: PdfMatiere; filier
   const [annee, setAnnee] = useState<number | null>(null);
   const [session, setSession] = useState<Session>("normale");
   const [error, setError] = useState<string | null>(null);
-  // Maths : corrections rédigées par année (clé « C-2019 »), et le panneau ouvert.
-  const [written, setWritten] = useState<Record<string, { session: Session; exercises: SessionRow[] }[]>>({});
-  const [showWritten, setShowWritten] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -136,24 +128,9 @@ export function BacBrowsePdf({ matiere, filiere }: { matiere: PdfMatiere; filier
       return;
     }
     setAnnee(y);
-    setShowWritten(false);
     const info = index?.years.find((x) => x.annee === y);
     setSession(info?.sessions.some((s) => s.session === "normale") ? "normale" : "complementaire");
-    const key = `${filiere}-${y}`;
-    if (matiere === "maths" && !written[key]) {
-      fetch(`/api/bac/annales?filiere=${filiere}&annee=${y}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          const sessions = (d?.sessions ?? []) as { session: Session; exercises: SessionRow[] }[];
-          setWritten((w) => ({ ...w, [key]: sessions }));
-        })
-        .catch(() => undefined); // sans corrections rédigées, le bouton ne s'affiche pas
-    }
   }
-  const corrections =
-    matiere === "maths" && annee !== null && sessionInfo
-      ? sessionCorrections(written[`${filiere}-${annee}`]?.find((s) => s.session === sessionInfo.session)?.exercises)
-      : [];
   const several = (n: number, i: number) => (n > 1 ? ` ${i + 1}` : "");
 
   return (
@@ -206,10 +183,7 @@ export function BacBrowsePdf({ matiere, filiere }: { matiere: PdfMatiere; filier
               {yearInfo.sessions.map((s) => (
                 <button
                   key={s.session}
-                  onClick={() => {
-                    setSession(s.session);
-                    setShowWritten(false);
-                  }}
+                  onClick={() => setSession(s.session)}
                   aria-pressed={sessionInfo.session === s.session}
                   className={`pill press cursor-pointer ${sessionInfo.session === s.session ? "bg-brand text-white" : "bg-brand/10 text-brand"}`}
                 >
@@ -247,28 +221,13 @@ export function BacBrowsePdf({ matiere, filiere }: { matiere: PdfMatiere; filier
               {sessionInfo.corriges.map((f, i) => (
                 <PdfLink key={f.file} matiere={matiere} f={f} tone="corrige" label={(ar ? "التصحيح" : "Corrigé") + several(sessionInfo.corriges.length, i)} />
               ))}
-              {corrections.length > 0 && (
-                <button
-                  onClick={() => setShowWritten((v) => !v)}
-                  aria-expanded={showWritten}
-                  className={`pill press cursor-pointer ${showWritten ? "bg-teal-600 text-white" : "bg-brand-2/15 text-green-800"}`}
-                >
-                  <Student size={15} weight="fill" />
-                  {ar ? "تصحيح BacUp" : "Corrigé BacUp"}
-                </button>
-              )}
-              {sessionInfo.corriges.length === 0 && corrections.length === 0 && (
+              {sessionInfo.corriges.length === 0 && (
                 <span className="pill bg-ink/5 text-muted">
                   <Hourglass size={14} weight="fill" />
                   {ar ? "التصحيح قادم قريباً" : "Corrigé bientôt"}
                 </span>
               )}
             </div>
-            {showWritten && corrections.length > 0 && (
-              <div className="animate-in mt-3 rounded-2xl bg-[#fff8ef] p-4">
-                <MathText copie text={correctionsMarkdown(corrections, ar)} />
-              </div>
-            )}
           </div>
 
           <button

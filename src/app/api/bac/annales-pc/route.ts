@@ -5,7 +5,8 @@
  * Gratuit, sans IA, ouvert aux visiteurs, comme /api/bac/annales (maths).
  */
 import { annalesPdfIndexRoute } from "@/lib/annales-pdf-routes";
+import { pcIndexForStudents } from "@/lib/annales-sujets";
 
 export const runtime = "nodejs";
 
-export const GET = annalesPdfIndexRoute("pc");
+export const GET = annalesPdfIndexRoute("pc", pcIndexForStudents);
