@@ -606,6 +606,20 @@ export function extractCorrection(correction: string, keys: string[]): string | 
     .join("\n\n");
 }
 
+/**
+ * Réponse du corrigé à la question demandée par l'élève (« Question 2° c) »),
+ * ou null si ce n'est pas sûr : la question n'est pas dans l'énoncé envoyé, ou
+ * une question de l'énoncé n'est pas dans le corrigé (numérotation différente).
+ */
+export function focusCorrection(correction: string, statement: string, focus: string | undefined): string | null {
+  // Seulement un numéro de l'énoncé : « 1° a) et b) » ou une phrase restent à l'IA.
+  const label = (focus ?? "").replace(/^\s*(?:Question|السؤال)\s+/iu, "").trim();
+  if (!detectSubQuestions(statement).some((l) => l === label || l === focus?.trim())) return null;
+  const key = questionKey(label);
+  if (!key || !extractCorrection(correction, questionKeysIn(statement))) return null;
+  return extractCorrection(correction, [key]);
+}
+
 export type PartialPhoto =
   | { kind: "whole" }
   /** Questions repérées sur la photo (clés et étiquettes). */

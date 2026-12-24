@@ -23,6 +23,8 @@ import { exerciseIdentities, paidScope } from "@/lib/paid-key";
 import { alreadyPaid, markPaid } from "@/lib/paid-ledger";
 import { CostBudget, estimateTokens } from "@/lib/cost-budget";
 import { copieAllowed, getChapter, getSubject } from "@/lib/subjects";
+import { retablirCongruences } from "@/lib/congruences";
+import { analyserToutesSeries } from "@/lib/meme-sujet";
 import { autoSubjectFor, pcSubjectFor } from "@/lib/pc-matiere";
 import { ajouterRappels } from "@/lib/rappels";
 import { getJwt, getSession } from "@/lib/session";
@@ -42,6 +44,7 @@ import {
   answerSections,
   coverage,
   extractCorrection,
+  focusCorrection,
   photoPart,
   splitExercises,
   questionTitle,
@@ -113,7 +116,7 @@ async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
   }
 
   const {
-    exercise,
+    exercise: sentExercise,
     subjectId,
     subjectLocked = false,
     chapterId,
@@ -126,7 +129,11 @@ async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
     exercisePass,
   } = body;
 
-  if (!exercise || exercise.trim().length < 3) {
+  // « A = 24[35] » (≡ mal lu sur la photo) redevient « A ≡ 24[35] ». Le texte
+  // envoyé (sentExercise) reste la référence du passe et du registre « déjà payé ».
+  const exercise = typeof sentExercise === "string" ? retablirCongruences(sentExercise) : "";
+
+  if (exercise.trim().length < 3) {
     return NextResponse.json(
       { error: "Merci de saisir un énoncé d'exercice." },
       { status: 400 },
@@ -187,16 +194,17 @@ async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
     console.error("[hint] me() pour la série", e);
   }
   let analysis: AnalyzeResult | null = null;
-  if (filiere) {
-    try {
-      analysis = await analyzeExercise(
-        filiere,
-        `${exercise}\n${correction ?? ""}`.slice(0, 20000),
-        exercise.slice(0, 20000),
-      );
-    } catch (e) {
-      console.error("[hint] analyse indisponible — réponse IA non vérifiée", e);
-    }
+  try {
+    // Dans la série de l'élève, puis dans l'autre (sujet du bac C envoyé par un
+    // élève de D) ; `filiere` devient alors la série du sujet reconnu.
+    const found = await analyserToutesSeries(filiere, exercise, (serie) =>
+      analyzeExercise(serie, `${exercise}\n${correction ?? ""}`.slice(0, 20000), exercise.slice(0, 20000)),
+    );
+    if (found.serie !== filiere) console.info(`[hint] sujet reconnu dans la série ${found.serie}`);
+    analysis = found.analyse;
+    filiere = found.serie;
+  } catch (e) {
+    console.error("[hint] analyse indisponible — réponse IA non vérifiée", e);
   }
   const publishedChapter =
     analysis && (analysis.status === "matched" || analysis.status === "detected") ? analysis : null;
@@ -349,7 +357,9 @@ async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
         ? verifiedCorrection
         : part.kind === "questions"
           ? extractCorrection(verifiedCorrection, part.keys)
-          : null;
+          : // « Corriger toutes les questions » demande une question à la fois :
+            // sa réponse est prise dans le corrigé, l'IA ne la réécrit pas.
+            focusCorrection(verifiedCorrection, exercise, focusQuestion);
     if (servedCorrection) {
       return NextResponse.json({
         hint: banner + (await withBadges(avecRappels((await ensureValidMath(servedCorrection)).text))),
@@ -386,7 +396,7 @@ async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
   //   question) qu'il a déjà payé ne repaie pas, même sur un autre appareil ou
   //   avec une autre photo du même énoncé.
   const fixedPrice = wholeExercise && !isExplain && exercisePassAvailable();
-  const passPaid = fixedPrice ? checkExercisePass(exercisePass, session.user_id, exercise) : 0;
+  const passPaid = fixedPrice ? checkExercisePass(exercisePass, session.user_id, sentExercise) : 0;
   let creditTx: number | null = null;
   let creditsLeft = 0;
   let debited = 0;
@@ -396,7 +406,7 @@ async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
   const chargeScope = fixedPrice ? "all" : paidScope(focus);
   let canonForPaid: string | null = null;
   const paidIds = () =>
-    exerciseIdentities({ annaleId: knownExercise?.id ?? null, canonIds: [same?.id, canonForPaid], exercise });
+    exerciseIdentities({ annaleId: knownExercise?.id ?? null, canonIds: [same?.id, canonForPaid], exercise: sentExercise });
   let paidBefore = false;
   /** `reused` : la réponse est resservie sans appel à l'IA. */
   const takeCredit = async (reused: boolean): Promise<NextResponse | null> => {
@@ -421,7 +431,7 @@ async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
       } catch {
         creditsLeft = 0;
       }
-      if (fixedPrice && passPaid < total) newPass = makeExercisePass(session.user_id, exercise, total);
+      if (fixedPrice && passPaid < total) newPass = makeExercisePass(session.user_id, sentExercise, total);
       return null;
     }
     try {
@@ -447,7 +457,7 @@ async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
       creditTx = c.transaction_id;
       creditsLeft = c.credits;
       debited = charge;
-      if (fixedPrice) newPass = makeExercisePass(session.user_id, exercise, total);
+      if (fixedPrice) newPass = makeExercisePass(session.user_id, sentExercise, total);
       return null;
     } catch (e) {
       if (e instanceof AuthApiError && e.status === 404) {

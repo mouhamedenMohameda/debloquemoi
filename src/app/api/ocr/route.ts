@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { extractTextFromImage, VISION_MODEL } from "@/lib/groq";
 import { aiError } from "@/lib/ai-error";
 import { AuthApiError, dmCreditsConsume, dmCreditsMe, dmCreditsRefund } from "@/lib/auth-api";
+import { retablirCongruences } from "@/lib/congruences";
 import { CostBudget } from "@/lib/cost-budget";
 import { getLocaleServer } from "@/lib/i18n";
 import { createRecent } from "@/lib/recent";
@@ -130,7 +131,7 @@ async function readPhoto(userId: number, imageDataUrl: string, ar: boolean): Pro
     return { status: 422, body: { error: "Énoncé illisible. Reprends la photo, bien cadrée et nette.", usage, credits: creditsLeft } };
   }
   // Une question par paragraphe (« 1° a) », « b) »…), formules intactes.
-  text = layoutStatement(text);
+  text = layoutStatement(retablirCongruences(text));
   console.info(`[ocr] coût fournisseur ${budget.spentMRU.toFixed(4)} MRU (budget ${budget.limitMRU.toFixed(4)}, sortie max ${maxTokens})`);
 
   return { status: 200, body: {
