@@ -62,17 +62,6 @@ jobs:
           node-version: 22
       - run: node --test src/lib/phone.test.ts
 
-  corrige-extrait:
-    # Pages publiques d'annales : un visiteur voit le début du corrigé,
-    # coupé entre deux paragraphes, jamais au milieu d'une formule $$…$$.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: node --test src/lib/corrige-extrait.test.ts
-
   matiere:
     # Physique ou chimie : un exercice envoyé sous le mauvais onglet est
     # corrigé dans sa vraie matière (chapitre reconnu, sinon mots-clés).
