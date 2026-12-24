@@ -1,9 +1,7 @@
 /**
- * Référencement : adresse du site, métadonnées communes et adresses des pages d'annales (/bac/serie-c/2024/exercice-2…).
+ * Référencement : adresse du site et métadonnées communes.
  */
 import type { Metadata } from "next";
-
-import type { AnnaleRow, AnnalesSession } from "@/lib/catalog";
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://bac.radar-mr.com").replace(/\/+$/, "");
 export const SITE_NAME = "BacUp";
@@ -46,56 +44,3 @@ export function pageMetadata({
 
 /** Pages privées : pas dans Google, mais les liens restent suivis. */
 export const NOINDEX: Metadata["robots"] = { index: false, follow: true };
-
-// ── Séries et adresses des annales ─────────────────────────────────────────
-
-export type Serie = "C" | "D";
-
-export function serieSlug(f: Serie): string {
-  return `serie-${f.toLowerCase()}`;
-}
-
-export function parseSerie(slug: string): Serie | null {
-  if (slug === "serie-c") return "C";
-  if (slug === "serie-d") return "D";
-  return null;
-}
-
-/** « exercice-2 » (session normale) ou « exercice-2-complementaire ». */
-export function exerciceSlug(numero: AnnaleRow["exercice_numero"], session: AnnalesSession): string {
-  const n = String(numero)
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-  return `exercice-${n}${session === "complementaire" ? "-complementaire" : ""}`;
-}
-
-export function anneeUrl(f: Serie, annee: number): string {
-  return `/bac/${serieSlug(f)}/${annee}`;
-}
-
-export function exerciceUrl(f: Serie, annee: number, numero: AnnaleRow["exercice_numero"], session: AnnalesSession): string {
-  return `${anneeUrl(f, annee)}/${exerciceSlug(numero, session)}`;
-}
-
-export const SESSION_LABEL: Record<AnnalesSession, string> = {
-  normale: "Session normale",
-  complementaire: "Session complémentaire",
-};
-
-// ── Données structurées ────────────────────────────────────────────────────
-
-export function breadcrumbLd(items: { name: string; path: string }[]) {
-  return {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: items.map((it, i) => ({
-      "@type": "ListItem",
-      position: i + 1,
-      name: it.name,
-      item: `${SITE_URL}${it.path}`,
-    })),
-  };
-}

@@ -2,8 +2,8 @@
  * MathText rendu sur le serveur : même Markdown + LaTeX que MathText, mais le
  * HTML (formules KaTeX comprises) part tout prêt dans la page. L'élève ne
  * télécharge ni KaTeX ni react-markdown (environ 210 Ko compressés), et
- * Google lit les formules. Pour les pages publiques à contenu fixe (annales,
- * fiches de rappel) ; dans un composant client, garder MathText.
+ * Google lit les formules. Pour les pages publiques à contenu fixe
+ * (fiches de rappel) ; dans un composant client, garder MathText.
  *
  * Pas de « use client » : composant serveur. `ar` remplace le contexte de
  * langue, qu'un composant serveur ne peut pas lire.

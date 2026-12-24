@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: ["/", "/api/figures/"],
+      allow: "/",
       // Espaces élève et admin : derrière la connexion, rien à indexer.
       disallow: [
         "/api/",

@@ -3,7 +3,7 @@
  * mais le sujet officiel en PDF (et le corrigé en PDF quand il existe).
  *
  * Appliqué par les routes élèves (/api/bac/annales, /api/bac/search,
- * /api/bac/analyze, /api/guide) et les pages publiques /bac/serie-x/… .
+ * /api/bac/analyze, /api/guide).
  * Le texte de l'énoncé reste utilisé côté serveur (reconnaissance d'une photo,
  * indices, correction de copie) : seules les réponses envoyées à l'élève sont
  * changées, sur le site comme dans l'appli.

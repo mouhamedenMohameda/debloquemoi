@@ -297,11 +297,8 @@ function Footer() {
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 border-t border-[var(--line)] pt-8 text-sm text-muted sm:flex-row">
         <Logo small />
         <span className="flex flex-wrap items-center justify-center gap-4">
-          <Link href="/bac/serie-c" className="hover:text-ink">
-            Annales bac C
-          </Link>
-          <Link href="/bac/serie-d" className="hover:text-ink">
-            Annales bac D
+          <Link href="/bac" className="hover:text-ink">
+            Annales bac C et D
           </Link>
           <Link href="/confidentialite" className="hover:text-ink">
             Confidentialité

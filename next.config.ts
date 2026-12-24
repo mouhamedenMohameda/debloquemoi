@@ -10,6 +10,13 @@ const nextConfig: NextConfig = {
     "*.ngrok-free.app",
     "*.ngrok.io",
   ],
+  // Anciennes pages publiques des exercices extraits (/bac/serie-c/2024/exercice-2) :
+  // retirées. Les liens déjà dans Google ou partagés mènent aux annales en PDF.
+  async redirects() {
+    return [
+      { source: "/bac/:serie(serie-c|serie-d)/:path*", destination: "/bac", permanent: true },
+    ];
+  },
   // Cours en PDF et figures du dossier public : Next.js les faisait revérifier à
   // chaque affichage. Gardés un jour sur l'appareil, puis vérifiés (ETag).
   async headers() {

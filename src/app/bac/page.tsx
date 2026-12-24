@@ -3,7 +3,6 @@
  * chapitre, les notions, les années où elles sont tombées au bac, les
  * corrections et les cours (chapitres publiés par l'admin uniquement).
  */
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
@@ -11,8 +10,7 @@ import { AuthApiError, me } from "@/lib/auth-api";
 import { getJwt, getSession } from "@/lib/session";
 
 import { GuestBar } from "@/components/GuestBar";
-import { indexSerie } from "@/lib/annales-public";
-import { anneeUrl, pageMetadata, serieSlug, type Serie } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { BacClient } from "./BacClient";
 
 export const metadata: Metadata = pageMetadata({
@@ -22,40 +20,6 @@ export const metadata: Metadata = pageMetadata({
   path: "/bac",
 });
 
-/** Liens rendus côté serveur vers chaque année : Google
- *  suit des liens, pas les boutons de BacClient. */
-async function AnnalesLinks() {
-  const series: Serie[] = ["C", "D"];
-  const idx = await Promise.all(series.map((f) => indexSerie(f).catch(() => null)));
-  return (
-    <nav aria-labelledby="annales-liens" className="mx-auto w-full max-w-3xl px-4 pb-10 text-sm">
-      <h2 id="annales-liens" className="font-display text-lg font-extrabold">
-        Choisis ta série et ton année
-      </h2>
-      {series.map((f, i) => (
-        <div key={f} className="mt-3">
-          <Link href={`/bac/${serieSlug(f)}`} className="font-semibold text-brand hover:underline">
-            Bac {f}
-          </Link>
-          {idx[i] && (
-            <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-muted">
-              {[...idx[i].years]
-                .sort((a, b) => b.annee - a.annee)
-                .map((y) => (
-                  <li key={y.annee}>
-                    <Link href={anneeUrl(f, y.annee)} className="hover:text-ink">
-                      {y.annee}
-                    </Link>
-                  </li>
-                ))}
-            </ul>
-          )}
-        </div>
-      ))}
-    </nav>
-  );
-}
-
 export default async function BacPage() {
   const session = await getSession();
   // Sans compte : aperçu gratuit des annales et corrigés vérifiés (aucune IA).
@@ -64,7 +28,6 @@ export default async function BacPage() {
       <>
         <GuestBar />
         <BacClient initialFiliere={null} guest />
-        <AnnalesLinks />
       </>
     );
   }
@@ -77,10 +40,5 @@ export default async function BacPage() {
       if (e instanceof AuthApiError && e.status === 401) redirect("/login?next=/bac");
     }
   }
-  return (
-    <>
-      <BacClient initialFiliere={filiere === "C" || filiere === "D" ? filiere : null} />
-      <AnnalesLinks />
-    </>
-  );
+  return <BacClient initialFiliere={filiere === "C" || filiere === "D" ? filiere : null} />;
 }

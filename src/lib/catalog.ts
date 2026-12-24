@@ -276,23 +276,15 @@ export const fetchAnnalePcPdf = (file: string) => fetchAnnalePdf("pc", file);
 
 /** Maths seulement. Sans `annee` : les années ; avec : les exercices de l'année
  *  (énoncé et correction pour les exercices validés d'un chapitre publié). */
-/** `revalidate` (secondes) : réponse gardée en cache par Next (pages publiques
- *  lues par Google) ; sans : toujours fraîche. */
-export type BrowseOptions = { revalidate?: number };
-
-export async function browseAnnales(filiere: string, annee?: undefined, opts?: BrowseOptions): Promise<AnnalesIndex>;
-export async function browseAnnales(filiere: string, annee: number, opts?: BrowseOptions): Promise<AnnalesYear>;
-export async function browseAnnales(
-  filiere: string,
-  annee?: number,
-  opts: BrowseOptions = {},
-): Promise<AnnalesIndex | AnnalesYear> {
+export async function browseAnnales(filiere: string, annee?: undefined): Promise<AnnalesIndex>;
+export async function browseAnnales(filiere: string, annee: number): Promise<AnnalesYear>;
+export async function browseAnnales(filiere: string, annee?: number): Promise<AnnalesIndex | AnnalesYear> {
   if (!S2S_KEY) throw new CatalogError(500, "RAG_S2S_KEY non configurée côté Next.js.");
   const qs = new URLSearchParams({ filiere });
   if (annee !== undefined) qs.set("annee", String(annee));
   const res = await fetch(`${BASE}/catalog/annales?${qs}`, {
     headers: { "X-Api-Key": S2S_KEY },
-    ...(opts.revalidate ? { next: { revalidate: opts.revalidate } } : { cache: "no-store" as const }),
+    cache: "no-store",
     signal: AbortSignal.timeout(BROWSE_TIMEOUT_MS),
   });
   if (!res.ok) {
