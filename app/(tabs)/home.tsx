@@ -59,7 +59,7 @@ import { useSession } from "@/lib/useSession";
 
 
 // Libellés courts : trois onglets doivent tenir sur la largeur d'un téléphone.
-const SUBJECT_SHORT_FR: Record<string, string> = { math: "Maths", physique: "Physique", chimie: "Chimie", svt: "SVT" };
+const SUBJECT_SHORT_FR: Record<string, string> = { math: "Maths", physique: "Physique", chimie: "Chimie", svt: "Sciences naturelles" };
 const SUBJECT_SHORT_AR: Record<string, string> = { math: "رياضيات", physique: "فيزياء", chimie: "كيمياء", svt: "علوم طبيعية" };
 
 const LEVEL_ICON: Record<HintLevel, { Icon: PhosphorIcon; bg: string; fg: string }> = {
@@ -1193,7 +1193,7 @@ export default function Home() {
             <Text className="text-[13px] font-semibold text-ink">
               {ar
                 ? `صُحِّح في ${SUBJECT_SHORT_AR[SUBJECT.id] ?? SUBJECT.name}.`
-                : `Corrigé en ${SUBJECT.id === "svt" ? "SVT" : (SUBJECT_SHORT_FR[SUBJECT.id] ?? SUBJECT.name).toLowerCase()}.`}
+                : `Corrigé en ${(SUBJECT_SHORT_FR[SUBJECT.id] ?? SUBJECT.name).toLowerCase()}.`}
             </Text>
             <Text className="text-[13px] text-muted">{ar ? "ليست المادة الصحيحة؟" : "Ce n'est pas la bonne matière ?"}</Text>
             {APP_SUBJECTS.filter((x) => x.id !== SUBJECT.id).map((x) => (

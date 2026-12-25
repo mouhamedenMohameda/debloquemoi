@@ -26,7 +26,7 @@ export function AnnalesBrowser({ filiere }: { filiere: string }) {
   const tabs: { id: Matiere; label: string }[] = [
     { id: "math", label: ar ? "الرياضيات" : "Maths" },
     { id: "pc", label: ar ? "الفيزياء والكيمياء" : "Physique-chimie" },
-    { id: "svt", label: ar ? "العلوم الطبيعية" : "SVT" },
+    { id: "svt", label: ar ? "العلوم الطبيعية" : "Sciences nat." },
   ];
 
   return (

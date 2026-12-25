@@ -112,7 +112,7 @@ export function recueilLabel(r: Pick<PcRecueil, "annees" | "kind">, ar = false):
 const MATIERE_NAME: Record<PdfMatiere, { fr: string; ar: string }> = {
   maths: { fr: "Maths", ar: "الرياضيات" },
   pc: { fr: "Physique-chimie", ar: "الفيزياء والكيمياء" },
-  svt: { fr: "SVT", ar: "العلوم الطبيعية" },
+  svt: { fr: "Sciences naturelles", ar: "العلوم الطبيعية" },
 };
 
 /** Titre affiché en haut du lecteur PDF. */
