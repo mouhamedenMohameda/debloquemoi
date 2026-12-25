@@ -108,6 +108,11 @@ export function ExercicesEditor() {
   const [current, setCurrent] = useState<Full | null>(null);
   const [loadingCurrent, setLoadingCurrent] = useState(false);
   const [neighbors, setNeighbors] = useState<Neighbors | null>(null);
+  // Lien direct /admin/exercices?id=… (page « Alertes de cours ») : l'exercice s'ouvre seul.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (id) setSelectedId(id);
+  }, []);
 
   // ── Édition locale
   const [draft, setDraft] = useState<Partial<Full>>({});
