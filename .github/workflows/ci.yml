@@ -84,6 +84,17 @@ jobs:
           node-version: 22
       - run: node --test src/lib/annales-pdf.test.ts
 
+  bibliotheque:
+    # Bibliothèque : même catalogue que l'appli (PDF seulement, crédits,
+    # recherche) et cours BacUp présents dans public/static/cours.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/bibliotheque/library.test.ts
+
   cache:
     # Cache local et données économisées : compression, ETag / 304, mémoire du
     # serveur, et service worker (public/sw.js).

@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import {
   House,
   BookOpenText,
+  Books,
   Wallet,
   Gift,
   UserCircle,
@@ -83,6 +84,7 @@ export function NavBar({
     { href: "/", label: labels["/"], icon: House },
     ...(entrainementLabel ? [{ href: "/entrainement", label: entrainementLabel, icon: Target }] : []),
     { href: "/bac", label: labels["/bac"], icon: BookOpenText },
+    { href: "/bibliotheque", label: labels["/bibliotheque"], icon: Books },
     { href: "/topup", label: labels["/topup"], icon: Wallet },
     { href: "/referrals", label: labels["/referrals"], icon: Gift },
     { href: "/profile", label: labels["/profile"], icon: UserCircle },
@@ -115,7 +117,7 @@ export function NavBar({
                   aria-label={label}
                   aria-current={active ? "page" : undefined}
                   className={[
-                    "press flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold xl:px-3",
+                    "press flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold 2xl:px-3",
                     active
                       ? "bg-white text-brand shadow-[0_2px_10px_-4px_rgba(27,27,31,0.25)]"
                       : "text-muted hover:text-ink",

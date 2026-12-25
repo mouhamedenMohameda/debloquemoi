@@ -18,6 +18,7 @@ export default function robots(): MetadataRoute.Robots {
         "/referrals",
         "/guide",
         "/entrainement",
+        "/bibliotheque",
         "/change-password",
         "/test",
       ],

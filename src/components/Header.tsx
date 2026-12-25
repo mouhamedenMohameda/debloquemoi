@@ -56,6 +56,7 @@ export async function Header() {
   const navLabels: Record<string, string> = {
     "/": t.nav.home,
     "/bac": t.nav.annales,
+    "/bibliotheque": t.nav.library,
     "/topup": t.nav.topup,
     "/referrals": t.nav.referrals,
     "/profile": t.nav.profile,
