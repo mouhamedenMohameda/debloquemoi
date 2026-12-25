@@ -303,3 +303,35 @@ export async function browseAnnales(filiere: string, annee?: number): Promise<An
   }
   return out;
 }
+
+/**
+ * Alertes « cours à revoir » (rag-service POST /admin/correcteur/alertes) : les
+ * notions de l'exercice absentes ou trop peu traitées dans les fiches des cours
+ * BacUp, lues dans la réponse du correcteur (lignes cachées) ou vues par le
+ * service (`sans_fiche`). Sans attente ni erreur visible : la correction de
+ * l'élève ne dépend jamais de cet envoi.
+ */
+export function signalerManquesCours(a: {
+  matiere: "math" | "pc" | "svt";
+  chapitre?: string | null;
+  exerciceId?: string | null;
+  texte: string;
+  manques: { question: string; notion: string; statut: string }[];
+  sansFiche: string[];
+}): void {
+  if (!S2S_KEY || (!a.manques.length && !a.sansFiche.length)) return;
+  fetch(`${BASE}/admin/correcteur/alertes`, {
+    method: "POST",
+    headers: { "X-Api-Key": S2S_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      matiere: a.matiere,
+      chapitre: a.chapitre ?? null,
+      exercice_id: a.exerciceId ?? null,
+      texte: a.texte.slice(0, 20000),
+      manques: a.manques.slice(0, 10),
+      sans_fiche: a.sansFiche.slice(0, 20),
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(5000),
+  }).catch((e) => console.error("[catalog] alertes de cours non enregistrées", e instanceof Error ? e.message : e));
+}

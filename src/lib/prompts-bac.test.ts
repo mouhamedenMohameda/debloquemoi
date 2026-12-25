@@ -259,3 +259,24 @@ test("style du correcteur propre à la matière (corrigés officiels de maths et
   assert.match(p.buildSystemPrompt(subj("svt")), /« étiquette : réponse »/);
   assert.match(p.buildSystemPrompt(subj("math")), /Étude de fonction en rubriques/);
 });
+
+test("fiches des cours BacUp : en fin de consigne, seulement quand le service les envoie", () => {
+  const math = getSubject("math")!;
+  const fiches = {
+    texte: "[complexes, notion 10] Équation du second degré\nÀ retenir :\n- $\\Delta = b^2 - 4ac$",
+    tokens: 30,
+    refs: [{ ref: "complexes#10", cours: "complexes", titre: "Équation du second degré", tokens: 30 }],
+    sans_fiche: [],
+  };
+  const sans = p.buildSystemPrompt(math, undefined, undefined, false, BAC, false);
+  const avec = p.buildSystemPrompt(math, undefined, undefined, false, { ...BAC, fiches }, false);
+  assert.ok(!sans.includes("COURS BACUP"));
+  assert.ok(avec.includes("=== COURS BACUP À SUIVRE ===") && avec.includes("$\\Delta = b^2 - 4ac$"));
+  // Le début de la consigne ne bouge pas : il reste en cache chez le fournisseur.
+  assert.ok(avec.startsWith(sans));
+  assert.ok(avec.trimEnd().endsWith("=== FIN DU COURS BACUP ==="));
+  // Signalement caché des manques : demandé seulement avec les fiches.
+  assert.ok(avec.includes("[[manque-cours:") && !sans.includes("manque-cours"));
+  assert.equal(p.coursFichesBlock({ ...BAC, fiches: { ...fiches, texte: "  " } }), "");
+  assert.equal(p.coursFichesBlock(null), "");
+});

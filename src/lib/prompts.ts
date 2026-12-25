@@ -52,7 +52,44 @@ export type BacQuestions = {
   methode?: string[];
   /** Principes du correcteur propres à la matière (rag-service, docs/habitudes-correcteurs.md). */
   principes?: string[];
+  /** Fiches des cours BacUp utiles à l'exercice (rag-service fiches_cours.py), seulement quand
+   *  l'interrupteur admin « fiches de cours » est allumé. */
+  fiches?: CoursFiches | null;
 };
+
+export type CoursFiches = {
+  /** Fiches rendues (formules du cours, À retenir, Méthode ; sans exemples), 800 tokens au plus. */
+  texte: string;
+  tokens: number;
+  refs: { ref: string; cours: string; titre: string; tokens: number }[];
+  /** Savoir-faire de l'exercice sans notion dans les cours (manque, pour les alertes). */
+  sans_fiche: string[];
+};
+
+/** Signalement caché des manques de cours (lib/manques-cours.ts retire ces lignes avant l'affichage). */
+export const MANQUES_CONSIGNE =
+  "Si une question utilise une notion ou une méthode que ces fiches ne donnent pas, ou donnent trop peu, ajoute tout à la fin de ta réponse une ligne par notion (3 au plus), exactement sous cette forme : [[manque-cours: numéro de la question | notion en quelques mots | absente]] ou [[manque-cours: numéro de la question | notion en quelques mots | trop peu]]. Ces lignes sont retirées avant que l'élève lise la réponse : n'en parle jamais dans la correction. Si les fiches suffisent, n'ajoute aucune ligne.";
+
+/** Au-delà, les fiches ne sont pas reprises (le service en envoie au plus ~800 tokens). */
+const FICHES_MAX_CHARS = 3200;
+
+/**
+ * Bloc « COURS BACUP » : les fiches de la section Cours utiles à l'exercice. La
+ * correction suit leurs méthodes, notations et vocabulaire (programme
+ * mauritanien). Placé en fin de consigne : le début, identique d'un exercice à
+ * l'autre, reste en cache chez le fournisseur.
+ */
+export function coursFichesBlock(bac?: BacQuestions | null): string {
+  const t = bac?.fiches?.texte?.trim();
+  if (!t) return "";
+  return [
+    "=== COURS BACUP À SUIVRE ===",
+    "Ces fiches viennent des cours BacUp que l'élève a dans l'application. Dans ta correction, suis leurs méthodes, leurs notations et leur vocabulaire. Si une question demande une méthode qu'elles ne donnent pas, utilise la méthode du programme mauritanien la plus simple, sans en inventer d'autre et sans citer ces fiches.",
+    MANQUES_CONSIGNE,
+    t.slice(0, FICHES_MAX_CHARS),
+    "=== FIN DU COURS BACUP ===",
+  ].join("\n");
+}
 
 /** Au-delà, les réponses suivantes ne sont pas reprises (budget du prompt). */
 const BAC_ANSWERS_MAX_CHARS = 12000;
@@ -325,6 +362,8 @@ export function buildSystemPrompt(
     `4. Tu choisis la méthode la PLUS SIMPLE qui aboutit. Préférer la dérivée d'une composée à L'Hôpital. Préférer une factorisation à un développement de Taylor.`,
     ``,
     `Sois bienveillant, encourageant, mais ABSOLUMENT RIGOUREUX.`,
+    // En dernier : ce qui change d'un exercice à l'autre (cache du début de la consigne).
+    coursFichesBlock(bac),
   ]
     .filter(Boolean)
     .join("\n");

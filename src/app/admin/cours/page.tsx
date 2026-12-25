@@ -11,6 +11,7 @@ import { AuthApiError, me } from "@/lib/auth-api";
 import { getJwt } from "@/lib/session";
 
 import { CoursEditor } from "./CoursEditor";
+import { FichesToggle } from "./FichesToggle";
 
 export const metadata = {
   title: "Admin · Cours par notion",
@@ -45,5 +46,10 @@ export default async function AdminCoursPage() {
     throw e;
   }
 
-  return <CoursEditor />;
+  return (
+    <>
+      <FichesToggle />
+      <CoursEditor />
+    </>
+  );
 }

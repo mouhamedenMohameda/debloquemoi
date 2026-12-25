@@ -139,6 +139,7 @@ jobs:
         with:
           node-version: 22
       - run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/prompts-bac.test.ts
+      - run: node --test src/lib/manques-cours.test.ts
       # Badge « tombée au bac » sous chaque question reconnue (lien vers le sujet en PDF).
       - run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/bac-badges.test.ts
 
