@@ -287,7 +287,7 @@ export const SNIPPET_CATEGORIES: Category[] = [
   { id: "tableaux",  label: "Tableaux",     icon: "▦",  snippets: tableaux },
   { id: "chimie",    label: "Chimie",       icon: "⚗",  snippets: chimie },
   { id: "physique",  label: "Physique",     icon: "⚡", snippets: physique },
-  { id: "svt",       label: "SVT",          icon: "🧬", snippets: svt },
+  { id: "svt",       label: "Sciences naturelles", icon: "🧬", snippets: svt },
 ];
 
 /**

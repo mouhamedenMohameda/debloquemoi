@@ -27,7 +27,7 @@ const MATIERES = [
   { id: "", label: "Toutes" },
   { id: "math", label: "Maths" },
   { id: "pc", label: "Physique-chimie" },
-  { id: "svt", label: "SVT" },
+  { id: "svt", label: "Sciences naturelles" },
 ];
 const STATUTS = [
   { id: "nouvelle", label: "Nouvelles" },

@@ -36,7 +36,7 @@ type Matiere = "math" | "pc" | "svt";
 const MATIERES: { id: Matiere; label: string }[] = [
   { id: "math", label: "Maths" },
   { id: "pc", label: "Physique-chimie" },
-  { id: "svt", label: "SVT" },
+  { id: "svt", label: "Sciences naturelles" },
 ];
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
