@@ -63,11 +63,11 @@ const LABELS: Record<PdfMatiere, { fr: string; ar: string; epreuveFr: string; ep
     videAr: "لا توجد حوليات في الفيزياء والكيمياء بعد.",
   },
   svt: {
-    fr: "Annales de SVT",
+    fr: "Annales de sciences naturelles",
     ar: "حوليات العلوم الطبيعية",
     epreuveFr: "Épreuve de sciences naturelles",
     epreuveAr: "امتحان العلوم الطبيعية",
-    videFr: "Pas encore d'annales de SVT.",
+    videFr: "Pas encore d'annales de sciences naturelles.",
     videAr: "لا توجد حوليات في العلوم الطبيعية بعد.",
   },
 };

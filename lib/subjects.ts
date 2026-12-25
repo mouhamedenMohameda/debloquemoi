@@ -83,7 +83,7 @@ export const SUBJECTS: Subject[] = [
   {
     id: "svt",
     name: "Sciences naturelles",
-    shortName: "SVT",
+    shortName: "Sciences nat.",
     emoji: "🧬",
     chapters: [
       { id: "reproduction-mam", name: "Reproduction des mammifères" },

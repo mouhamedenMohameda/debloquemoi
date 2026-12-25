@@ -116,7 +116,7 @@ eq(
 eq("mention non officiel", noteLabel(noteOf("SVT_D_2024_sn_corrige_nonofficiel.pdf")), "non officiel");
 eq("mention ressaisi, arabe", noteLabel(noteOf("SVT_D_2025_sc_sujet_ressaisi.pdf"), true), "مُعاد كتابته");
 eq("pas de mention", noteLabel(noteOf("SVT_D_2023_sn_corrige.pdf")), null);
-eq("titre SVT", pdfTitle("D", { annee: 2024, session: "normale", label: "Sujet" }, false, "svt"), "SVT · Bac D 2024 SN · Sujet");
+eq("titre SVT", pdfTitle("D", { annee: 2024, session: "normale", label: "Sujet" }, false, "svt"), "Sciences naturelles · Bac D 2024 SN · Sujet");
 
 // Liens « sujets_pdf » envoyés par le site : seules les adresses attendues s'ouvrent
 const B = "https://bac.radar-mr.com";
