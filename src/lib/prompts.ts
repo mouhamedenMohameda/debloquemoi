@@ -66,6 +66,10 @@ export type CoursFiches = {
   sans_fiche: string[];
 };
 
+/** Signalement caché des manques de cours (lib/manques-cours.ts retire ces lignes avant l'affichage). */
+export const MANQUES_CONSIGNE =
+  "Si une question utilise une notion ou une méthode que ces fiches ne donnent pas, ou donnent trop peu, ajoute tout à la fin de ta réponse une ligne par notion (3 au plus), exactement sous cette forme : [[manque-cours: numéro de la question | notion en quelques mots | absente]] ou [[manque-cours: numéro de la question | notion en quelques mots | trop peu]]. Ces lignes sont retirées avant que l'élève lise la réponse : n'en parle jamais dans la correction. Si les fiches suffisent, n'ajoute aucune ligne.";
+
 /** Au-delà, les fiches ne sont pas reprises (le service en envoie au plus ~800 tokens). */
 const FICHES_MAX_CHARS = 3200;
 
@@ -81,6 +85,7 @@ export function coursFichesBlock(bac?: BacQuestions | null): string {
   return [
     "=== COURS BACUP À SUIVRE ===",
     "Ces fiches viennent des cours BacUp que l'élève a dans l'application. Dans ta correction, suis leurs méthodes, leurs notations et leur vocabulaire. Si une question demande une méthode qu'elles ne donnent pas, utilise la méthode du programme mauritanien la plus simple, sans en inventer d'autre et sans citer ces fiches.",
+    MANQUES_CONSIGNE,
     t.slice(0, FICHES_MAX_CHARS),
     "=== FIN DU COURS BACUP ===",
   ].join("\n");

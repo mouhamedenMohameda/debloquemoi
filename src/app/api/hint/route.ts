@@ -56,6 +56,7 @@ import { aiError } from "@/lib/ai-error";
 import { newFlight, type Flight } from "@/lib/single-flight";
 import { logMatchEvent, resolveExercise, reuseMode } from "@/lib/exercise-match";
 import type { Usage } from "@/lib/groq";
+import { extraireManques, type ManqueCours } from "@/lib/manques-cours";
 
 function addUsage(a: Usage, b: Usage): Usage {
   return {
@@ -652,6 +653,8 @@ async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
     }
   }
   let incomplete: { label: string }[] = [];
+  /** Notions de l'exercice absentes ou trop peu traitées dans les fiches reçues (étape 5 : alertes admin). */
+  const manquesCours: ManqueCours[] = [];
 
   let content: string;
   let usage: Usage;
@@ -742,6 +745,14 @@ async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
       }
     }
 
+    // ─── 5b''. Manques de cours : lignes cachées [[manque-cours: …]] (seulement
+    // avec les fiches des cours BacUp), retirées avant tout traitement.
+    {
+      const m = extraireManques(content);
+      content = m.texte;
+      manquesCours.push(...m.manques);
+    }
+
     // ─── 5b'. Figures : une question « tracer / construire » refusée ou
     // renvoyée à l'élève est refaite une fois, avec les étapes et la figure.
     if (!isExplainMode) {
@@ -821,6 +832,15 @@ async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
     // Repères [[rappel:NXX]] → ligne « Ça vient de la 6e : … → voir le rappel »
     // (liste fermée : un numéro inconnu est retiré), complétés par le repérage
     // sans IA. Avant la mise en cache ; refait sans effet au service du cache.
+    {
+      // Une relance (figure, LaTeX) peut en avoir réécrit : jamais affichées ni mises en cache.
+      const m = extraireManques(content);
+      content = m.texte;
+      manquesCours.push(...m.manques);
+    }
+    if (manquesCours.length) {
+      console.info(`[hint] manques de cours : ${manquesCours.map((x) => `${x.question || "?"} ${x.notion} (${x.statut})`).join(" ; ")}`);
+    }
     content = avecRappels(content);
   } catch (err) {
     console.error("Groq error", err);

@@ -275,6 +275,8 @@ test("fiches des cours BacUp : en fin de consigne, seulement quand le service le
   // Le début de la consigne ne bouge pas : il reste en cache chez le fournisseur.
   assert.ok(avec.startsWith(sans));
   assert.ok(avec.trimEnd().endsWith("=== FIN DU COURS BACUP ==="));
+  // Signalement caché des manques : demandé seulement avec les fiches.
+  assert.ok(avec.includes("[[manque-cours:") && !sans.includes("manque-cours"));
   assert.equal(p.coursFichesBlock({ ...BAC, fiches: { ...fiches, texte: "  " } }), "");
   assert.equal(p.coursFichesBlock(null), "");
 });
