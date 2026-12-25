@@ -140,7 +140,8 @@ Réponds comme le corrigé du bac : la question posée, rien de plus, sans rappe
 
 /**
  * Principes propres à la matière, relevés sur les corrigés officiels (maths : IPN,
- * série C 2001-2010 ; SVT : ministère et enseignants), copie de PRINCIPES_MATIERE
+ * série C 2001-2010 ; SVT : ministère et enseignants ; PC : IPN et enseignants),
+ * copie de PRINCIPES_MATIERE
  * (rag-service content/methode_correcteur.py, docs/habitudes-correcteurs.md).
  * Le service les renvoie aussi (champ `principes`) : sa version l'emporte.
  */
@@ -159,7 +160,17 @@ export const CORRECTEUR_STYLE_MATIERE: Record<string, string[]> = {
     "Le terme exact du programme (potentiel d'action, phase lutéale, LT4, CMH, rétrocontrôle positif), jamais une périphrase.",
     "Génétique : génotypes avec barre (b+/b vg+/vg ; gènes liés : b+ vg+ // b vg), phénotypes entre crochets [b+ vg+], gamètes avec leurs proportions, bilan comparé aux résultats de l'énoncé.",
   ],
+  pc: [
+    "Comme le corrigé officiel : une réponse par question, en 1 à 3 lignes, sans introduction ni rappel de cours.",
+    "Calcul : la relation écrite (ΣF⃗ext = ma⃗, ΔEc = ΣW, C_A·V_A = C_B·V_B…), l'expression littérale, puis la valeur avec son unité, arrondie (« ≈ ») au nombre de chiffres significatifs des données.",
+    "Les étapes s'enchaînent par ⟹ et « d'où » ; « car » seulement pour une justification demandée.",
+    "Équation : l'équation équilibrée seule, ⇌ pour un équilibre (acide ou base faible, estérification), → pour une réaction totale ; demi-équations seulement en oxydoréduction.",
+    "Lecture graphique : la valeur lue avec l'échelle (divisions × sensibilité) ou la pente de la tangente, comparée à la valeur calculée si l'énoncé le demande.",
+  ],
 };
+// Le site sépare physique et chimie ; le service et les corrigés les réunissent (PC).
+CORRECTEUR_STYLE_MATIERE.physique = CORRECTEUR_STYLE_MATIERE.pc;
+CORRECTEUR_STYLE_MATIERE.chimie = CORRECTEUR_STYLE_MATIERE.pc;
 
 /** Au-delà, les principes du service ne sont pas repris (budget du prompt). */
 const PRINCIPES_MAX = 6;

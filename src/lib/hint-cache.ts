@@ -88,7 +88,9 @@ export function hintCacheKey(k: HintCacheKeyInput): string {
     // en LaTeX brut dans le cache).
     // v7 : style propre à la matière (corrigés officiels de maths et de SVT,
     // rag-service docs/habitudes-correcteurs.md) — les réponses d'avant ne sont plus resservies.
-    v: 7,
+    // v8 : style propre à la physique et à la chimie (corrigés de l'IPN et des
+    // enseignants) — les réponses d'avant ne sont plus resservies.
+    v: 8,
     ex: k.exerciseId
       ? `id:${k.exerciseId}`
       : k.canonId

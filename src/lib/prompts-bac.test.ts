@@ -235,7 +235,7 @@ test("CLI scripts/hint-prompt.ts : mêmes messages que buildCorrectionMessages",
 });
 
 test("style du correcteur propre à la matière (corrigés officiels de maths et de SVT)", () => {
-  // maths et SVT : leurs principes ; PC : les principes communs
+  // chaque matière : ses principes ; matière inconnue : les principes communs
   const maths = p.correcteurStyle(null, false, "math");
   assert.ok(maths.startsWith("=== STYLE DU CORRECTEUR DU BAC ==="));
   for (const l of p.CORRECTEUR_STYLE_MATIERE.math) assert.ok(maths.includes(`- ${l}`), l);
@@ -243,8 +243,13 @@ test("style du correcteur propre à la matière (corrigés officiels de maths et
   assert.match(svt, /« étiquette : réponse »/);
   assert.match(svt, /phénotypes entre crochets/);
   assert.ok(!svt.includes("⟹") && !maths.includes("phénotype"));
-  assert.equal(p.correcteurStyle(null, false, "chimie"), p.CORRECTEUR_STYLE);
-  assert.equal(p.correcteurStyle(null, false, "physique"), p.CORRECTEUR_STYLE);
+  // physique et chimie : les principes de la PC (corrigés de l'IPN et des enseignants)
+  for (const id of ["chimie", "physique"]) {
+    const pc = p.correcteurStyle(null, false, id);
+    for (const l of p.CORRECTEUR_STYLE_MATIERE.pc) assert.ok(pc.includes(`- ${l}`), `${id} : ${l}`);
+    assert.match(pc, /⇌ pour un équilibre/);
+  }
+  assert.equal(p.correcteurStyle(null, false, "autre"), p.CORRECTEUR_STYLE);
   // les principes du service l'emportent sur la copie locale
   const s2 = p.correcteurStyle({ ...BAC, principes: ["Principe du service."] }, true, "svt");
   assert.match(s2, /- Principe du service\./);
