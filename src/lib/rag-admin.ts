@@ -556,3 +556,18 @@ export async function applySkillAction(a: SkillAction, matiere = "math"): Promis
 }
 
 export { RagAdminError };
+
+// ── Réglages du correcteur (rag-service /admin/correcteur/reglages) ──────────
+
+export type CorrecteurReglages = {
+  /** Fiches des cours BacUp dans la consigne du correcteur (éteint par défaut). */
+  fiches_cours: boolean;
+};
+
+export async function getCorrecteurReglages(): Promise<CorrecteurReglages> {
+  return call(`/admin/correcteur/reglages`);
+}
+
+export async function setCorrecteurReglages(r: Partial<CorrecteurReglages>): Promise<CorrecteurReglages> {
+  return call(`/admin/correcteur/reglages`, { method: "PUT", body: JSON.stringify(r) });
+}
