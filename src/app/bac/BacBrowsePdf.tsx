@@ -43,7 +43,7 @@ const MATIERE: Record<PdfMatiere, { fr: string; ar: string; epreuveFr: string; e
     epreuveAr: "امتحان الفيزياء والكيمياء",
   },
   svt: {
-    fr: "Annales de SVT",
+    fr: "Annales de sciences naturelles",
     ar: "حوليات العلوم الطبيعية",
     epreuveFr: "Épreuve de sciences naturelles",
     epreuveAr: "امتحان العلوم الطبيعية",

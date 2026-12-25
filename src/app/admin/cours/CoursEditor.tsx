@@ -74,7 +74,7 @@ const MATIERES = ["math"] as const;
 const MATIERE_LABEL: Record<string, string> = {
   math: "Math",
   pc: "Sciences Physiques",
-  svt: "SVT",
+  svt: "Sciences naturelles",
 };
 const FILIERES = ["C", "D"] as const;
 

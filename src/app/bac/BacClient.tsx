@@ -274,7 +274,7 @@ export function BacClient({
                   {ar ? `شعبة ${f}` : `Série ${f}`}
                 </span>
                 <span className="text-xs text-muted">
-                  {f === "C" ? (ar ? "الرياضيات" : "Maths") : ar ? "العلوم الطبيعية" : "Sciences nat."}
+                  {f === "C" ? (ar ? "الرياضيات" : "Maths") : ar ? "العلوم الطبيعية" : "Sciences naturelles"}
                 </span>
               </button>
             );

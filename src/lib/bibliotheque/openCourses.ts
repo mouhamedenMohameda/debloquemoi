@@ -36,7 +36,7 @@ export type CourseSubject = "maths" | "pc" | "svt";
 export const COURSE_SUBJECTS: { id: CourseSubject; label: Record<"fr" | "ar", string> }[] = [
   { id: "maths", label: { fr: "Maths", ar: "الرياضيات" } },
   { id: "pc", label: { fr: "Physique-chimie", ar: "الفيزياء والكيمياء" } },
-  { id: "svt", label: { fr: "SVT", ar: "علوم الحياة والأرض" } },
+  { id: "svt", label: { fr: "Sciences naturelles", ar: "العلوم الطبيعية" } },
 ];
 
 export type ChapterId = MathChapterId | PcChapterId | SvtChapterId;
