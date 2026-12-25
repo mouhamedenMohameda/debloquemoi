@@ -29,7 +29,7 @@ import { autoSubjectFor, pcSubjectFor } from "@/lib/pc-matiere";
 import { ajouterRappels } from "@/lib/rappels";
 import { getJwt, getSession } from "@/lib/session";
 import { getLocaleServer } from "@/lib/i18n";
-import { analyzeExercise, matchQuestions, type AnalyzeResult, type BacQuestions } from "@/lib/catalog";
+import { analyzeExercise, matchQuestions, signalerManquesCours, type AnalyzeResult, type BacQuestions } from "@/lib/catalog";
 import { pdfRefs } from "@/lib/annales-sujets";
 import { badgeLine, exerciseBadgeLine, insertBadges, tombeeOf } from "@/lib/bac-badges";
 import { newtonValidateExercise } from "@/lib/newton";
@@ -840,6 +840,17 @@ async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
     }
     if (manquesCours.length) {
       console.info(`[hint] manques de cours : ${manquesCours.map((x) => `${x.question || "?"} ${x.notion} (${x.statut})`).join(" ; ")}`);
+    }
+    // Alertes « cours à revoir » de l'admin : seulement quand les fiches étaient dans la consigne.
+    if (bacQuestions?.fiches) {
+      signalerManquesCours({
+        matiere: bacMatiere,
+        chapitre: bacQuestions.chapitre,
+        exerciceId: knownExercise?.id ?? null,
+        texte: exercise,
+        manques: manquesCours,
+        sansFiche: bacQuestions.fiches.sans_fiche ?? [],
+      });
     }
     content = avecRappels(content);
   } catch (err) {
