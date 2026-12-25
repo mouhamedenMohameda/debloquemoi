@@ -8,7 +8,7 @@
 import "server-only";
 
 import { replaceFigureBlocks } from "./figure";
-import type { BacQuestions } from "./prompts";
+import type { BacQuestions, CoursFiches } from "./prompts";
 import { withAnnaleFigures } from "./sub-questions";
 import { FIGURES_ANNALES } from "@/data/figures-annales";
 import { annalePdfFileRe, PDF_MATIERES, type PdfMatiere, type PdfNote } from "./annales-pdf";
@@ -311,6 +311,43 @@ export async function browseAnnales(filiere: string, annee?: number): Promise<An
  * service (`sans_fiche`). Sans attente ni erreur visible : la correction de
  * l'élève ne dépend jamais de cet envoi.
  */
+/**
+ * Fiches choisies d'après les notions données par l'IA à chaque question (liste
+ * fermée du chapitre). null en cas d'erreur ou d'interrupteur éteint : les fiches
+ * des mots-clés restent.
+ */
+export async function fichesEtiquetees(a: {
+  texte: string;
+  matiere: "math" | "pc" | "svt";
+  chapitre?: string | null;
+  notions: string[][];
+}): Promise<CoursFiches | null> {
+  if (!S2S_KEY) return null;
+  try {
+    const res = await fetch(`${BASE}/catalog/fiches`, {
+      method: "POST",
+      headers: { "X-Api-Key": S2S_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: a.texte.slice(0, 20000),
+        matiere: a.matiere,
+        chapitre: a.chapitre ?? null,
+        notions: a.notions.slice(0, 25),
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(QUESTIONS_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      console.error(`[catalog] /catalog/fiches : HTTP ${res.status}`);
+      return null;
+    }
+    const out = (await res.json()) as { fiches?: CoursFiches };
+    return out?.fiches && typeof out.fiches.texte === "string" ? out.fiches : null;
+  } catch (e) {
+    console.error("[catalog] /catalog/fiches indisponible", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
 export function signalerManquesCours(a: {
   matiere: "math" | "pc" | "svt";
   chapitre?: string | null;

@@ -64,6 +64,12 @@ export type CoursFiches = {
   refs: { ref: string; cours: string; titre: string; tokens: number }[];
   /** Savoir-faire de l'exercice sans notion dans les cours (manque, pour les alertes). */
   sans_fiche: string[];
+  /** Questions découpées par rag-service (début de chacune), pour l'étiquette de l'IA. */
+  questions?: string[];
+  /** Liste fermée des savoir-faire du chapitre (id, libellé). */
+  liste?: { id: string; label: string }[];
+  /** Questions dont la notion vient de l'étiquette de l'IA (0 : mots-clés). */
+  etiquetees?: number;
 };
 
 /** Signalement caché des manques de cours (lib/manques-cours.ts retire ces lignes avant l'affichage). */
