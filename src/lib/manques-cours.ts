@@ -23,7 +23,9 @@ export type ManqueCours = {
 /** Au-delà, les lignes suivantes sont retirées mais pas gardées. */
 export const MANQUES_MAX = 5;
 
-const LIGNE = /\[\[\s*manque[-_ ]cours\s*:([^\]]*)\]\]/gi;
+const LIGNE = /\[\[\s*manque[-_ ]cours\s*:?([^\]]*)\]\]/gi;
+/** Filet : toute ligne qui parle encore de « manque-cours » (forme abîmée) est retirée. */
+const RESTE = /^.*manque[-_ ]cours.*$/gim;
 
 function statutDe(s: string): ManqueCours["statut"] | null {
   const t = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -50,6 +52,6 @@ export function extraireManques(texte: string): { texte: string; manques: Manque
     return "";
   });
   // Lignes vidées par le retrait : pas de blancs en trop à la fin.
-  const texteFinal = propre.replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trimEnd();
+  const texteFinal = propre.replace(RESTE, "").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trimEnd();
   return { texte: texteFinal, manques };
 }

@@ -52,3 +52,9 @@ test("au plus 5 manques gardés, tous retirés", () => {
   assert.equal(r.manques.length, m.MANQUES_MAX);
   assert.equal(r.texte, "Réponse.");
 });
+
+test("forme abîmée : jamais montrée à l'élève", () => {
+  const r = m.extraireManques("Réponse.\n\n[[manque-cours 2 | rhéobase | absente]]\nmanque-cours: notion oubliée\n`[[manque-cours: 3 | x`");
+  assert.equal(r.texte, "Réponse.");
+  assert.equal(r.manques.length, 1);
+});
