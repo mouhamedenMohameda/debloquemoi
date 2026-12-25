@@ -571,3 +571,37 @@ export async function getCorrecteurReglages(): Promise<CorrecteurReglages> {
 export async function setCorrecteurReglages(r: Partial<CorrecteurReglages>): Promise<CorrecteurReglages> {
   return call(`/admin/correcteur/reglages`, { method: "PUT", body: JSON.stringify(r) });
 }
+
+// ── Alertes « cours à revoir » (rag-service /admin/correcteur/alertes) ───────
+
+export type AlerteCours = {
+  id: string;
+  matiere: "math" | "pc" | "svt";
+  chapitre: string;
+  notion: string;
+  /** « absente », « trop peu » ou « cours absent » (chapitre sans cours BacUp). */
+  statut_cours: string;
+  statut: "nouvelle" | "corrigee" | "faux_signal";
+  nb_exercices: number;
+  /** « code » (notion sans fiche) et/ou « ia » (ligne cachée du correcteur). */
+  sources: string[];
+  questions: string[];
+  exemples?: { exercice: string; id: string | null; extrait: string }[];
+  cours: { dossier: string; pdf: string }[];
+  premiere: string;
+  derniere?: string;
+};
+
+export async function getAlertesCours(statut?: string, matiere?: string): Promise<{ alertes: AlerteCours[] }> {
+  const q = new URLSearchParams();
+  if (statut) q.set("statut", statut);
+  if (matiere) q.set("matiere", matiere);
+  return call(`/admin/correcteur/alertes?${q}`);
+}
+
+export async function setAlerteCoursStatut(id: string, statut: string): Promise<AlerteCours> {
+  return call(`/admin/correcteur/alertes/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify({ statut }),
+  });
+}
