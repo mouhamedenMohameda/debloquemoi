@@ -162,7 +162,7 @@ export const CORRECTEUR_STYLE_MATIERE: Record<string, string[]> = {
   ],
   pc: [
     "Comme le corrigé officiel : une réponse par question, en 1 à 3 lignes, sans introduction ni rappel de cours.",
-    "Calcul : la relation écrite (ΣF⃗ext = ma⃗, ΔEc = ΣW, C_A·V_A = C_B·V_B…), l'expression littérale, puis la valeur avec son unité ; « ≈ » pour une valeur arrondie.",
+    "Calcul : la relation écrite (ΣF⃗ext = ma⃗, ΔEc = ΣW, C_A·V_A = C_B·V_B…), l'expression littérale, puis la valeur avec son unité, arrondie (« ≈ ») au nombre de chiffres significatifs des données.",
     "Les étapes s'enchaînent par ⟹ et « d'où » ; « car » seulement pour une justification demandée.",
     "Équation : l'équation équilibrée seule, ⇌ pour un équilibre (acide ou base faible, estérification), → pour une réaction totale ; demi-équations seulement en oxydoréduction.",
     "Lecture graphique : la valeur lue avec l'échelle (divisions × sensibilité) ou la pente de la tangente, comparée à la valeur calculée si l'énoncé le demande.",
