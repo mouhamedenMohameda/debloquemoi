@@ -29,7 +29,7 @@ import { autoSubjectFor, pcSubjectFor } from "@/lib/pc-matiere";
 import { ajouterRappels } from "@/lib/rappels";
 import { getJwt, getSession } from "@/lib/session";
 import { getLocaleServer } from "@/lib/i18n";
-import { analyzeExercise, matchQuestions, signalerManquesCours, type AnalyzeResult, type BacQuestions } from "@/lib/catalog";
+import { analyzeExercise, fichesEtiquetees, matchQuestions, signalerManquesCours, type AnalyzeResult, type BacQuestions } from "@/lib/catalog";
 import { pdfRefs } from "@/lib/annales-sujets";
 import { badgeLine, exerciseBadgeLine, insertBadges, tombeeOf } from "@/lib/bac-badges";
 import { newtonValidateExercise } from "@/lib/newton";
@@ -57,6 +57,7 @@ import { newFlight, type Flight } from "@/lib/single-flight";
 import { logMatchEvent, resolveExercise, reuseMode } from "@/lib/exercise-match";
 import type { Usage } from "@/lib/groq";
 import { extraireManques, type ManqueCours } from "@/lib/manques-cours";
+import { consigneNotions, lireNotions, sortieMaxNotions } from "@/lib/notions-questions";
 
 function addUsage(a: Usage, b: Usage): Usage {
   return {
@@ -650,6 +651,37 @@ async function answer(req: NextRequest, flight: Flight): Promise<NextResponse> {
     const n = bacQuestions.questions.filter((q) => q.match).length;
     if (n || bacQuestions.definitions.length) {
       console.info(`[hint] annales : ${n} question(s) reconnue(s), ${bacQuestions.definitions.length} définition(s)`);
+    }
+  }
+  // ─── 4d. Notion de chaque question, choisie par l'IA ─────────────────
+  // Interrupteur des fiches allumé : rag-service envoie la liste fermée des
+  // savoir-faire du chapitre et les questions découpées. Un petit appel choisit
+  // la notion de chaque question dans cette liste ; ces notions remplacent les
+  // mots-clés pour choisir les fiches. Réponse vide, hors liste ou en erreur :
+  // les fiches des mots-clés restent.
+  const fiches0 = bacQuestions?.fiches;
+  if (bacQuestions && fiches0?.liste?.length && fiches0.questions?.length) {
+    try {
+      const qs = fiches0.questions;
+      const c = consigneNotions(bacQuestions.chapitre, fiches0.liste, qs);
+      const r = await chat(
+        [
+          { role: "system", content: c.system },
+          { role: "user", content: c.user },
+        ],
+        { maxTokens: sortieMaxNotions(qs.length), reasoningEffort: "low", temperature: 0, timeoutMs: 8000 },
+      );
+      budget.add(DEFAULT_MODEL, r.usage.prompt, r.usage.completion);
+      const notions = lireNotions(r.content, qs.length, fiches0.liste);
+      const f = notions
+        ? await fichesEtiquetees({ texte: exercise, matiere: bacMatiere, chapitre: bacQuestions.chapitre, notions })
+        : null;
+      if (f) bacQuestions.fiches = f;
+      console.info(
+        `[hint] notions des questions : ${f ? `${f.etiquetees ?? 0}/${qs.length} par l'IA` : "mots-clés"} (${r.usage.prompt}+${r.usage.completion} tokens)`,
+      );
+    } catch (e) {
+      console.warn("[hint] notions des questions indisponibles : fiches des mots-clés", e instanceof Error ? e.message : e);
     }
   }
   let incomplete: { label: string }[] = [];

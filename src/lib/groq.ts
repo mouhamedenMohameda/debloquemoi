@@ -90,16 +90,24 @@ const VISION_TIMEOUT_MS = 60_000;
 
 export async function chat(
   messages: ChatMessage[],
-  opts: { model?: string; maxTokens?: number } = {},
+  opts: {
+    model?: string;
+    maxTokens?: number;
+    /** Petits appels (étiquette des questions) : raisonnement court, sans hasard, délai bref. */
+    reasoningEffort?: "low" | "medium" | "high";
+    temperature?: number;
+    timeoutMs?: number;
+  } = {},
 ): Promise<{ content: string; usage: Usage; finishReason?: string }> {
   const model = opts.model ?? DEFAULT_MODEL;
   const completion = await health.watch("texte", async () =>
     client().chat.completions.create({
       model,
       messages,
-      temperature: 0.4,
+      temperature: opts.temperature ?? 0.4,
       max_completion_tokens: opts.maxTokens ?? DEFAULT_MAX_TOKENS,
-    }, { timeout: CHAT_TIMEOUT_MS }),
+      ...(opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : {}),
+    }, { timeout: opts.timeoutMs ?? CHAT_TIMEOUT_MS, ...(opts.timeoutMs ? { maxRetries: 0 } : {}) }),
   );
   const finishReason = completion.choices[0]?.finish_reason;
   if (finishReason === "length" && process.env.NODE_ENV !== "production") {
