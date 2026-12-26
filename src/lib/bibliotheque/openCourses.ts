@@ -199,12 +199,16 @@ export const BACUP_PC_COURSES: OpenCourse[] = [
   bacup("radioactivite-nucleaire", "pc-nucleaire", "Radioactivité et réactions nucléaires", "CD", 10),
 ];
 
-/** Les 5 cours BacUp de SVT (titres, séries et pages lus dans les PDF du 23 décembre 2026). */
+/**
+ * Les 5 cours BacUp de sciences naturelles (titres, séries et pages lus dans les PDF du
+ * 26 décembre 2026). Les noms de fichiers gardent « svt » : le correcteur du rag-service
+ * renvoie vers ces adresses.
+ */
 export const BACUP_SVT_COURSES: OpenCourse[] = [
-  bacup("genetique-svt", "svt-genetique", "Génétique", "CD", 27),
-  bacup("neurophysiologie-svt", "svt-neuro", "Neurophysiologie", "CD", 21),
-  bacup("reproduction-humaine-svt", "svt-reproduction", "Reproduction humaine", "CD", 22),
-  bacup("regulation-milieu-interieur-svt", "svt-regulation", "Régulation du milieu intérieur", "D", 18),
+  bacup("genetique-svt", "svt-genetique", "Génétique", "CD", 37),
+  bacup("neurophysiologie-svt", "svt-neuro", "Neurophysiologie", "CD", 33),
+  bacup("reproduction-humaine-svt", "svt-reproduction", "Reproduction humaine", "CD", 31),
+  bacup("regulation-milieu-interieur-svt", "svt-regulation", "Régulation du milieu intérieur", "D", 22),
   bacup("immunologie-svt", "svt-immuno", "Immunologie", "CD", 18),
 ];
 
