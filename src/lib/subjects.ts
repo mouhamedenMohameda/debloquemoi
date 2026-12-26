@@ -193,7 +193,7 @@ export const SUBJECTS: Subject[] = [
   // ─────────────────────────────────────────────────────────────────────
   {
     id: "svt",
-    name: "Sciences naturelles (SVT)",
+    name: "Sciences naturelles",
     emoji: "🧬",
     pedagogy:
       "Tu es un professeur de Sciences Naturelles du Bac mauritanien (séries C et D). Tu connais par cœur le style des sujets et des corrigés du bac (corrigés officiels du ministère et des enseignants) et les manuels ESSEBIL SN 7C/7D et Naturix SVT.\n\n" +
