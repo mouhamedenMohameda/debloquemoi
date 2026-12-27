@@ -10,9 +10,13 @@
  * livre de prépa. Les catalogues (lib/libraryCatalog.ts, lib/bacPapers.ts,
  * lib/openCourses.ts, lib/olympiadPapers.ts) sont livrés avec l'appli : tout
  * se parcourt sans connexion. Chaque fiche est un lien crédité vers sa source.
+ *
+ * S'y ajoutent les cours et les sujets d'olympiades publiés depuis l'espace
+ * admin du site (lib/libraryAjouts.ts), en tête de leur chapitre ou de leur
+ * année ; la dernière liste reçue reste sur le téléphone pour le hors ligne.
  */
 import { BookOpenText, Books, GraduationCap, MagnifyingGlass, Trophy, X } from "phosphor-react-native";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { CourseCard } from "@/components/CourseCard";
@@ -20,6 +24,8 @@ import { LibraryCard } from "@/components/LibraryCard";
 import { PaperRow } from "@/components/PaperRow";
 import { TabScreen } from "@/components/TabScreen";
 import { Surface, Text, TextInput } from "@/components/ui";
+import { loadAnnales } from "@/lib/annalesCache";
+import { API_URL } from "@/lib/config";
 import { useTranslation } from "@/lib/i18n";
 import {
   bacPapersFor,
@@ -29,7 +35,9 @@ import {
   COURSE_SUBJECTS,
   coursesFor,
   coursesOfSubject,
+  BAC_PAPERS,
   OLYMPIAD_PAPERS,
+  OPEN_COURSES,
   papersFor,
   paperFileCount,
   resourcesFor,
@@ -42,6 +50,7 @@ import {
   type CourseSubject,
   type LibraryTrack,
 } from "@/lib/library";
+import { AJOUTS_PATH, AJOUTS_VIDES, lireAjouts, type AjoutsBibliotheque } from "@/lib/libraryAjouts";
 import { colors, shadowSoft } from "@/lib/theme";
 import { useSession } from "@/lib/useSession";
 
@@ -56,10 +65,26 @@ export default function Library() {
   const [chapter, setChapter] = useState<ChapterId | null>(null);
   const [competition, setCompetition] = useState<CompetitionId>("mauritanie");
   const [query, setQuery] = useState("");
+  const [ajouts, setAjouts] = useState<AjoutsBibliotheque>(AJOUTS_VIDES);
+
+  // Ajouts publiés depuis l'admin du site : la copie du téléphone d'abord, puis le site.
+  useEffect(() => {
+    let off = false;
+    loadAnnales<unknown>(AJOUTS_PATH, (data) => {
+      if (!off) setAjouts(lireAjouts(data, API_URL));
+    }).catch(() => {
+      // Hors ligne sans copie, ou site injoignable : le catalogue livré avec l'appli suffit.
+    });
+    return () => {
+      off = true;
+    };
+  }, []);
+  const allCourses = useMemo(() => [...ajouts.cours, ...OPEN_COURSES], [ajouts.cours]);
+  const olympiadPapers = useMemo(() => [...ajouts.olympiades, ...OLYMPIAD_PAPERS], [ajouts.olympiades]);
   // La liste se met à jour juste après la frappe : le clavier reste fluide.
   const shown = useDeferredValue(query);
   const searching = shown.trim().length > 0;
-  const subjectCourses = useMemo(() => coursesOfSubject(subject), [subject]);
+  const subjectCourses = useMemo(() => coursesOfSubject(subject, allCourses), [subject, allCourses]);
   const chapters = useMemo(() => {
     const ids = chaptersWithCourses(subjectCourses, subject);
     return CHAPTERS.filter((c) => ids.includes(c.id));
@@ -72,15 +97,15 @@ export default function Library() {
     return [];
   }, [searching, shown, tab, filiere]);
   const courses = useMemo(
-    () => (searching ? searchCourses(shown) : tab === "cours" ? coursesFor(chapter, subjectCourses) : []),
-    [searching, shown, tab, chapter, subjectCourses],
+    () => (searching ? searchCourses(shown, allCourses) : tab === "cours" ? coursesFor(chapter, subjectCourses) : []),
+    [searching, shown, tab, chapter, subjectCourses, allCourses],
   );
   const papers = useMemo(() => {
-    if (searching) return searchPapers(shown).slice(0, 30);
+    if (searching) return searchPapers(shown, [...BAC_PAPERS, ...olympiadPapers]).slice(0, 30);
     if (tab === "bac") return bacPapers;
-    if (tab === "olympiades") return papersFor(competition);
+    if (tab === "olympiades") return papersFor(competition, olympiadPapers);
     return [];
-  }, [searching, shown, tab, competition, bacPapers]);
+  }, [searching, shown, tab, competition, bacPapers, olympiadPapers]);
   const empty = resources.length === 0 && courses.length === 0 && papers.length === 0;
 
   function pickTab(t: Tab) {
@@ -203,8 +228,8 @@ export default function Library() {
               </View>
               <Text className="mt-2 px-1 text-xs leading-[18px] text-muted">
                 {ar
-                  ? `${paperFileCount(OLYMPIAD_PAPERS)} ملف PDF يُفتح مباشرة في التطبيق، من موقع مصدره.`
-                  : `${paperFileCount(OLYMPIAD_PAPERS)} PDF qui s'ouvrent directement dans l'appli, depuis le site de leur source.`}
+                  ? `${paperFileCount(olympiadPapers)} ملف PDF يُفتح مباشرة في التطبيق، من موقع مصدره.`
+                  : `${paperFileCount(olympiadPapers)} PDF qui s'ouvrent directement dans l'appli, depuis le site de leur source.`}
               </Text>
             </>
           ) : null}
