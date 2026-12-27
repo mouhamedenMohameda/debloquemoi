@@ -77,11 +77,28 @@ if [ -d "$BAC_BLANC_PROGRES_DIR" ]; then
   echo "[backup] progression bac blanc → $BP_DEST"
 fi
 
+# ── PDF publiés depuis /admin/bibliotheque (cours, olympiades, annales) ─────
+# Plus lourds que le reste : on en garde moins de copies (DEBLOQUEMOI_BIBLIO_KEEP).
+BIBLIO_CONF=""
+if [ -f "$ENV_FILE" ]; then
+  BIBLIO_CONF=$(grep -E '^BIBLIOTHEQUE_DIR=' "$ENV_FILE" | tail -n 1 | cut -d= -f2- | tr -d '"' || true)
+fi
+BIBLIO_DIR="${BIBLIO_CONF:-/opt/debloquemoi-data/bibliotheque}"
+BIBLIO_KEEP="${DEBLOQUEMOI_BIBLIO_KEEP:-7}"
+if [ -d "$BIBLIO_DIR" ]; then
+  BI_DEST="$BACKUP_DIR/bibliotheque-$TS.tar.gz"
+  # envois/ : morceaux d'envois en cours, inutiles à garder.
+  tar -czf "$BI_DEST" --exclude='./envois' -C "$BIBLIO_DIR" .
+  chmod 600 "$BI_DEST"
+  echo "[backup] bibliothèque (PDF de l'admin) → $BI_DEST ($(du -h "$BI_DEST" | cut -f1))"
+fi
+
 # ── Rotation : garde les N plus récents ────────────────────────────────────
 ls -1t "$BACKUP_DIR"/debloquemoi-*.db  2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
 ls -1t "$BACKUP_DIR"/env-*.txt         2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
 ls -1t "$BACKUP_DIR"/bac-blanc-[0-9]*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
 ls -1t "$BACKUP_DIR"/bac-blanc-progres-*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
+ls -1t "$BACKUP_DIR"/bibliotheque-*.tar.gz 2>/dev/null | tail -n +$((BIBLIO_KEEP + 1)) | xargs -r rm --
 
 SIZE=$(du -h "$DB_DEST" | cut -f1)
 COUNT=$(ls -1 "$BACKUP_DIR"/debloquemoi-*.db 2>/dev/null | wc -l | tr -d ' ')
