@@ -26,6 +26,8 @@ import {
   type PdfMatiere,
 } from "./annales-pdf";
 import { browseAnnalesPdf, type AnalyzeResult, type AnnalesPdfIndex, type AnnalesYear, type SearchResult } from "./catalog";
+import { avecAnnalesAjoutees } from "./bibliotheque/ajouts";
+import { entreesAjouts } from "./bibliotheque/ajouts-server";
 import { corrigesBacup } from "./corriges-bacup";
 
 export type { PdfLink } from "./annales-pdf";
@@ -67,7 +69,8 @@ export async function pdfRefs(
 ): Promise<PdfRefs> {
   const m = pdfMatiereOf(matiereId);
   if (!m) return { sujets_pdf: [], corriges_pdf: [] };
-  const index = await pdfIndex(m, filiere.toUpperCase());
+  const archive = await pdfIndex(m, filiere.toUpperCase());
+  const index = archive ? avecAnnalesAjoutees(m, archive, filiere, await entreesAjouts()) : archive;
   const sujets = pdfLinksIn(m, index, annee, session, "sujets");
   const corriges = pdfLinksIn(m, index, annee, session, "corriges");
   // Maths : l'archive BacUp d'abord, sinon le sujet de maurimath.net.
@@ -95,15 +98,22 @@ export async function yearForStudents(year: AnnalesYear) {
   };
 }
 
-/** Index des PDF de maths pour « Parcourir les annales » : archive BacUp, complétée par maurimath.net. */
+/** Index des PDF de maths pour « Parcourir les annales » : archive BacUp et ajouts de l'admin, complétés par maurimath.net. */
 export async function mathsIndexForStudents(filiere: string): Promise<AnnalesPdfIndex> {
   const own = (await pdfIndex("maths", filiere.toUpperCase())) ?? { filiere_id: filiere, years: [], recueils: [] };
-  return withCorrigesBacup("maths", withMaurimath(own, filiere), filiere, await corrigesBacup());
+  const avecAjouts = avecAnnalesAjoutees("maths", own, filiere, await entreesAjouts());
+  return withCorrigesBacup("maths", withMaurimath(avecAjouts, filiere), filiere, await corrigesBacup());
 }
 
-/** Index des PDF de physique-chimie : archive BacUp, complétée par nos corrigés. */
+/** Index des PDF de physique-chimie : archive BacUp et ajouts de l'admin, complétés par nos corrigés. */
 export async function pcIndexForStudents(filiere: string): Promise<AnnalesPdfIndex> {
-  return withCorrigesBacup("pc", await browseAnnalesPdf("pc", filiere), filiere, await corrigesBacup());
+  const own = avecAnnalesAjoutees("pc", await browseAnnalesPdf("pc", filiere), filiere, await entreesAjouts());
+  return withCorrigesBacup("pc", own, filiere, await corrigesBacup());
+}
+
+/** Index des PDF de sciences naturelles : archive BacUp et ajouts de l'admin. */
+export async function svtIndexForStudents(filiere: string): Promise<AnnalesPdfIndex> {
+  return avecAnnalesAjoutees("svt", await browseAnnalesPdf("svt", filiere), filiere, await entreesAjouts());
 }
 
 /** Recherche écrite : énoncés et corrections retirés, PDF ajoutés. */

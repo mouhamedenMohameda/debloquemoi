@@ -1,11 +1,14 @@
 /**
  * /bibliotheque — la Bibliothèque de l'appli sur le site : sujets du bac,
- * cours et olympiades en PDF. Réservée aux élèves connectés, comme dans l'appli.
+ * cours et olympiades en PDF, plus ceux publiés depuis l'admin. Réservée aux
+ * élèves connectés, comme dans l'appli.
  */
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { AuthApiError, me } from "@/lib/auth-api";
+import { ajoutsPublics } from "@/lib/bibliotheque/ajouts";
+import { entreesAjouts } from "@/lib/bibliotheque/ajouts-server";
 import { NOINDEX } from "@/lib/seo";
 import { getJwt, getSession } from "@/lib/session";
 import { BibliothequeClient } from "./BibliothequeClient";
@@ -28,5 +31,7 @@ export default async function BibliothequePage() {
       // auth-api injoignable : la bibliothèque s'affiche quand même, sans filtre de série.
     }
   }
-  return <BibliothequeClient filiere={filiere === "C" || filiere === "D" ? filiere : null} />;
+  // Cours et sujets d'olympiades publiés depuis /admin/bibliotheque.
+  const ajouts = ajoutsPublics(await entreesAjouts());
+  return <BibliothequeClient filiere={filiere === "C" || filiere === "D" ? filiere : null} ajouts={ajouts} />;
 }

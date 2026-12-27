@@ -8,7 +8,9 @@
  *   chaque fiche ouvre un PDF dans un nouvel onglet du navigateur.
  *
  * Chaque fiche est un lien crédité vers sa source ; seuls les cours BacUp sont
- * servis par ce site (public/static/cours).
+ * servis par ce site (public/static/cours), avec les cours et les sujets
+ * d'olympiades publiés depuis l'admin (`ajouts`, /admin/bibliotheque), placés
+ * en tête de leur chapitre ou de leur année.
  */
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import {
@@ -25,7 +27,9 @@ import {
 } from "@phosphor-icons/react";
 
 import { useTranslation } from "@/components/LanguageProvider";
+import type { AjoutsPublics } from "@/lib/bibliotheque/ajouts";
 import {
+  BAC_PAPERS,
   bacPapersFor,
   BACUP_COURSES_BASE,
   CHAPTERS,
@@ -39,6 +43,7 @@ import {
   isHeavy,
   LICENCE_URL,
   OLYMPIAD_PAPERS,
+  OPEN_COURSES,
   paperFileCount,
   papersFor,
   resourcesFor,
@@ -83,7 +88,13 @@ function courseHref(url: string): string {
   return url.startsWith(BACUP_COURSES_BASE) ? `/static/cours/${url.slice(BACUP_COURSES_BASE.length)}` : url;
 }
 
-export function BibliothequeClient({ filiere }: { filiere: "C" | "D" | null }) {
+export function BibliothequeClient({
+  filiere,
+  ajouts = { cours: [], olympiades: [] },
+}: {
+  filiere: "C" | "D" | null;
+  ajouts?: AjoutsPublics;
+}) {
   const { locale } = useTranslation();
   const ar = locale === "ar";
 
@@ -96,7 +107,10 @@ export function BibliothequeClient({ filiere }: { filiere: "C" | "D" | null }) {
   const shown = useDeferredValue(query);
   const searching = shown.trim().length > 0;
 
-  const subjectCourses = useMemo(() => coursesOfSubject(subject), [subject]);
+  // Les ajouts de l'admin d'abord : à chapitre (ou année) égal, l'ordre de la liste décide.
+  const allCourses = useMemo(() => [...ajouts.cours, ...OPEN_COURSES], [ajouts.cours]);
+  const olympiadPapers = useMemo(() => [...ajouts.olympiades, ...OLYMPIAD_PAPERS], [ajouts.olympiades]);
+  const subjectCourses = useMemo(() => coursesOfSubject(subject, allCourses), [subject, allCourses]);
   const chapters = useMemo(() => {
     const ids = chaptersWithCourses(subjectCourses, subject);
     return CHAPTERS.filter((c) => ids.includes(c.id));
@@ -110,20 +124,20 @@ export function BibliothequeClient({ filiere }: { filiere: "C" | "D" | null }) {
 
   const paperGroups = useMemo(() => {
     if (searching) {
-      return groupBy(searchPapers(shown).slice(0, 30), () => (ar ? "مواضيع PDF" : "Sujets en PDF"));
+      return groupBy(searchPapers(shown, [...BAC_PAPERS, ...olympiadPapers]).slice(0, 30), () => (ar ? "مواضيع PDF" : "Sujets en PDF"));
     }
-    const list = tab === "bac" ? bacPapers : tab === "olympiades" ? papersFor(competition) : [];
+    const list = tab === "bac" ? bacPapers : tab === "olympiades" ? papersFor(competition, olympiadPapers) : [];
     return groupBy(list, (p) => p.yearLabel ?? String(p.year));
-  }, [searching, shown, tab, competition, bacPapers, ar]);
+  }, [searching, shown, tab, competition, bacPapers, olympiadPapers, ar]);
 
   const courseGroups = useMemo(() => {
-    if (searching) return groupBy(searchCourses(shown), () => (ar ? "دروس" : "Cours"));
+    if (searching) return groupBy(searchCourses(shown, allCourses), () => (ar ? "دروس" : "Cours"));
     if (tab !== "cours") return [];
     return groupBy(
       coursesFor(chapter, subjectCourses),
       (c) => CHAPTERS.find((x) => x.id === (chapter ?? c.chapters[0]))?.label[locale] ?? "",
     );
-  }, [searching, shown, tab, chapter, subjectCourses, ar, locale]);
+  }, [searching, shown, tab, chapter, subjectCourses, allCourses, ar, locale]);
 
   const empty = resources.length === 0 && paperGroups.length === 0 && courseGroups.length === 0;
 
@@ -253,8 +267,8 @@ export function BibliothequeClient({ filiere }: { filiere: "C" | "D" | null }) {
               </div>
               <Hint>
                 {ar
-                  ? `${paperFileCount(OLYMPIAD_PAPERS)} ملف PDF يُفتح من موقع مصدره.`
-                  : `${paperFileCount(OLYMPIAD_PAPERS)} PDF, ouverts depuis le site de leur source.`}
+                  ? `${paperFileCount(olympiadPapers)} ملف PDF يُفتح من موقع مصدره.`
+                  : `${paperFileCount(olympiadPapers)} PDF, ouverts depuis le site de leur source.`}
               </Hint>
             </>
           )}

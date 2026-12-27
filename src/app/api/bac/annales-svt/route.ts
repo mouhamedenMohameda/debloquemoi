@@ -6,7 +6,8 @@
  * Gratuit, sans IA, ouvert aux visiteurs, comme la physique-chimie.
  */
 import { annalesPdfIndexRoute } from "@/lib/annales-pdf-routes";
+import { svtIndexForStudents } from "@/lib/annales-sujets";
 
 export const runtime = "nodejs";
 
-export const GET = annalesPdfIndexRoute("svt");
+export const GET = annalesPdfIndexRoute("svt", svtIndexForStudents);

@@ -1,6 +1,7 @@
 /**
- * Routes publiques des annales en PDF (physique-chimie, SVT), relais du
- * rag-service. Gratuit, sans IA, ouvert aux visiteurs, comme /api/bac/annales.
+ * Routes publiques des annales en PDF (maths, physique-chimie, SVT), relais du
+ * rag-service, plus les annales publiées depuis l'admin (/admin/bibliotheque),
+ * que le site sert lui-même. Gratuit, sans IA, ouvert aux visiteurs.
  *
  *   GET /api/bac/annales-<pc|svt>?filiere=C        années → sessions → sujets et corrigés, puis recueils
  *   GET /api/bac/annales-<pc|svt>/pdf/<fichier>    le PDF, affiché dans le navigateur
@@ -12,6 +13,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAnnalePdfFile, type PdfMatiere } from "./annales-pdf";
 import { annalesResponse } from "./annales-reponses";
 import { browseAnnalesPdf, CatalogError, fetchAnnalePdf, type AnnalesPdfIndex } from "./catalog";
+import { pdfAnnaleAjoutee } from "./bibliotheque/ajouts-server";
+import { servirPdf } from "./bibliotheque/servir-pdf";
 import { corrigeBacupPdf } from "./corriges-bacup";
 import { CACHE_PDF, CACHE_PDF_VERSION, sameEtag } from "./http-cache";
 
@@ -54,6 +57,16 @@ export function annalesPdfFileRoute(matiere: PdfMatiere) {
     const { file } = await ctx.params;
     if (!isAnnalePdfFile(matiere, file)) {
       return NextResponse.json({ error: "Annale introuvable." }, { status: 404 });
+    }
+    // Annale publiée depuis l'admin (/admin/bibliotheque) : servie par le site.
+    const ajout = await pdfAnnaleAjoutee(matiere, file);
+    if (ajout) {
+      const etag = `"${ajout.fichier.id}"`;
+      return servirPdf(
+        req,
+        { chemin: ajout.chemin, octets: ajout.octets, version: ajout.fichier.id, nom: file },
+        isCurrentVersion(req, etag) ? CACHE_PDF_VERSION : CACHE_PDF,
+      );
     }
     const bacup = await corrigeBacupPdf(file);
     if (bacup) {
