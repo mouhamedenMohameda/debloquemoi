@@ -1,0 +1,266 @@
+{
+ "detail": {
+  "format": "bacup-video-1",
+  "id": "v0123456789ab",
+  "version": "a5e92ed01eacd5e2",
+  "titre": "Charge d'un condensateur",
+  "matiere": "pc",
+  "chapitre": "pc-rlc",
+  "serie": "CD",
+  "ordre": 1,
+  "consignes": "Regarde la vidéo jusqu'au bout.\nPuis fais le défi de l'étape 6.",
+  "duree": 125.667,
+  "qualites": [
+   "360p",
+   "480p",
+   "720p"
+  ],
+  "etapes": [
+   {
+    "numero": 1,
+    "titre": "Charge d'un condensateur",
+    "duree": 7,
+    "video": {
+     "version": "bc934fa4ce0a",
+     "fichiers": {
+      "360p": {
+       "url": "https://videos.example.org/v/b1d01eb161d6eb28c360b571653dd1e12dd60bb0fce913edf8e4a24f71d6c7b9.mp4",
+       "octets": 71866,
+       "sha256": "b1d01eb161d6eb28c360b571653dd1e12dd60bb0fce913edf8e4a24f71d6c7b9"
+      },
+      "480p": {
+       "url": "https://videos.example.org/v/e5903fe90e937fe45a068ef4b03d8fcc28dd9c681b575c99175be9a0dc5770a6.mp4",
+       "octets": 97420,
+       "sha256": "e5903fe90e937fe45a068ef4b03d8fcc28dd9c681b575c99175be9a0dc5770a6"
+      },
+      "720p": {
+       "url": "https://videos.example.org/v/0aa84d45bf4a1298dd3d6eaedb1cf61f10cf742d5cf59dd9e8387613d9f4ccf5.mp4",
+       "octets": 156157,
+       "sha256": "0aa84d45bf4a1298dd3d6eaedb1cf61f10cf742d5cf59dd9e8387613d9f4ccf5"
+      }
+     }
+    },
+    "voix": {
+     "version": "9015f6d28af4",
+     "url": "/api/videos/fichier/10f6e4e892a51dba27617de6da3a5ce8ba20ef254e276e31f3028347f4caaffd.m4a",
+     "octets": 37236,
+     "sha256": "10f6e4e892a51dba27617de6da3a5ce8ba20ef254e276e31f3028347f4caaffd"
+    }
+   },
+   {
+    "numero": 2,
+    "titre": "Le circuit RC",
+    "duree": 21.2,
+    "video": {
+     "version": "d2fdb50ed4a6",
+     "fichiers": {
+      "360p": {
+       "url": "https://videos.example.org/v/c350e5b2a8e63e0beae068880ab854b1c37b65a881fb338d01da0f847256719b.mp4",
+       "octets": 166193,
+       "sha256": "c350e5b2a8e63e0beae068880ab854b1c37b65a881fb338d01da0f847256719b"
+      },
+      "480p": {
+       "url": "https://videos.example.org/v/42defeddf5139c1cd045877d104d576efa8a6141d90d95dd3420a4a355de58d9.mp4",
+       "octets": 234496,
+       "sha256": "42defeddf5139c1cd045877d104d576efa8a6141d90d95dd3420a4a355de58d9"
+      },
+      "720p": {
+       "url": "https://videos.example.org/v/687e2ccfae8dc74a75bbf37ad2926bc6b9d2cb39b8a77f417541db41d01de4e0.mp4",
+       "octets": 380276,
+       "sha256": "687e2ccfae8dc74a75bbf37ad2926bc6b9d2cb39b8a77f417541db41d01de4e0"
+      }
+     }
+    },
+    "voix": {
+     "version": "004f7dc3329a",
+     "url": "/api/videos/fichier/b2fed4308537c6814902da716e45a7b755fa6160bda5903547716816bbea76f3.m4a",
+     "octets": 130707,
+     "sha256": "b2fed4308537c6814902da716e45a7b755fa6160bda5903547716816bbea76f3"
+    }
+   },
+   {
+    "numero": 3,
+    "titre": "Les relations à connaître",
+    "duree": 21.6333,
+    "video": {
+     "version": "00f0fb8e6f2e",
+     "fichiers": {
+      "360p": {
+       "url": "https://videos.example.org/v/98e0ff5eb7a7257707695f1e1fd522744e583461299e33cf863cc3beb8757c33.mp4",
+       "octets": 175046,
+       "sha256": "98e0ff5eb7a7257707695f1e1fd522744e583461299e33cf863cc3beb8757c33"
+      },
+      "480p": {
+       "url": "https://videos.example.org/v/6ee267e003b6314feb9feeac74b2818ec35a26f61b2465799c3fbedce3d565e1.mp4",
+       "octets": 253687,
+       "sha256": "6ee267e003b6314feb9feeac74b2818ec35a26f61b2465799c3fbedce3d565e1"
+      },
+      "720p": {
+       "url": "https://videos.example.org/v/a51d5bdb2e47dcb2daf4d1ca659a41ec9accca86c17711593fcf720b8b503bd9.mp4",
+       "octets": 414738,
+       "sha256": "a51d5bdb2e47dcb2daf4d1ca659a41ec9accca86c17711593fcf720b8b503bd9"
+      }
+     }
+    },
+    "voix": {
+     "version": "6d945328ec99",
+     "url": "/api/videos/fichier/7c91fdcbdb0823e353c31223c0030af807c721f70b2c777adc1b1704e4b02dc0.m4a",
+     "octets": 133280,
+     "sha256": "7c91fdcbdb0823e353c31223c0030af807c721f70b2c777adc1b1704e4b02dc0"
+    }
+   },
+   {
+    "numero": 4,
+    "titre": "La tension du condensateur à l'écran",
+    "duree": 13.6333,
+    "video": {
+     "version": "6016af6b0642",
+     "fichiers": {
+      "360p": {
+       "url": "https://videos.example.org/v/56e8d6188711265e1ca2739d9448c06d18acb948fa25255005a982e69b17b072.mp4",
+       "octets": 136794,
+       "sha256": "56e8d6188711265e1ca2739d9448c06d18acb948fa25255005a982e69b17b072"
+      },
+      "480p": {
+       "url": "https://videos.example.org/v/3dbeaef3d7b1d1c9fcc6d146dda0389f15db975bc31122cbe4bbdb3e319f9506.mp4",
+       "octets": 204846,
+       "sha256": "3dbeaef3d7b1d1c9fcc6d146dda0389f15db975bc31122cbe4bbdb3e319f9506"
+      },
+      "720p": {
+       "url": "https://videos.example.org/v/a1b9452c73343baae3fd95ce4a9dac05f193c84940e19c4bccacd901adaa17c5.mp4",
+       "octets": 339338,
+       "sha256": "a1b9452c73343baae3fd95ce4a9dac05f193c84940e19c4bccacd901adaa17c5"
+      }
+     }
+    },
+    "voix": {
+     "version": "59cfe133f647",
+     "url": "/api/videos/fichier/43ef99b1eabb470134f54d2997c0e4cd66db36872786d8d2ad9d48941bb411c2.m4a",
+     "octets": 51497,
+     "sha256": "43ef99b1eabb470134f54d2997c0e4cd66db36872786d8d2ad9d48941bb411c2"
+    }
+   },
+   {
+    "numero": 5,
+    "titre": "Les mesures relevées",
+    "duree": 33.1333,
+    "video": {
+     "version": "210c8f440d60",
+     "fichiers": {
+      "360p": {
+       "url": "https://videos.example.org/v/4813ec1a2c92ce3e4d5d4669ff4ba4d7a4dd1ec04ab45e162bb6d9d136361e9f.mp4",
+       "octets": 241515,
+       "sha256": "4813ec1a2c92ce3e4d5d4669ff4ba4d7a4dd1ec04ab45e162bb6d9d136361e9f"
+      },
+      "480p": {
+       "url": "https://videos.example.org/v/0e43458fe42edb4adce5d267c4c2b2faef0a22c012fbce18e386b7ee5f2e89a7.mp4",
+       "octets": 338048,
+       "sha256": "0e43458fe42edb4adce5d267c4c2b2faef0a22c012fbce18e386b7ee5f2e89a7"
+      },
+      "720p": {
+       "url": "https://videos.example.org/v/23cfb8851befcdf1019f613d40e2ddf6cf6c1b464f85caff75400abf5e308b84.mp4",
+       "octets": 563375,
+       "sha256": "23cfb8851befcdf1019f613d40e2ddf6cf6c1b464f85caff75400abf5e308b84"
+      }
+     }
+    },
+    "voix": {
+     "version": "e62e9b05aba0",
+     "url": "/api/videos/fichier/2d45e48e4a7afabbf09e5024588f4f90ecdddc7d5aa9b32e77129f7f0a418e01.m4a",
+     "octets": 205338,
+     "sha256": "2d45e48e4a7afabbf09e5024588f4f90ecdddc7d5aa9b32e77129f7f0a418e01"
+    }
+   },
+   {
+    "numero": 6,
+    "titre": "À toi de jouer !",
+    "duree": 16.7333,
+    "video": {
+     "version": "b554837c868a",
+     "fichiers": {
+      "360p": {
+       "url": "https://videos.example.org/v/bb9007aef078deb561428015f3bbecacbe447893ecc8b5244e65272f104659c0.mp4",
+       "octets": 140019,
+       "sha256": "bb9007aef078deb561428015f3bbecacbe447893ecc8b5244e65272f104659c0"
+      },
+      "480p": {
+       "url": "https://videos.example.org/v/a3c4af52886b82f4c97a000bf19353fb61620db308de0680307909a9ce561b35.mp4",
+       "octets": 200946,
+       "sha256": "a3c4af52886b82f4c97a000bf19353fb61620db308de0680307909a9ce561b35"
+      },
+      "720p": {
+       "url": "https://videos.example.org/v/9bea6d7784cc52050dbc7fcc7c3f464e5fe707e745d1ef8694009ce3e426e5a2.mp4",
+       "octets": 326039,
+       "sha256": "9bea6d7784cc52050dbc7fcc7c3f464e5fe707e745d1ef8694009ce3e426e5a2"
+      }
+     }
+    },
+    "voix": {
+     "version": "31ebceb91bcc",
+     "url": "/api/videos/fichier/f76946d5f2def028f1a6e058165b28a71a0b6027e44197f4f82f7e53a638e06f.m4a",
+     "octets": 103042,
+     "sha256": "f76946d5f2def028f1a6e058165b28a71a0b6027e44197f4f82f7e53a638e06f"
+    }
+   },
+   {
+    "numero": 7,
+    "titre": "À retenir",
+    "duree": 12.3333,
+    "video": {
+     "version": "c3a282e0adbc",
+     "fichiers": {
+      "360p": {
+       "url": "https://videos.example.org/v/6648dcd6ed070b363808b1dceeeb5fc8e2ced173a5c3567c5aab6e06b6863ea9.mp4",
+       "octets": 109349,
+       "sha256": "6648dcd6ed070b363808b1dceeeb5fc8e2ced173a5c3567c5aab6e06b6863ea9"
+      },
+      "480p": {
+       "url": "https://videos.example.org/v/bc9629131d907941ecff01206f6d5e9711f258a73feeaf28b74a712c8e3383a6.mp4",
+       "octets": 157990,
+       "sha256": "bc9629131d907941ecff01206f6d5e9711f258a73feeaf28b74a712c8e3383a6"
+      },
+      "720p": {
+       "url": "https://videos.example.org/v/49c014dc15d605b1a8a8ee3c93e4bbcd07abe1e4bbeed263571ab704b530518c.mp4",
+       "octets": 258551,
+       "sha256": "49c014dc15d605b1a8a8ee3c93e4bbcd07abe1e4bbeed263571ab704b530518c"
+      }
+     }
+    },
+    "voix": {
+     "version": "28e17ee7570d",
+     "url": "/api/videos/fichier/c8d3935eef0de1000efec98f3fe9495aa9812380d5e8c05fcfe231416ceefee0.m4a",
+     "octets": 73871,
+     "sha256": "c8d3935eef0de1000efec98f3fe9495aa9812380d5e8c05fcfe231416ceefee0"
+    }
+   }
+  ]
+ },
+ "liste": {
+  "videos": [
+   {
+    "id": "v0123456789ab",
+    "version": "a5e92ed01eacd5e2",
+    "titre": "Charge d'un condensateur",
+    "matiere": "pc",
+    "chapitre": "pc-rlc",
+    "serie": "CD",
+    "ordre": 1,
+    "consignes": "Regarde la vidéo jusqu'au bout.\nPuis fais le défi de l'étape 6.",
+    "duree": 125.667,
+    "qualites": [
+     "360p",
+     "480p",
+     "720p"
+    ],
+    "etapes": 7,
+    "etapes_voix": 7,
+    "octets": {
+     "360p": 1775753,
+     "480p": 2222404,
+     "720p": 3173445
+    },
+    "modifie_le": "2026-12-30T20:00:00Z"
+   }
+  ]
+ }
+}

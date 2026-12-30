@@ -14,13 +14,18 @@
  * S'y ajoutent les cours et les sujets d'olympiades publiés depuis l'espace
  * admin du site (lib/libraryAjouts.ts), en tête de leur chapitre ou de leur
  * année ; la dernière liste reçue reste sur le téléphone pour le hors ligne.
+ *
+ * Et les vidéos par notion (lib/videos.ts, /admin/videos du site), en tête de
+ * leur chapitre dans l'onglet Cours, avec les consignes de l'admin.
  */
 import { BookOpenText, Books, GraduationCap, MagnifyingGlass, Trophy, X } from "phosphor-react-native";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { CourseCard } from "@/components/CourseCard";
 import { LibraryCard } from "@/components/LibraryCard";
+import { VideoCard } from "@/components/VideoCard";
 import { PaperRow } from "@/components/PaperRow";
 import { TabScreen } from "@/components/TabScreen";
 import { Surface, Text, TextInput } from "@/components/ui";
@@ -53,6 +58,8 @@ import {
 import { AJOUTS_PATH, AJOUTS_VIDES, lireAjouts, type AjoutsBibliotheque } from "@/lib/libraryAjouts";
 import { colors, shadowSoft } from "@/lib/theme";
 import { useSession } from "@/lib/useSession";
+import { telechargements } from "@/lib/videoFs";
+import { lireListe, pourSerie, videosDuChapitre, VIDEOS_PATH, type ResumeVideo } from "@/lib/videos";
 
 export default function Library() {
   const { locale } = useTranslation();
@@ -79,6 +86,34 @@ export default function Library() {
       off = true;
     };
   }, []);
+  // Vidéos par notion publiées depuis l'admin : même copie locale que les ajouts.
+  const [videos, setVideos] = useState<ResumeVideo[]>([]);
+  const [videosGardees, setVideosGardees] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let off = false;
+    loadAnnales<unknown>(VIDEOS_PATH, (data) => {
+      if (!off) setVideos(lireListe(data));
+    }).catch(() => {
+      // Hors ligne sans copie : pas de vidéos à montrer.
+    });
+    return () => {
+      off = true;
+    };
+  }, []);
+  // Au retour sur l'onglet : une vidéo vient peut-être d'être téléchargée ou retirée.
+  useFocusEffect(
+    useCallback(() => {
+      let off = false;
+      telechargements()
+        ?.gardees()
+        .then((ids) => !off && setVideosGardees(new Set(ids)))
+        .catch(() => undefined);
+      return () => {
+        off = true;
+      };
+    }, []),
+  );
+  const subjectVideos = useMemo(() => pourSerie(videos, filiere).filter((v) => v.matiere === subject), [videos, filiere, subject]);
   const allCourses = useMemo(() => [...ajouts.cours, ...OPEN_COURSES], [ajouts.cours]);
   const olympiadPapers = useMemo(() => [...ajouts.olympiades, ...OLYMPIAD_PAPERS], [ajouts.olympiades]);
   // La liste se met à jour juste après la frappe : le clavier reste fluide.
@@ -87,8 +122,8 @@ export default function Library() {
   const subjectCourses = useMemo(() => coursesOfSubject(subject, allCourses), [subject, allCourses]);
   const chapters = useMemo(() => {
     const ids = chaptersWithCourses(subjectCourses, subject);
-    return CHAPTERS.filter((c) => ids.includes(c.id));
-  }, [subjectCourses, subject]);
+    return CHAPTERS.filter((c) => ids.includes(c.id) || subjectVideos.some((v) => v.chapitre === c.id));
+  }, [subjectCourses, subject, subjectVideos]);
   const bacPapers = useMemo(() => bacPapersFor(filiere), [filiere]);
 
   const resources = useMemo(() => {
@@ -106,7 +141,16 @@ export default function Library() {
     if (tab === "olympiades") return papersFor(competition, olympiadPapers);
     return [];
   }, [searching, shown, tab, competition, bacPapers, olympiadPapers]);
-  const empty = resources.length === 0 && courses.length === 0 && papers.length === 0;
+  const shownVideos = useMemo(() => {
+    if (searching) {
+      const q = shown.trim().toLowerCase();
+      return pourSerie(videos, filiere).filter((v) => `${v.titre} ${v.titre_ar ?? ""}`.toLowerCase().includes(q)).slice(0, 10);
+    }
+    if (tab !== "cours") return [];
+    if (chapter) return videosDuChapitre(subjectVideos, chapter);
+    return CHAPTERS.flatMap((c) => videosDuChapitre(subjectVideos, c.id));
+  }, [searching, shown, videos, filiere, tab, chapter, subjectVideos]);
+  const empty = resources.length === 0 && courses.length === 0 && papers.length === 0 && shownVideos.length === 0;
 
   function pickTab(t: Tab) {
     setTab(t);
@@ -268,6 +312,22 @@ export default function Library() {
             <PaperRow paper={p} showYear={searching} />
           </View>
         ))}
+
+        {/* Vidéos par notion, groupées par chapitre, avant les cours */}
+        {shownVideos.map((v, i) => {
+          const newGroup = i === 0 || shownVideos[i - 1].chapitre !== v.chapitre;
+          const chapLabel = CHAPTERS.find((x) => x.id === v.chapitre)?.label[locale] ?? "";
+          return (
+            <View key={v.id} className="gap-1.5">
+              {searching ? (
+                i === 0 ? <GroupLabel text={ar ? "فيديوهات" : "Vidéos"} /> : null
+              ) : newGroup ? (
+                <GroupLabel text={chapter ? (ar ? "فيديوهات" : "Vidéos") : `${chapLabel} · ${ar ? "فيديوهات" : "Vidéos"}`} />
+              ) : null}
+              <VideoCard video={v} surTelephone={videosGardees.has(v.id)} />
+            </View>
+          );
+        })}
 
         {/* Cours BacUp et cours libres, groupés par chapitre */}
         {courses.map((c, i) => {
