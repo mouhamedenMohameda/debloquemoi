@@ -93,12 +93,27 @@ if [ -d "$BIBLIO_DIR" ]; then
   echo "[backup] bibliothèque (PDF de l'admin) → $BI_DEST ($(du -h "$BI_DEST" | cut -f1))"
 fi
 
+# Vidéos par notion (/admin/videos) : catalogue.json toujours ; les fichiers
+# vidéo seulement s'ils sont gardés sur le serveur (sans stockage objet).
+VIDEOS_CONF=""
+if [ -f "$ENV_FILE" ]; then
+  VIDEOS_CONF=$(grep -E '^VIDEOS_DIR=' "$ENV_FILE" | tail -n 1 | cut -d= -f2- | tr -d '"' || true)
+fi
+VIDEOS_DIR_SAUV="${VIDEOS_CONF:-/opt/debloquemoi-data/videos}"
+if [ -d "$VIDEOS_DIR_SAUV" ]; then
+  VI_DEST="$BACKUP_DIR/videos-$TS.tar.gz"
+  tar -czf "$VI_DEST" --exclude='./envois' -C "$VIDEOS_DIR_SAUV" .
+  chmod 600 "$VI_DEST"
+  echo "[backup] vidéos (catalogue et fichiers gardés sur le serveur) → $VI_DEST ($(du -h "$VI_DEST" | cut -f1))"
+fi
+
 # ── Rotation : garde les N plus récents ────────────────────────────────────
 ls -1t "$BACKUP_DIR"/debloquemoi-*.db  2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
 ls -1t "$BACKUP_DIR"/env-*.txt         2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
 ls -1t "$BACKUP_DIR"/bac-blanc-[0-9]*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
 ls -1t "$BACKUP_DIR"/bac-blanc-progres-*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
 ls -1t "$BACKUP_DIR"/bibliotheque-*.tar.gz 2>/dev/null | tail -n +$((BIBLIO_KEEP + 1)) | xargs -r rm --
+ls -1t "$BACKUP_DIR"/videos-*.tar.gz 2>/dev/null | tail -n +$((BIBLIO_KEEP + 1)) | xargs -r rm --
 
 SIZE=$(du -h "$DB_DEST" | cut -f1)
 COUNT=$(ls -1 "$BACKUP_DIR"/debloquemoi-*.db 2>/dev/null | wc -l | tr -d ' ')

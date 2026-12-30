@@ -30,7 +30,7 @@ function flux(chemin: string, start?: number, end?: number): ReadableStream<Uint
 
 export function servirPdf(
   req: Request,
-  pdf: { chemin: string; octets: number; version: string; nom: string },
+  pdf: { chemin: string; octets: number; version: string; nom: string; type?: string },
   cacheControl: string,
 ): Response {
   const etag = `"${pdf.version}"`;
@@ -42,7 +42,7 @@ export function servirPdf(
   if (sameEtag(req.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers: base });
   const headers = {
     ...base,
-    "Content-Type": "application/pdf",
+    "Content-Type": pdf.type ?? "application/pdf",
     "Content-Disposition": `inline; filename="${pdf.nom.replace(/[^\w.-]/g, "_")}"`,
     "X-Content-Type-Options": "nosniff",
   };
