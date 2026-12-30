@@ -93,7 +93,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/bibliotheque/library.test.ts src/lib/bibliotheque/ajouts.test.ts
+      - run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/bibliotheque/library.test.ts src/lib/bibliotheque/ajouts.test.ts src/lib/videos/videos.test.ts
 
   cache:
     # Cache local et données économisées : compression, ETag / 304, mémoire du

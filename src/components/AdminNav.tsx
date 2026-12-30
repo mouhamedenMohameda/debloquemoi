@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/admin/exercices", label: "Exercices" },
   { href: "/admin/cours", label: "Cours" },
   { href: "/admin/bibliotheque", label: "Bibliothèque (PDF)" },
+  { href: "/admin/videos", label: "Vidéos" },
   { href: "/admin/alertes-cours", label: "Alertes de cours" },
 ];
 
