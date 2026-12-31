@@ -27,6 +27,8 @@ const PUBLIC_PATHS = new Set<string>([
   "/forgot-password",
   "/bac",
   "/confidentialite",
+  // Téléchargement de l'appli (Android et iPhone), partagé par lien.
+  "/telecharger",
   "/robots.txt",
   "/sitemap.xml",
   // Cache local des annales : sinon le navigateur recevrait la page de connexion.
@@ -43,6 +45,8 @@ const PUBLIC_PREFIXES = [
   "/static",
   // Fiches de rappel de 5e et 6e : ouvertes aussi depuis l'appli (navigateur).
   "/rappels",
+  // Le fichier de l'appli Android (/telecharger/bacup.apk).
+  "/telecharger/",
   // Icônes et image de partage générées par Next (icon.png, opengraph-image.png…).
   "/icon",
   "/apple-icon",
