@@ -108,12 +108,14 @@ if [ -d "$VIDEOS_DIR_SAUV" ]; then
 fi
 
 # ── Rotation : garde les N plus récents ────────────────────────────────────
-ls -1t "$BACKUP_DIR"/debloquemoi-*.db  2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
-ls -1t "$BACKUP_DIR"/env-*.txt         2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
-ls -1t "$BACKUP_DIR"/bac-blanc-[0-9]*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
-ls -1t "$BACKUP_DIR"/bac-blanc-progres-*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm --
-ls -1t "$BACKUP_DIR"/bibliotheque-*.tar.gz 2>/dev/null | tail -n +$((BIBLIO_KEEP + 1)) | xargs -r rm --
-ls -1t "$BACKUP_DIR"/videos-*.tar.gz 2>/dev/null | tail -n +$((BIBLIO_KEEP + 1)) | xargs -r rm --
+# « || true » : sans aucune copie d'un type (vidéos jamais sauvegardées, par
+# exemple), ls échoue et, avec pipefail, arrêterait tout le déploiement.
+ls -1t "$BACKUP_DIR"/debloquemoi-*.db  2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -- || true
+ls -1t "$BACKUP_DIR"/env-*.txt         2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -- || true
+ls -1t "$BACKUP_DIR"/bac-blanc-[0-9]*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -- || true
+ls -1t "$BACKUP_DIR"/bac-blanc-progres-*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -- || true
+ls -1t "$BACKUP_DIR"/bibliotheque-*.tar.gz 2>/dev/null | tail -n +$((BIBLIO_KEEP + 1)) | xargs -r rm -- || true
+ls -1t "$BACKUP_DIR"/videos-*.tar.gz 2>/dev/null | tail -n +$((BIBLIO_KEEP + 1)) | xargs -r rm -- || true
 
 SIZE=$(du -h "$DB_DEST" | cut -f1)
 COUNT=$(ls -1 "$BACKUP_DIR"/debloquemoi-*.db 2>/dev/null | wc -l | tr -d ' ')
