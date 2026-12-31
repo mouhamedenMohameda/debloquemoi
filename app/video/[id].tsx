@@ -48,6 +48,7 @@ import { Surface, Text } from "@/components/ui";
 import { Commandes } from "@/components/video/Commandes";
 import { Etapes } from "@/components/video/Etapes";
 import { VideoThumb } from "@/components/video/VideoThumb";
+import { ApiError } from "@/lib/api";
 import { loadAnnales } from "@/lib/annalesCache";
 import { API_URL } from "@/lib/config";
 import { useTranslation } from "@/lib/i18n";
@@ -101,6 +102,8 @@ export default function VideoScreen() {
 
   const [video, setVideo] = useState<Video | null>(null);
   const [introuvable, setIntrouvable] = useState(false);
+  /** Vidéo refusée par le site (réservée aux abonnés…) : son message. */
+  const [refus, setRefus] = useState<string | null>(null);
   const [dl, setDl] = useState<EtatTelechargement | null>(() => t?.etat() ?? null);
   const [choix, setChoix] = useState<ChoixQualite>("auto");
   const [lecteur, setLecteur] = useState<string | null>(null);
@@ -130,8 +133,15 @@ export default function VideoScreen() {
     loadAnnales<unknown>(`/api/videos/${id}`, (data) => {
       const v = lireVideo(data, API_URL);
       if (!off && v) setVideo(v);
-    }).catch(() => {
-      if (!off) setVideo((cur) => (cur ? cur : (setIntrouvable(true), null)));
+    }).catch((e: unknown) => {
+      if (off) return;
+      // Refus du site : la copie gardée sur le téléphone ne doit plus se lire.
+      if (e instanceof ApiError && [401, 403, 426].includes(e.status)) {
+        setRefus(e.message);
+        setVideo(null);
+        return;
+      }
+      setVideo((cur) => (cur ? cur : (setIntrouvable(true), null)));
     });
     AsyncStorage.getItem(CLE_QUALITE).then((q) => {
       if (!off && (q === "auto" || QUALITES.includes(q as never))) setChoix(q as ChoixQualite);
@@ -372,6 +382,14 @@ export default function VideoScreen() {
 
       {!t ? (
         <Message texte={ar ? "تُشاهد الفيديوهات في تطبيق BacUp على الهاتف." : "Les vidéos se regardent dans l'appli BacUp, sur le téléphone."} />
+      ) : refus || video?.gratuite === false ? (
+        <Message
+          texte={
+            ar
+              ? "هذا الفيديو مخصص للمشتركين. الفيديو الأول من كل سلسلة مجاني. حدّث تطبيق BacUp للاشتراك."
+              : "Cette vidéo est réservée aux abonnés. La première vidéo de chaque série reste gratuite. Mets à jour BacUp pour t'abonner."
+          }
+        />
       ) : !video ? (
         introuvable ? (
           <Message texte={ar ? "تعذّر تحميل هذا الفيديو. تحقق من الاتصال ثم أعد المحاولة." : "Cette vidéo ne se charge pas. Vérifie ta connexion, puis réessaie."} />
