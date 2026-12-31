@@ -5,7 +5,7 @@ import { I18nManager, View } from "react-native";
 
 import { BrandButton, FormError, IconField, Text } from "@/components/ui";
 import { AuthShell } from "@/components/ui/AuthShell";
-import { ApiError } from "@/lib/api";
+import { ApiError, prendreMotifDeconnexion } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import { useSession } from "@/lib/useSession";
 
@@ -16,7 +16,8 @@ export default function Login() {
   const ar = locale === "ar";
   const [ident, setIdent] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  // Session fermée par le serveur (ouverte sur un autre appareil…) : on dit pourquoi.
+  const [error, setError] = useState<string | null>(() => prendreMotifDeconnexion());
   const [pending, setPending] = useState(false);
 
   async function onSubmit() {
