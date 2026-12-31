@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { CHAPTERS, COURSE_SUBJECTS, type CourseSubject } from "@/lib/bibliotheque/openCourses";
+import { deviner, type Devine } from "@/lib/videos/deviner";
 import {
   cheminsDuSommaire,
   QUALITES,
@@ -48,8 +49,11 @@ type Champs = {
 
 const CHAMPS_VIDES: Champs = { titre: "", titre_ar: "", matiere: "maths", chapitre: "", serie: "CD", ordre: "1", consignes: "", consignes_ar: "" };
 
-/** Le dossier publication/ choisi : son sommaire et ses fichiers par chemin relatif (« video/360p/01_….mp4 »). */
-type Dossier = { sommaire: Record<string, unknown>; fichiers: Map<string, File>; dispo: Qualite[] };
+/**
+ * Un dossier publication/ choisi : son sommaire, ses fichiers par chemin relatif
+ * (« video/360p/01_….mp4 »), et le formulaire rempli d'après lui.
+ */
+type Dossier = { nom: string; sommaire: Record<string, unknown>; fichiers: Map<string, File>; dispo: Qualite[]; devine: Devine };
 
 function mo(octets: number): string {
   return octets >= 1024 * 1024 ? `${(octets / 1024 / 1024).toFixed(1).replace(".", ",")} Mo` : `${Math.max(1, Math.round(octets / 1024))} Ko`;
@@ -81,29 +85,70 @@ async function sha256(file: File): Promise<string> {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Lit le dossier choisi : sommaire.json au même niveau que video/ et voix/. */
-async function lireDossier(liste: FileList): Promise<Dossier> {
+/**
+ * Lit le ou les dossiers choisis : chaque sommaire.json, au même niveau que
+ * video/ et voix/, est une notion. On peut choisir le dossier « publication »
+ * d'une notion, ou un dossier qui en contient plusieurs (tout un chapitre).
+ */
+async function lireDossiers(liste: FileList): Promise<Dossier[]> {
   const tous = [...liste];
-  const som = tous.find((f) => f.name === "sommaire.json");
-  if (!som) throw new Echec(["Pas de sommaire.json dans ce dossier : choisis le dossier « publication » de la notion."]);
-  const racine = (som.webkitRelativePath || som.name).replace(/sommaire\.json$/, "");
-  const fichiers = new Map<string, File>();
-  for (const f of tous) {
-    const rel = f.webkitRelativePath || f.name;
-    if (rel.startsWith(racine)) fichiers.set(rel.slice(racine.length), f);
+  const sommaires = tous.filter((f) => f.name === "sommaire.json" && !/(^|\/)(anciennes|refuses)\//.test(f.webkitRelativePath));
+  if (!sommaires.length) throw new Echec(["Pas de sommaire.json dans ce dossier : choisis le dossier « publication » d'une notion, ou un dossier qui en contient."]);
+  const out: Dossier[] = [];
+  for (const som of sommaires) {
+    const racine = (som.webkitRelativePath || som.name).replace(/sommaire\.json$/, "");
+    const fichiers = new Map<string, File>();
+    for (const f of tous) {
+      const rel = f.webkitRelativePath || f.name;
+      if (rel.startsWith(racine)) fichiers.set(rel.slice(racine.length), f);
+    }
+    let sommaire: Record<string, unknown>;
+    try {
+      sommaire = JSON.parse(await som.text()) as Record<string, unknown>;
+    } catch {
+      throw new Echec([`${racine || "sommaire.json"} : sommaire.json illisible.`]);
+    }
+    const chemins = cheminsDuSommaire(sommaire);
+    const dispo = QUALITES.filter((q) => {
+      const deQ = chemins.filter((c) => c.chemin.startsWith(`video/${q}/`));
+      return deQ.length > 0 && deQ.every((c) => fichiers.has(c.chemin));
+    });
+    const texte = async (nom: string) => (fichiers.get(nom) ? (await fichiers.get(nom)!.text()).slice(0, 4000) : undefined);
+    const devine = deviner(sommaire, { consignes: await texte("consignes.txt"), consignes_ar: await texte("consignes_ar.txt") });
+    const nom = racine.replace(/\/$/, "").replace(/\/publication$/, "").split("/").pop() || String(sommaire.slug ?? "notion");
+    out.push({ nom, sommaire, fichiers, dispo, devine });
   }
-  let sommaire: Record<string, unknown>;
-  try {
-    sommaire = JSON.parse(await som.text()) as Record<string, unknown>;
-  } catch {
-    throw new Echec(["sommaire.json illisible."]);
-  }
-  const chemins = cheminsDuSommaire(sommaire);
-  const dispo = QUALITES.filter((q) => {
-    const deQ = chemins.filter((c) => c.chemin.startsWith(`video/${q}/`));
-    return deQ.length > 0 && deQ.every((c) => fichiers.has(c.chemin));
-  });
-  return { sommaire, fichiers, dispo };
+  // Dans l'ordre du chapitre, puis du nom.
+  return out.sort((a, b) => (a.devine.chapitre ?? "").localeCompare(b.devine.chapitre ?? "") || (a.devine.ordre ?? 999) - (b.devine.ordre ?? 999) || a.nom.localeCompare(b.nom));
+}
+
+/** La vidéo déjà publiée pour ce dossier (même nom de notion dans l'outil vidéo), s'il y en a une. */
+function videoDuDossier(d: Dossier, videos: VideoEntree[]): VideoEntree | null {
+  const slug = typeof d.sommaire.slug === "string" ? d.sommaire.slug : "";
+  return (slug && videos.find((v) => v.sommaire.slug === slug)) || null;
+}
+
+/** Les champs du formulaire, remplis d'après le dossier. */
+function champsDuDossier(d: Dossier): Champs {
+  const x = d.devine;
+  return {
+    titre: x.titre,
+    titre_ar: x.titre_ar,
+    matiere: x.matiere ?? "maths",
+    chapitre: x.chapitre ?? "",
+    serie: x.serie,
+    ordre: x.ordre ? String(x.ordre) : "1",
+    consignes: x.consignes,
+    consignes_ar: x.consignes_ar,
+  };
+}
+
+/** « Chapitre et place devinés d'après le dossier » : ce qu'il faut vérifier d'un coup d'œil. */
+function noteDevine(d: Dossier): string | null {
+  const x = d.devine;
+  if (!x.chapitre) return "Chapitre pas reconnu : choisis-le.";
+  const mots = { chapitre: "le chapitre", serie: "la série", ordre: "la place" } as const;
+  return x.devine.length ? `Rempli d'après le dossier ; ${x.devine.map((k) => mots[k]).join(", ")} ${x.devine.length > 1 ? "sont devinés" : "est deviné"} : vérifie d'un coup d'œil.` : "Rempli d'après le dossier.";
 }
 
 /** Envoie un fichier en morceaux (après avoir vérifié son empreinte). */
@@ -193,8 +238,8 @@ function Erreurs({ liste }: { liste: string[] }) {
   );
 }
 
-/** Sélecteur du dossier publication/ (avec ses sous-dossiers). */
-function ChoixDossier({ onChoix, label }: { onChoix: (d: Dossier) => void; label: string }) {
+/** Sélecteur du dossier publication/ (avec ses sous-dossiers), ou d'un dossier qui contient plusieurs notions. */
+function ChoixDossier({ onChoix, label }: { onChoix: (d: Dossier[]) => void; label: string }) {
   const [erreurs, setErreurs] = useState<string[]>([]);
   return (
     <div className="space-y-1">
@@ -209,10 +254,11 @@ function ChoixDossier({ onChoix, label }: { onChoix: (d: Dossier) => void; label
           setErreurs([]);
           if (!e.target.files?.length) return;
           try {
-            onChoix(await lireDossier(e.target.files));
+            onChoix(await lireDossiers(e.target.files));
           } catch (err) {
             setErreurs(err instanceof Echec ? err.erreurs : [String(err)]);
           }
+          e.target.value = "";
         }}
       />
       <Erreurs liste={erreurs} />
@@ -242,23 +288,53 @@ function Qualites({ dispo, choix, setChoix }: { dispo: Qualite[]; choix: Qualite
 
 // ── Formulaire ──────────────────────────────────────────────────────────────
 
-function Formulaire({ edition, onFini, onAnnuler }: { edition: VideoEntree | null; onFini: (m: string) => void; onAnnuler: () => void }) {
-  const [c, setC] = useState<Champs>(edition ? champsDepuis(edition) : CHAMPS_VIDES);
-  const [dossier, setDossier] = useState<Dossier | null>(null);
-  const [qualites, setQualites] = useState<Qualite[]>([]);
+/** Les champs d'une vidéo pour un dossier : ceux de la vidéo déjà publiée (consignes du dossier en plus), sinon ceux devinés. */
+function champsPour(d: Dossier, cible: VideoEntree | null): Champs {
+  if (!cible) return champsDuDossier(d);
+  const c = champsDepuis(cible);
+  return { ...c, consignes: d.devine.consignes || c.consignes, consignes_ar: d.devine.consignes_ar || c.consignes_ar };
+}
+
+function Formulaire({
+  edition: choisie,
+  dossierInitial,
+  videos,
+  onLot,
+  onFini,
+  onAnnuler,
+}: {
+  edition: VideoEntree | null;
+  dossierInitial: Dossier | null;
+  videos: VideoEntree[];
+  onLot: (d: Dossier[]) => void;
+  onFini: (m: string) => void;
+  onAnnuler: () => void;
+}) {
+  // La vidéo modifiée : celle choisie dans la liste, ou celle que le dossier met à jour (même notion).
+  const [cible, setCible] = useState<VideoEntree | null>(() => choisie ?? (dossierInitial ? videoDuDossier(dossierInitial, videos) : null));
+  const [c, setC] = useState<Champs>(() =>
+    dossierInitial ? champsPour(dossierInitial, choisie ?? videoDuDossier(dossierInitial, videos)) : choisie ? champsDepuis(choisie) : CHAMPS_VIDES,
+  );
+  const [dossier, setDossier] = useState<Dossier | null>(dossierInitial);
+  const [qualites, setQualites] = useState<Qualite[]>(dossierInitial?.dispo ?? []);
   const [erreurs, setErreurs] = useState<string[]>([]);
   const [travail, setTravail] = useState<string | null>(null);
   const chapitres = useMemo(() => CHAPTERS.filter((x) => x.subject === c.matiere), [c.matiere]);
   const set = (k: keyof Champs, v: string) => setC((x) => ({ ...x, [k]: v }));
 
-  function choisir(d: Dossier) {
+  function choisir(ds: Dossier[]) {
+    if (ds.length > 1) return onLot(ds);
+    const d = ds[0];
+    const vise = choisie ?? videoDuDossier(d, videos);
+    setCible(vise);
     setDossier(d);
     setQualites(d.dispo);
-    if (!c.titre && typeof d.sommaire.titre === "string") set("titre", d.sommaire.titre);
+    setC(champsPour(d, vise));
   }
 
   async function enregistrer(etat: Etat) {
     setErreurs([]);
+    const edition = cible;
     if (!edition && !dossier) return setErreurs(["Choisis le dossier « publication » de la notion."]);
     try {
       let envoyes = 0;
@@ -290,14 +366,23 @@ function Formulaire({ edition, onFini, onAnnuler }: { edition: VideoEntree | nul
 
   const s = dossier?.sommaire;
   const etapes = Array.isArray(s?.etapes) ? (s.etapes as { voix?: unknown }[]) : [];
+  const edition = cible;
   return (
     <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="text-lg font-extrabold text-slate-900">{edition ? `Modifier « ${edition.titre} »` : "Nouvelle vidéo"}</h2>
+      <h2 className="text-lg font-extrabold text-slate-900">
+        {edition ? (dossier ? `Nouvelle version de « ${edition.titre} »` : `Modifier « ${edition.titre} »`) : "Nouvelle vidéo"}
+      </h2>
 
       <ChoixDossier
         onChoix={choisir}
-        label={edition ? "Nouvelle version (facultatif) : le dossier « publication » après voix.py ou un nouveau rendu" : "Dossier « publication » de la notion"}
+        label={edition ? "Nouvelle version (facultatif) : le dossier « publication » après voix.py ou un nouveau rendu" : "Dossier « publication » de la notion (ou un dossier qui en contient plusieurs)"}
       />
+      {dossier ? (
+        <p className="text-sm text-indigo-800">
+          {edition ? "Notion déjà publiée : tes réglages sont gardés, seuls les fichiers changés partiront. " : null}
+          {edition ? null : noteDevine(dossier)}
+        </p>
+      ) : null}
       {dossier ? (
         <div className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
           <p>
@@ -377,13 +462,148 @@ function Formulaire({ edition, onFini, onAnnuler }: { edition: VideoEntree | nul
   );
 }
 
+// ── Plusieurs notions d'un coup ─────────────────────────────────────────────
+
+type Ligne = { d: Dossier; cible: VideoEntree | null; champs: Champs; etat: "attente" | "envoi" | "fait" | "erreur"; texte: string };
+
+function Lot({ dossiers, videos, onFini, onAnnuler }: { dossiers: Dossier[]; videos: VideoEntree[]; onFini: (m: string) => void; onAnnuler: () => void }) {
+  const [lignes, setLignes] = useState<Ligne[]>(() =>
+    dossiers.map((d) => {
+      const cible = videoDuDossier(d, videos);
+      return { d, cible, champs: champsPour(d, cible), etat: "attente", texte: cible ? `Nouvelle version de « ${cible.titre} »` : noteDevine(d) ?? "" };
+    }),
+  );
+  const [travail, setTravail] = useState(false);
+  const maj = (i: number, l: Partial<Ligne>) => setLignes((x) => x.map((y, k) => (k === i ? { ...y, ...l } : y)));
+  const majChamps = (i: number, c: Partial<Champs>) => setLignes((x) => x.map((y, k) => (k === i ? { ...y, champs: { ...y.champs, ...c } } : y)));
+
+  async function tout(etat: Etat) {
+    setTravail(true);
+    let ok = 0;
+    for (const [i, l] of lignes.entries()) {
+      if (l.etat === "fait") continue;
+      if (!l.d.dispo.length) {
+        maj(i, { etat: "erreur", texte: "Aucune taille de vidéo complète dans ce dossier." });
+        continue;
+      }
+      try {
+        maj(i, { etat: "envoi", texte: "Vérification…" });
+        await envoyerDossier(l.d, l.d.dispo, (t) => maj(i, { texte: t }));
+        const corps = l.cible
+          ? { sommaire: l.d.sommaire, qualites: l.d.dispo, etat: etat === "publie" ? "publie" : l.cible.etat, ...(l.d.devine.consignes ? { meta: metaDepuis(l.champs) } : {}) }
+          : { meta: metaDepuis(l.champs), etat, sommaire: l.d.sommaire, qualites: l.d.dispo };
+        const r = await fetch(l.cible ? `/api/admin/videos/${l.cible.id}` : "/api/admin/videos", {
+          method: l.cible ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(corps),
+        });
+        if (!r.ok) throw new Echec(await erreursDe(r));
+        maj(i, { etat: "fait", texte: l.cible ? "Mise à jour." : etat === "publie" ? "Publiée." : "En brouillon." });
+        ok++;
+      } catch (e) {
+        maj(i, { etat: "erreur", texte: (e instanceof Echec ? e.erreurs : ["Erreur inattendue."]).join(" ") });
+      }
+    }
+    setTravail(false);
+    const reste = lignes.length - ok;
+    if (reste === 0) onFini(`${ok} notion${ok > 1 ? "s" : ""} ${etat === "publie" ? "publiée" : "enregistrée"}${ok > 1 ? "s" : ""}.`);
+  }
+
+  return (
+    <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <h2 className="text-lg font-extrabold text-slate-900">{lignes.length} notions trouvées dans le dossier</h2>
+      <p className="text-sm text-slate-600">
+        Tout est rempli d&apos;après les dossiers. Vérifie le chapitre et la place, puis envoie tout d&apos;un coup. Une notion déjà
+        publiée garde ses réglages : seuls ses fichiers changés partent.
+      </p>
+      <ul className="space-y-2">
+        {lignes.map((l, i) => {
+          const chapitres = CHAPTERS.filter((x) => x.subject === l.champs.matiere);
+          return (
+            <li key={l.d.nom + i} className="rounded-xl border border-slate-200 p-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="font-bold text-slate-900">{l.champs.titre || l.d.nom}</p>
+                <span
+                  className={`text-xs font-semibold ${l.etat === "fait" ? "text-emerald-700" : l.etat === "erreur" ? "text-rose-700" : "text-slate-600"}`}
+                >
+                  {l.texte}
+                </span>
+              </div>
+              {l.cible ? null : (
+                <div className="mt-2 grid gap-2 sm:grid-cols-4">
+                  <select
+                    className={champ}
+                    value={l.champs.matiere}
+                    disabled={travail}
+                    onChange={(e) => majChamps(i, { matiere: e.target.value as CourseSubject, chapitre: "" })}
+                  >
+                    {COURSE_SUBJECTS.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label.fr}
+                      </option>
+                    ))}
+                  </select>
+                  <select className={`${champ} sm:col-span-2`} value={l.champs.chapitre} disabled={travail} onChange={(e) => majChamps(i, { chapitre: e.target.value })}>
+                    <option value="">Choisis le chapitre…</option>
+                    {chapitres.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.label.fr}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex gap-2">
+                    <select className={champ} value={l.champs.serie} disabled={travail} onChange={(e) => majChamps(i, { serie: e.target.value })}>
+                      <option value="CD">C et D</option>
+                      <option value="C">C</option>
+                      <option value="D">D</option>
+                    </select>
+                    <input
+                      className={`${champ} w-16`}
+                      inputMode="numeric"
+                      aria-label="Place dans le chapitre"
+                      value={l.champs.ordre}
+                      disabled={travail}
+                      onChange={(e) => majChamps(i, { ordre: e.target.value })}
+                    />
+                  </div>
+                </div>
+              )}
+              {l.champs.consignes ? <p className="mt-1 line-clamp-2 whitespace-pre-line text-xs text-slate-600">Consignes : {l.champs.consignes}</p> : null}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <button className={boutonPlein} disabled={travail} onClick={() => tout("publie")}>
+          Tout envoyer et publier
+        </button>
+        <button className={boutonClair} disabled={travail} onClick={() => tout("brouillon")}>
+          Tout envoyer en brouillon
+        </button>
+        <button className={boutonClair} disabled={travail} onClick={onAnnuler}>
+          Fermer
+        </button>
+      </div>
+    </section>
+  );
+}
+
 // ── Liste ───────────────────────────────────────────────────────────────────
 
 export function VideosAdmin() {
   const [videos, setVideos] = useState<VideoEntree[] | null>(null);
   const [stockage, setStockage] = useState<Stockage | null>(null);
   const [locaux, setLocaux] = useState(0);
-  const [edition, setEdition] = useState<VideoEntree | null | "nouvelle">(null);
+  /** Ce qui est ouvert : le formulaire (nouvelle vidéo, modification ou dossier choisi) ou un lot de plusieurs notions. */
+  const [ouvert, setOuvert] = useState<
+    { type: "form"; edition: VideoEntree | null; dossier: Dossier | null; cle: number } | { type: "lot"; dossiers: Dossier[]; cle: number } | null
+  >(null);
+  const ouvrirDossiers = (ds: Dossier[]) => {
+    setMessage(null);
+    setOuvert(ds.length > 1 ? { type: "lot", dossiers: ds, cle: Date.now() } : { type: "form", edition: null, dossier: ds[0], cle: Date.now() });
+  };
+  const setEdition = (v: VideoEntree | null | "nouvelle") =>
+    setOuvert(v === null ? null : { type: "form", edition: v === "nouvelle" ? null : v, dossier: null, cle: Date.now() });
   const [message, setMessage] = useState<string | null>(null);
   const [erreurs, setErreurs] = useState<string[]>([]);
 
@@ -452,21 +672,42 @@ export function VideosAdmin() {
       {message ? <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{message}</p> : null}
       <Erreurs liste={erreurs} />
 
-      {edition ? (
+      {ouvert?.type === "form" ? (
         <Formulaire
-          key={edition === "nouvelle" ? "nouvelle" : edition.id}
-          edition={edition === "nouvelle" ? null : edition}
-          onAnnuler={() => setEdition(null)}
+          key={ouvert.cle}
+          edition={ouvert.edition}
+          dossierInitial={ouvert.dossier}
+          videos={videos ?? []}
+          onLot={ouvrirDossiers}
+          onAnnuler={() => setOuvert(null)}
           onFini={async (m) => {
-            setEdition(null);
+            setOuvert(null);
+            setMessage(m);
+            await charger();
+          }}
+        />
+      ) : ouvert?.type === "lot" ? (
+        <Lot
+          key={ouvert.cle}
+          dossiers={ouvert.dossiers}
+          videos={videos ?? []}
+          onAnnuler={() => setOuvert(null)}
+          onFini={async (m) => {
+            setOuvert(null);
             setMessage(m);
             await charger();
           }}
         />
       ) : (
-        <button className={boutonPlein} onClick={() => setEdition("nouvelle")}>
-          Nouvelle vidéo
-        </button>
+        <section className="space-y-3 rounded-2xl border border-dashed border-indigo-300 bg-indigo-50/40 p-4">
+          <ChoixDossier
+            onChoix={ouvrirDossiers}
+            label="Ajoute le dossier « publication » d'une notion, ou un dossier qui en contient plusieurs : la page se remplit toute seule."
+          />
+          <button className={boutonClair} onClick={() => setEdition("nouvelle")}>
+            Remplir à la main
+          </button>
+        </section>
       )}
 
       {videos === null ? (
