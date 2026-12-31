@@ -10,7 +10,15 @@ import {
   adminResetPassword,
   adminGrantWallet,
   adminRejectTopup,
+  adminDevice,
+  adminDeviceAllowNew,
+  adminRevokeSessions,
+  adminVideoSub,
+  adminVideoSubActivate,
+  adminVideoSubStop,
   me,
+  type DeviceState,
+  type VideoSubDetail,
 } from "@/lib/auth-api";
 import { getJwt } from "@/lib/session";
 import { normalizeWhatsapp } from "@/lib/phone";
@@ -229,4 +237,86 @@ export async function resetUserPasswordAction(userId: number): Promise<Credentia
     if (e instanceof AuthApiError) return { ok: false, error: e.message };
     return { ok: false, error: "Réinitialisation impossible." };
   }
+}
+
+
+// ─── Abonnement vidéos et téléphone lié ──────────────────────────────────────
+
+export type AbonnementResult =
+  | { ok: true; sub: VideoSubDetail; device: DeviceState; message?: string }
+  | { ok: false; error: string };
+
+function idValide(userId: number): boolean {
+  return Number.isInteger(userId) && userId > 0;
+}
+
+async function etatAbonnement(j: string, userId: number, message?: string): Promise<AbonnementResult> {
+  const [sub, device] = await Promise.all([adminVideoSub(j, userId), adminDevice(j, userId)]);
+  return { ok: true, sub, device, message };
+}
+
+async function avecAdmin(userId: number, faire: (j: string) => Promise<AbonnementResult>): Promise<AbonnementResult> {
+  if (!idValide(userId)) return { ok: false, error: "ID utilisateur invalide." };
+  const j = await adminJwt();
+  if (typeof j !== "string") return { ok: false, error: j.error };
+  try {
+    return await faire(j);
+  } catch (e) {
+    if (e instanceof AuthApiError) return { ok: false, error: e.message };
+    return { ok: false, error: "auth-api ne répond pas." };
+  }
+}
+
+export async function abonnementAction(userId: number): Promise<AbonnementResult> {
+  return avecAdmin(userId, (j) => etatAbonnement(j, userId));
+}
+
+/** Active ou prolonge d'un mois. La référence de la transaction ne peut servir qu'une fois. */
+export async function activerAbonnementAction(
+  userId: number,
+  body: { months: number; amount_mru: number; payment_ref: string; admin_note: string },
+): Promise<AbonnementResult> {
+  if (!Number.isInteger(body.months) || body.months < 1 || body.months > 12) {
+    return { ok: false, error: "Nombre de mois invalide (1 à 12)." };
+  }
+  if (!Number.isInteger(body.amount_mru) || body.amount_mru < 0) {
+    return { ok: false, error: "Montant reçu invalide." };
+  }
+  if (!body.payment_ref.trim()) {
+    return { ok: false, error: "Note la référence de la transaction (elle évite qu'une même preuve serve deux fois)." };
+  }
+  return avecAdmin(userId, async (j) => {
+    await adminVideoSubActivate(j, userId, {
+      months: body.months,
+      amount_mru: body.amount_mru,
+      payment_ref: body.payment_ref.trim(),
+      admin_note: body.admin_note.trim() || undefined,
+    });
+    revalidatePath("/admin/users");
+    revalidatePath("/admin/abonnes");
+    return etatAbonnement(j, userId, "Abonnement activé.");
+  });
+}
+
+export async function arreterAbonnementAction(userId: number, note: string): Promise<AbonnementResult> {
+  return avecAdmin(userId, async (j) => {
+    await adminVideoSubStop(j, userId, note.trim() || undefined);
+    revalidatePath("/admin/users");
+    revalidatePath("/admin/abonnes");
+    return etatAbonnement(j, userId, "Abonnement arrêté.");
+  });
+}
+
+export async function nouvelAppareilAction(userId: number): Promise<AbonnementResult> {
+  return avecAdmin(userId, async (j) => {
+    await adminDeviceAllowNew(j, userId);
+    return etatAbonnement(j, userId, "Nouveau téléphone autorisé : l'ancien est déconnecté.");
+  });
+}
+
+export async function deconnecterPartoutAction(userId: number): Promise<AbonnementResult> {
+  return avecAdmin(userId, async (j) => {
+    const r = await adminRevokeSessions(j, userId);
+    return etatAbonnement(j, userId, `${r.revoked} session(s) fermée(s).`);
+  });
 }
