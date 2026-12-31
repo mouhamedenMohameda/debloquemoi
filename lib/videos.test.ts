@@ -257,6 +257,12 @@ await (async () => {
   same("position gardée", await t.position(v.id), { etape: 4, t: 12.5 });
   same("supprimer du téléphone", await t.oublier(v.id), tous.length - 1);
   same("plus rien", [t.etat().presents.size, (await t.gardees()).length, await t.position(v.id)], [0, 0, null]);
+  await t.noterPosition(v.id, 2, 7, { avance: 0.4 });
+  same("avance gardée", await t.position(v.id), { etape: 2, t: 7, avance: 0.4 });
+  await t.noterPosition(v.id, 0, 0, { avance: 1, vue: true });
+  same("positions de plusieurs vidéos", await t.positions([v.id, "vinconnue0000"]), { [v.id]: { etape: 0, t: 0, avance: 1, vue: true } });
+  await t.oublier(v.id);
+  same("retirée du téléphone : reste « vue »", await t.position(v.id), { etape: 0, t: 0, avance: 1, vue: true });
 })();
 
 // ── Lecteur ────────────────────────────────────────────────────────────────

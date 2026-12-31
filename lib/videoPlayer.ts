@@ -13,6 +13,11 @@
  *
  * L'appli pilote la page avec window.bacup({ cmd, … }) ; la page répond par
  * postMessage (« pret », « etat », « fin », « erreur »).
+ *
+ * Les commandes (lecture, frise, attente) sont dessinées par l'appli au-dessus
+ * de la page : la page ne montre que l'image. En plein écran, l'appli reste en
+ * portrait (orientation fixée dans la build installée) : la page couche l'image
+ * en la tournant en CSS, et l'appli tourne ses commandes de la même façon.
  */
 
 export type EtapeLecteur = { video: string | null; voix: string | null; duree: number };
@@ -21,7 +26,9 @@ export type Commande =
   | { cmd: "liste"; etapes: EtapeLecteur[] }
   | { cmd: "aller"; etape: number; t: number; jouer: boolean }
   | { cmd: "pause" }
-  | { cmd: "jouer" };
+  | { cmd: "jouer" }
+  /** Plein écran couché : la page tourne l'image d'un quart de tour (0 : droite). */
+  | { cmd: "tourner"; rotation: 0 | 90 | -90 };
 
 export type MessageLecteur =
   | { type: "pret" }
@@ -58,16 +65,21 @@ export function lecteurHtml(texteAttente: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>
   html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden;-webkit-user-select:none;user-select:none;}
-  video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;visibility:hidden;}
+  #scene{position:absolute;top:0;left:0;width:100%;height:100%;}
+  body.r90 #scene,body.r-90 #scene{top:50%;left:50%;width:100vh;height:100vw;}
+  body.r90 #scene{-webkit-transform:translate(-50%,-50%) rotate(90deg);transform:translate(-50%,-50%) rotate(90deg);}
+  body.r-90 #scene{-webkit-transform:translate(-50%,-50%) rotate(-90deg);transform:translate(-50%,-50%) rotate(-90deg);}
+  video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000;visibility:hidden;}
   video.vue{visibility:visible;}
-  #attente{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:#fff;
-    font:600 15px -apple-system,system-ui,sans-serif;background:rgba(0,0,0,.55);text-align:center;padding:16px;}
-  #attente.on{display:flex;}
-  #barre{position:absolute;left:0;bottom:0;height:3px;background:#f97316;width:0;}
+  /* L'attente et l'avance sont dessinées par l'appli au-dessus de la page. */
+  #attente{display:none;}
+  #barre{display:none;}
 </style></head>
 <body>
-<video id="v0" playsinline webkit-playsinline preload="auto"></video>
-<video id="v1" playsinline webkit-playsinline preload="auto"></video>
+<div id="scene">
+<video id="v0" playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>
+<video id="v1" playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>
+</div>
 <audio id="a0" preload="auto"></audio>
 <audio id="a1" preload="auto"></audio>
 <div id="attente"></div>
@@ -206,6 +218,7 @@ export function lecteurHtml(texteAttente: string): string {
       if (attente && dispo(i)) aller(i, 0, veut); else if (i >= 0) preparerSuivante();
     } else if (c.cmd === "aller") aller(c.etape | 0, Math.max(0, +c.t || 0), !!c.jouer);
     else if (c.cmd === "pause") { veut = false; arreter(); etat(true); }
+    else if (c.cmd === "tourner") document.body.className = c.rotation === 90 ? "r90" : c.rotation === -90 ? "r-90" : "";
     else if (c.cmd === "jouer") { if (i < 0) aller(0, 0, true); else if (!attente) { var l = L(); veut = true; demarrer(l, horloge(l).currentTime || 0); etat(true); } else veut = true; }
   };
   poster({ type: "pret" });
