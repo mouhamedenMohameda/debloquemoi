@@ -11,7 +11,7 @@
  */
 import "server-only";
 
-import { DUREE_ADRESSE_S, jetonLocal, secretJeton, videosPayantes } from "./acces";
+import { adressesSignees, DUREE_ADRESSE_S, jetonLocal, secretJeton, videosPayantes } from "./acces";
 import { adresseSignee, type ConfigS3 } from "./s3";
 import {
   adresseLocale,
@@ -57,11 +57,11 @@ export async function catalogueVideos(): Promise<Catalogue> {
 }
 
 /**
- * L'adresse de chaque fichier selon l'endroit où il est rangé. Vidéos payantes
- * allumées : adresses valables DUREE_ADRESSE_S seulement (signées pour le
- * stockage objet, avec un jeton pour le stockage local).
+ * L'adresse de chaque fichier selon l'endroit où il est rangé. Avec
+ * VIDEOS_ADRESSES_SIGNEES=on : adresses valables DUREE_ADRESSE_S seulement
+ * (signées pour le stockage objet, avec un jeton pour le stockage local).
  */
-function adresses(c: Catalogue, stockage: Stockage, signer = videosPayantes()) {
+function adresses(c: Catalogue, stockage: Stockage, signer = adressesSignees()) {
   const secret = signer ? secretJeton() : "";
   const now = new Date();
   return (f: RefFichier) => {

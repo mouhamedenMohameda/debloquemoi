@@ -349,6 +349,8 @@ test("qui reçoit une vidéo payante", () => {
   assert.equal(raison({ session: null }), "indisponible"); // auth-api muet : refus sans déconnecter
   assert.equal(raison({ session: { ...abonne, valid: false } }), "connexion");
   assert.equal(raison({ version: "1.0.3", session: abonne }), "version");
+  // Pas abonné dans l'ancienne appli : « réservée aux abonnés », pas « mets à jour ».
+  assert.equal(raison({ version: "1.0.3", session: { ...abonne, video_sub_active: false } }), "abonnement");
   assert.equal(raison({ session: { ...abonne, video_sub_active: false } }), "abonnement");
   assert.equal(raison({ session: { ...abonne, client: "web", is_bound_device: false } as unknown as typeof abonne }), "appareil");
   assert.equal(raison({ session: { ...abonne, is_bound_device: false } }), "appareil");
@@ -383,4 +385,12 @@ test("vidéos d'essai : cochées dans le chapitre, sinon la première pour C et 
 test("champs : la case « vidéo d'essai » est gardée ; absente, elle ne change rien", () => {
   assert.equal(ok(V.lireMeta({ ...META, essai: true })).essai, true);
   assert.equal("essai" in ok(V.lireMeta(META)), false);
+});
+
+test("vidéos payantes allumées par défaut, adresses signées seulement sur demande", () => {
+  assert.equal(A.videosPayantes({}), true);
+  assert.equal(A.videosPayantes({ VIDEOS_PAYANTES: "on" }), true);
+  assert.equal(A.videosPayantes({ VIDEOS_PAYANTES: " OFF " }), false);
+  assert.equal(A.adressesSignees({}), false);
+  assert.equal(A.adressesSignees({ VIDEOS_ADRESSES_SIGNEES: "on" }), true);
 });

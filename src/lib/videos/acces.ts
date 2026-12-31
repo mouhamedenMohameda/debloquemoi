@@ -8,9 +8,13 @@
  *     captures d'écran (1.0.4 et plus) ;
  *   - les adresses des fichiers ne valent que quelques heures.
  *
- * Interrupteur VIDEOS_PAYANTES=on : éteint, tout reste comme avant (vidéos
- * ouvertes, adresses publiques). Ce module n'importe que node:crypto : les
- * tests le chargent avec `node`.
+ * Allumé par défaut (choix du 31 décembre au soir : cacher les vidéos sans
+ * réglage à faire) : VIDEOS_PAYANTES=off rouvre toutes les vidéos.
+ * Adresses à durée limitée : seulement avec VIDEOS_ADRESSES_SIGNEES=on, une
+ * fois l'accès public du stockage coupé. Sans ça, les fichiers gardent leur
+ * adresse publique : l'appli 1.0.3, qui ne lit pas les adresses signées,
+ * continue de lire les vidéos d'essai. Ce module n'importe que node:crypto :
+ * les tests le chargent avec `node`.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 
@@ -18,7 +22,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 export const DUREE_ADRESSE_S = 6 * 60 * 60;
 
 export function videosPayantes(env: Record<string, string | undefined> = process.env): boolean {
-  return (env.VIDEOS_PAYANTES ?? "").trim().toLowerCase() === "on";
+  return (env.VIDEOS_PAYANTES ?? "").trim().toLowerCase() !== "off";
+}
+
+/** Adresses de fichiers signées (quelques heures) : à allumer une fois l'accès public du stockage coupé. */
+export function adressesSignees(env: Record<string, string | undefined> = process.env): boolean {
+  return (env.VIDEOS_ADRESSES_SIGNEES ?? "").trim().toLowerCase() === "on";
 }
 
 export function versionMinimale(env: Record<string, string | undefined> = process.env): string {
@@ -69,11 +78,12 @@ export function decisionVideo(p: {
   if (!p.session) {
     return { ok: false, status: 503, raison: "indisponible", message: "Vérification de l'abonnement impossible pour l'instant. Réessaie dans un moment." };
   }
-  if (!versionAuMoins(p.version, p.versionMin)) {
-    return { ok: false, status: 426, raison: "version", message: "Mets à jour BacUp pour regarder les vidéos." };
-  }
+  // Pas abonné : « réservée aux abonnés », même dans une ancienne appli.
   if (!p.session.video_sub_active) {
     return { ok: false, status: 403, raison: "abonnement", message: "Vidéo réservée aux abonnés." };
+  }
+  if (!versionAuMoins(p.version, p.versionMin)) {
+    return { ok: false, status: 426, raison: "version", message: "Mets à jour BacUp pour regarder les vidéos." };
   }
   if (p.session.client !== "app" || !p.session.is_bound_device) {
     return { ok: false, status: 403, raison: "appareil", message: "Les vidéos se regardent sur ton téléphone BacUp." };
