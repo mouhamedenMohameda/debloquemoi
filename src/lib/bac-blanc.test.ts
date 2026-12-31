@@ -352,3 +352,13 @@ test("progression partagée : la fusion garde, chapitre par chapitre, l'état le
   assert.deepEqual(Object.keys(b.nettoyerEtats({ test: tel, x: { chapitre: "x" }, y: 3, autre: { ...vide } })), ["test"]);
   assert.deepEqual(b.nettoyerEtats("n'importe quoi"), {});
 });
+
+test("élève sans compte : bac blanc ouvert seulement quand la bêta l'est à tous", () => {
+  assert.equal(b.accesInvite({}), false);
+  assert.equal(b.accesInvite({ BAC_BLANC_BETA: "admin" }), false);
+  assert.equal(b.accesInvite({ BAC_BLANC_BETA: "on" }), true);
+  assert.equal(b.filiereInvite(" c "), "C");
+  assert.equal(b.filiereInvite("D"), "D");
+  assert.equal(b.filiereInvite("X"), null);
+  assert.equal(b.filiereInvite(null), null);
+});
