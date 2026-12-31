@@ -44,6 +44,19 @@ export function onUnauthenticated(cb: AuthListener): () => void {
   return () => authListeners.delete(cb);
 }
 
+/**
+ * Pourquoi la dernière session s'est fermée (message du serveur sur un 401),
+ * pour l'écran de connexion : « Ton compte a été ouvert sur un autre appareil. »
+ */
+let motifFin: string | null = null;
+
+/** Lit (et oublie) le motif de la dernière déconnexion forcée. */
+export function prendreMotifDeconnexion(): string | null {
+  const m = motifFin;
+  motifFin = null;
+  return m;
+}
+
 function notifyUnauthenticated() {
   for (const cb of authListeners) {
     try {
@@ -138,6 +151,7 @@ async function request<T>(
     // 401 → on purge le token côté device et on prévient l'app pour rediriger.
     // Évite les boucles d'erreurs quand le JWT expire en plein milieu d'une session.
     if (res.status === 401 && token) {
+      motifFin = msg;
       await clearToken();
       notifyUnauthenticated();
     }

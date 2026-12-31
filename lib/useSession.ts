@@ -1,7 +1,7 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { authApi, onUnauthenticated } from "./api";
 import { disableAlerts } from "./alerts";
-import { clearToken, loadToken, loadUser, saveToken, saveUser } from "./auth";
+import { champsSessionAppli, clearToken, loadToken, loadUser, saveDeviceId, saveToken, saveUser } from "./auth";
 import { refreshSession } from "./sessionRefresh";
 import { noterVerification, oublierAbonnement } from "./videoAbo";
 
@@ -34,6 +34,8 @@ type AuthResponse = {
   access_token: string;
   token_type: string;
   user: SessionUser;
+  /** Identifiant de ce téléphone (session BacUp) : gardé pour les prochaines connexions. */
+  device_id?: string;
 };
 
 type MeResponse = {
@@ -95,7 +97,10 @@ function useSessionState() {
     const r = await authApi.post<AuthResponse>("/api/auth/login", {
       email,
       password,
+      // Session BacUp du téléphone : une seule à la fois, et l'abonné reste lié à son téléphone.
+      ...(await champsSessionAppli()),
     });
+    await saveDeviceId(r.device_id);
     await saveToken(r.access_token);
     setUser(r.user);
     void noterVerification(r.user.video_sub_until ?? null);

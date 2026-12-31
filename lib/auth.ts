@@ -51,3 +51,25 @@ export async function saveUser(json: string): Promise<void> {
 export async function loadUser(): Promise<string | null> {
   return getItem(USER_KEY);
 }
+
+
+/**
+ * Identifiant de ce téléphone, donné par auth-api à la première connexion BacUp
+ * (sessions.py). Il reste après une déconnexion : un abonné est lié à son
+ * téléphone, et se reconnecter dessus ne doit pas demander l'admin.
+ */
+const DEVICE_KEY = "bacup_device_id";
+
+export async function loadDeviceId(): Promise<string | null> {
+  return getItem(DEVICE_KEY).catch(() => null);
+}
+
+export async function saveDeviceId(id: string | null | undefined): Promise<void> {
+  if (id && /^[\w-]{16,64}$/.test(id)) await setItem(DEVICE_KEY, id).catch(() => undefined);
+}
+
+/** Les champs qui ouvrent une session BacUp « téléphone » chez auth-api. */
+export async function champsSessionAppli(): Promise<{ app: "bacup"; client: "app"; device_id?: string }> {
+  const device_id = await loadDeviceId();
+  return { app: "bacup", client: "app", ...(device_id ? { device_id } : {}) };
+}

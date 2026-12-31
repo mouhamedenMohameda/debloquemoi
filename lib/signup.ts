@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { authApi } from "./api";
+import { champsSessionAppli, saveDeviceId } from "./auth";
 
 /**
  * Inscription par WhatsApp : l'élève choisit son mot de passe puis envoie un
@@ -45,8 +46,12 @@ export async function forgetSignup(): Promise<void> {
   await AsyncStorage.removeItem(KEY).catch(() => undefined);
 }
 
-export function signupStatus(request: string) {
-  return authApi.post<{ status: SignupState; credits?: number; access_token?: string }>("/api/auth/signup/status", {
+export async function signupStatus(request: string) {
+  const r = await authApi.post<{ status: SignupState; credits?: number; access_token?: string; device_id?: string }>("/api/auth/signup/status", {
     request,
+    // Le compte créé ouvre directement une session BacUp « téléphone ».
+    ...(await champsSessionAppli()),
   });
+  await saveDeviceId(r.device_id);
+  return r;
 }
