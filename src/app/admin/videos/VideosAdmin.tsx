@@ -464,13 +464,16 @@ function Formulaire({
 
 // ── Plusieurs notions d'un coup ─────────────────────────────────────────────
 
-type Ligne = { d: Dossier; cible: VideoEntree | null; champs: Champs; etat: "attente" | "envoi" | "fait" | "erreur"; texte: string };
+type Ligne = { d: Dossier; cible: VideoEntree | null; champs: Champs; garder: boolean; etat: "attente" | "envoi" | "fait" | "erreur"; texte: string };
+
+/** Un dossier d'essai (« test_maths »…) est décoché d'office. */
+const estEssai = (d: Dossier) => /^(test|essai)/i.test(String(d.sommaire.slug ?? "")) || /^(test|essai)/i.test(d.nom);
 
 function Lot({ dossiers, videos, onFini, onAnnuler }: { dossiers: Dossier[]; videos: VideoEntree[]; onFini: (m: string) => void; onAnnuler: () => void }) {
   const [lignes, setLignes] = useState<Ligne[]>(() =>
     dossiers.map((d) => {
       const cible = videoDuDossier(d, videos);
-      return { d, cible, champs: champsPour(d, cible), etat: "attente", texte: cible ? `Nouvelle version de « ${cible.titre} »` : noteDevine(d) ?? "" };
+      return { d, cible, champs: champsPour(d, cible), garder: !estEssai(d), etat: "attente", texte: cible ? `Nouvelle version de « ${cible.titre} »` : noteDevine(d) ?? "" };
     }),
   );
   const [travail, setTravail] = useState(false);
@@ -481,7 +484,7 @@ function Lot({ dossiers, videos, onFini, onAnnuler }: { dossiers: Dossier[]; vid
     setTravail(true);
     let ok = 0;
     for (const [i, l] of lignes.entries()) {
-      if (l.etat === "fait") continue;
+      if (l.etat === "fait" || !l.garder) continue;
       if (!l.d.dispo.length) {
         maj(i, { etat: "erreur", texte: "Aucune taille de vidéo complète dans ce dossier." });
         continue;
@@ -505,16 +508,19 @@ function Lot({ dossiers, videos, onFini, onAnnuler }: { dossiers: Dossier[]; vid
       }
     }
     setTravail(false);
-    const reste = lignes.length - ok;
+    const reste = lignes.filter((l) => l.garder && l.etat !== "fait").length - ok;
     if (reste === 0) onFini(`${ok} notion${ok > 1 ? "s" : ""} ${etat === "publie" ? "publiée" : "enregistrée"}${ok > 1 ? "s" : ""}.`);
   }
 
   return (
     <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="text-lg font-extrabold text-slate-900">{lignes.length} notions trouvées dans le dossier</h2>
+      <h2 className="text-lg font-extrabold text-slate-900">
+        {lignes.length} notions trouvées dans le dossier, {lignes.filter((l) => l.garder).length} cochées
+      </h2>
       <p className="text-sm text-slate-600">
-        Tout est rempli d&apos;après les dossiers. Vérifie le chapitre et la place, puis envoie tout d&apos;un coup. Une notion déjà
-        publiée garde ses réglages : seuls ses fichiers changés partent.
+        Tout est rempli d&apos;après les dossiers. Vérifie le chapitre et la place, décoche ce qui ne doit pas partir (un
+        dossier d&apos;essai l&apos;est déjà), puis envoie tout d&apos;un coup. Une notion déjà publiée garde ses réglages :
+        seuls ses fichiers changés partent. Si un envoi s&apos;arrête, relance : ce qui est fait ne repart pas.
       </p>
       <ul className="space-y-2">
         {lignes.map((l, i) => {
@@ -522,7 +528,11 @@ function Lot({ dossiers, videos, onFini, onAnnuler }: { dossiers: Dossier[]; vid
           return (
             <li key={l.d.nom + i} className="rounded-xl border border-slate-200 p-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="font-bold text-slate-900">{l.champs.titre || l.d.nom}</p>
+                <label className="flex items-center gap-2 font-bold text-slate-900">
+                  <input type="checkbox" checked={l.garder} disabled={travail || l.etat === "fait"} onChange={(e) => maj(i, { garder: e.target.checked })} />
+                  {l.champs.titre || l.d.nom}
+                  <span className="text-xs font-normal text-slate-500">{l.d.nom}</span>
+                </label>
                 <span
                   className={`text-xs font-semibold ${l.etat === "fait" ? "text-emerald-700" : l.etat === "erreur" ? "text-rose-700" : "text-slate-600"}`}
                 >
