@@ -5,11 +5,12 @@ import { Pressable, View } from "react-native";
 
 import { DeleteAccountCard } from "@/components/DeleteAccountCard";
 import { TabScreen } from "@/components/TabScreen";
-import { Text } from "@/components/ui";
+import { BrandButton, SoftButton, Text } from "@/components/ui";
 import { authApi } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import { MONO } from "@/lib/theme";
 import { useCanBuyCredits } from "@/lib/storePolicy";
+import { useFiliere } from "@/lib/invite";
 import { useSession } from "@/lib/useSession";
 
 type ReferralInfo = { referral_code: string | null; referred_count: number; paid_referred_count: number };
@@ -80,7 +81,7 @@ export default function Profile() {
   const router = useRouter();
   const { t, locale } = useTranslation();
   const ar = locale === "ar";
-  const { user, refresh } = useSession();
+  const { user, loading, refresh } = useSession();
   const CAN_BUY_CREDITS = useCanBuyCredits();
   const [refInfo, setRefInfo] = useState<ReferralInfo | null>(null);
   const [topups, setTopups] = useState<TopupRequest[]>([]);
@@ -98,10 +99,14 @@ export default function Profile() {
 
   useFocusEffect(
     useCallback(() => {
+      if (!user) return;
       void load();
       void refresh();
-    }, [load, refresh]),
+    }, [user, load, refresh]),
   );
+
+  // Sans compte : ce qui est ouvert, et le compte proposé pour l'IA.
+  if (!user && !loading) return <SansCompteProfil />;
 
   const balanceMru = user?.balance_mru ?? 0;
   const statusLabel = { pending: t.topup.statusPending, approved: t.topup.statusApproved, rejected: t.topup.statusRejected };
@@ -245,6 +250,63 @@ export default function Profile() {
 
       {/* Suppression du compte (App Store 5.1.1(v)) */}
       <DeleteAccountCard />
+    </TabScreen>
+  );
+}
+
+/** Onglet Compte sans compte : ce qui est gratuit, la série, et le compte pour l'IA. */
+function SansCompteProfil() {
+  const router = useRouter();
+  const { locale } = useTranslation();
+  const ar = locale === "ar";
+  const { filiere, choisir } = useFiliere();
+  const libre = ar
+    ? ["الباكالوريات والتصحيحات", "الدروس بصيغة PDF والمكتبة", "باك تجريبي يومي", "أول فيديو من كل فصل"]
+    : ["Annales et corrigés", "Cours PDF et Bibliothèque", "Bac blanc du jour", "Première vidéo de chaque chapitre"];
+  return (
+    <TabScreen>
+      <Text className="text-2xl font-extrabold text-slate-900">{ar ? "حسابي" : "Compte"}</Text>
+      <Card>
+        <SectionTitle>{ar ? "بدون حساب" : "Sans compte"}</SectionTitle>
+        <Text className="mt-2 text-[13px] leading-5 text-slate-700">
+          {ar ? "تستعمل BacUp بدون حساب. هذا مجاني:" : "Tu utilises BacUp sans compte. Tout ceci est gratuit :"}
+        </Text>
+        <View className="mt-2 gap-1">
+          {libre.map((l) => (
+            <Text key={l} className="text-[13px] text-slate-700">
+              • {l}
+            </Text>
+          ))}
+        </View>
+        <Text className="mt-3 text-[13px] leading-5 text-slate-700">
+          {ar
+            ? "الحساب مجاني ويُطلب فقط للذكاء الاصطناعي. يحفظ أيضًا تقدّمك."
+            : "Le compte est gratuit et n'est demandé que pour l'IA. Il garde aussi ta progression."}
+        </Text>
+        <View className="mt-4 gap-2.5">
+          <BrandButton label={ar ? "أنشئ حسابي" : "Créer mon compte"} onPress={() => router.push("/(auth)/register")} />
+          <SoftButton label={ar ? "لدي حساب، تسجيل الدخول" : "J'ai déjà un compte"} onPress={() => router.push("/(auth)/login")} />
+        </View>
+      </Card>
+      <Card>
+        <SectionTitle>{ar ? "شعبتي" : "Ma série"}</SectionTitle>
+        <View className="mt-3 flex-row gap-2.5">
+          {(["C", "D"] as const).map((f) => (
+            <Pressable
+              key={f}
+              onPress={() => void choisir(f)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: filiere === f }}
+              className="flex-1 items-center rounded-2xl border py-3 active:scale-[0.97]"
+              style={{ borderColor: filiere === f ? "#c2410c" : "#e5e7eb", backgroundColor: filiere === f ? "rgba(194,65,12,0.08)" : "#fff" }}
+            >
+              <Text className="text-[15px] font-bold" style={{ color: filiere === f ? "#c2410c" : "#334155" }}>
+                {ar ? `شعبة ${f}` : `Série ${f}`}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </Card>
     </TabScreen>
   );
 }

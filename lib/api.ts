@@ -50,6 +50,11 @@ export function onUnauthenticated(cb: AuthListener): () => void {
  */
 let motifFin: string | null = null;
 
+/** Une déconnexion forcée attend-elle d'être expliquée (sans l'oublier) ? */
+export function motifEnAttente(): boolean {
+  return motifFin !== null;
+}
+
 /** Lit (et oublie) le motif de la dernière déconnexion forcée. */
 export function prendreMotifDeconnexion(): string | null {
   const m = motifFin;

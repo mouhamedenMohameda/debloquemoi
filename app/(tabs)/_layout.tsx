@@ -1,6 +1,8 @@
-import { Redirect } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
+import { useEffect, useRef } from "react";
 import { Tabs } from "expo-router/js-tabs";
 import { ActivityIndicator, View } from "react-native";
+import { motifEnAttente } from "@/lib/api";
 import { useSession } from "@/lib/useSession";
 import { useTranslation } from "@/lib/i18n";
 import { TabDock } from "@/components/TabDock";
@@ -8,6 +10,15 @@ import { TabDock } from "@/components/TabDock";
 export default function TabsLayout() {
   const { user, loading } = useSession();
   const { t } = useTranslation();
+  const router = useRouter();
+  const avant = useRef(user);
+
+  // Sans compte, les onglets restent ouverts. Mais une session fermée par le
+  // serveur (ouverte sur un autre appareil…) mène à la connexion, qui dit pourquoi.
+  useEffect(() => {
+    if (avant.current && !user && motifEnAttente()) router.push("/(auth)/login");
+    avant.current = user;
+  }, [user, router]);
 
   if (loading) {
     return (
@@ -16,8 +27,7 @@ export default function TabsLayout() {
       </View>
     );
   }
-  if (!user) return <Redirect href="/(auth)/login" />;
-  if (user.must_change_password) return <Redirect href="/(auth)/change-password" />;
+  if (user?.must_change_password) return <Redirect href="/(auth)/change-password" />;
 
   return (
     <Tabs

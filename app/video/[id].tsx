@@ -58,6 +58,7 @@ import { useBlocageEcran } from "@/lib/blocageEcran";
 import { whatsappContactUrl } from "@/lib/contact";
 import { useAbonnement } from "@/lib/videoAbo";
 import { acces } from "@/lib/videoAcces";
+import { useFiliere } from "@/lib/invite";
 import { useSession } from "@/lib/useSession";
 import { CLE_QUALITE, CLE_ROTATION, type EtatTelechargement } from "@/lib/videoDownloads";
 import { telechargements } from "@/lib/videoFs";
@@ -99,7 +100,8 @@ export default function VideoScreen() {
   const { user } = useSession();
   // Pas de capture ni d'enregistrement d'écran sur une vidéo (appli 1.0.4 et plus).
   useBlocageEcran("video");
-  const filiere = user?.bac_filiere === "C" || user?.bac_filiere === "D" ? user.bac_filiere : null;
+  // Série du compte, ou gardée sur le téléphone sans compte.
+  const { filiere } = useFiliere();
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();
   const t = telechargements();
@@ -388,7 +390,7 @@ export default function VideoScreen() {
       {!t ? (
         <Message texte={ar ? "تُشاهد الفيديوهات في تطبيق BacUp على الهاتف." : "Les vidéos se regardent dans l'appli BacUp, sur le téléphone."} />
       ) : verrou !== "ok" ? (
-        <Verrou raison={verrou} refus={refus} ar={ar} />
+        <Verrou raison={verrou} refus={refus} ar={ar} invite={!user} />
       ) : !video ? (
         introuvable ? (
           <Message texte={ar ? "تعذّر تحميل هذا الفيديو. تحقق من الاتصال ثم أعد المحاولة." : "Cette vidéo ne se charge pas. Vérifie ta connexion, puis réessaie."} />
@@ -646,7 +648,41 @@ function Info({ icone, texte, couleur }: { icone: ReactNode; texte: string; coul
  * Vidéo payante fermée. Sur iPhone : aucun prix ni renvoi vers un paiement
  * (règle App Store 3.1.1), seulement « réservée aux abonnés ».
  */
-function Verrou({ raison, refus, ar }: { raison: "abonnement" | "verifier" | "refus"; refus: string | null; ar: boolean }) {
+function Verrou({
+  raison,
+  refus,
+  ar,
+  invite,
+}: {
+  raison: "abonnement" | "verifier" | "refus";
+  refus: string | null;
+  ar: boolean;
+  /** Sans compte : on propose d'abord le compte (gratuit), l'abonnement vient ensuite. */
+  invite: boolean;
+}) {
+  if (invite) {
+    return (
+      <View className="flex-1 justify-center px-5" style={{ backgroundColor: colors.background, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
+        <Surface className="items-center gap-3 p-5">
+          <WarningCircle size={30} weight="duotone" color={colors.brand} />
+          <Text className="text-center text-[14px] leading-5 text-ink">
+            {ar ? "هذا الفيديو مخصص للمشتركين. أنشئ حسابك المجاني أولًا." : "Cette vidéo est réservée aux abonnés. Crée d'abord ton compte gratuit."}
+          </Text>
+          <Text className="text-center text-[13px] leading-5 text-muted">
+            {ar ? "الفيديو الأول من كل فصل مجاني بدون حساب." : "La première vidéo de chaque chapitre se regarde sans compte."}
+          </Text>
+          <Pressable
+            onPress={() => router.push("/(auth)/register")}
+            className="rounded-full px-5 py-2.5"
+            style={{ backgroundColor: colors.brand }}
+            accessibilityRole="button"
+          >
+            <Text className="text-[14px] font-bold text-white">{ar ? "أنشئ حسابي" : "Créer mon compte"}</Text>
+          </Pressable>
+        </Surface>
+      </View>
+    );
+  }
   const texte =
     raison === "verifier"
       ? ar
