@@ -53,6 +53,7 @@ import { API_URL } from "@/lib/config";
 import { useTranslation } from "@/lib/i18n";
 import { CHAPTERS } from "@/lib/openCourses";
 import { colors, shadowSoft } from "@/lib/theme";
+import { useBlocageEcran } from "@/lib/blocageEcran";
 import { useSession } from "@/lib/useSession";
 import { CLE_QUALITE, CLE_ROTATION, type EtatTelechargement } from "@/lib/videoDownloads";
 import { telechargements } from "@/lib/videoFs";
@@ -92,6 +93,8 @@ export default function VideoScreen() {
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const { user } = useSession();
+  // Pas de capture ni d'enregistrement d'écran sur une vidéo (appli 1.0.4 et plus).
+  useBlocageEcran("video");
   const filiere = user?.bac_filiere === "C" || user?.bac_filiere === "D" ? user.bac_filiere : null;
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();

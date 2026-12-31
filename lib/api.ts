@@ -1,6 +1,14 @@
 import { API_URL, AUTH_API_URL } from "./config";
 import { clearToken, loadToken } from "./auth";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants from "expo-constants";
+import { Platform } from "react-native";
+
+/**
+ * Version de l'appli installée (1.0.4…) et système, envoyés au serveur : il ne
+ * donne les vidéos payantes qu'à une appli qui bloque les captures d'écran.
+ */
+const APP_VERSION = (Constants.expoConfig?.version as string | undefined) ?? "";
 
 /** Langue choisie dans l'app (même clé que lib/i18n.tsx) : envoyée au serveur
  *  pour que les bandeaux des indices (✅ / ⚠️) soient dans la bonne langue. */
@@ -69,6 +77,8 @@ async function request<T>(
   if (token) headers.Authorization = `Bearer ${token}`;
   const locale = await loadLocale();
   if (locale) headers["X-Locale"] = locale;
+  if (APP_VERSION) headers["X-BacUp-Version"] = APP_VERSION;
+  headers["X-BacUp-Platform"] = Platform.OS;
 
   const url = `${base}${path}`;
   // Lectures (GET) : coupées au-delà de GET_TIMEOUT_MS, pour qu'un réseau

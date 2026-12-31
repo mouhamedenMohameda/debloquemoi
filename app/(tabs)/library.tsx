@@ -57,12 +57,15 @@ import {
 } from "@/lib/library";
 import { AJOUTS_PATH, AJOUTS_VIDES, lireAjouts, type AjoutsBibliotheque } from "@/lib/libraryAjouts";
 import { colors, shadowSoft } from "@/lib/theme";
+import { useBlocageEcran } from "@/lib/blocageEcran";
 import { useSession } from "@/lib/useSession";
 import { telechargements } from "@/lib/videoFs";
 import type { Suivi } from "@/lib/videoUi";
 import { lireListe, pourSerie, videosDuChapitre, VIDEOS_FRAIS_MS, VIDEOS_PATH, type ResumeVideo } from "@/lib/videos";
 
 export default function Library() {
+  // Pas de capture ni d'enregistrement d'écran sur l'onglet Cours (appli 1.0.4 et plus).
+  useBlocageEcran("cours");
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const { user } = useSession();
