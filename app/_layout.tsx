@@ -6,7 +6,6 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AlertTap } from "@/components/AlertTap";
-import { Filigrane } from "@/components/Filigrane";
 import { SplashIntro } from "@/components/SplashIntro";
 import { LanguageProvider } from "@/lib/i18n";
 import { useAppFonts } from "@/lib/fonts";
@@ -25,7 +24,6 @@ export default function RootLayout() {
               <StatusBar style="dark" />
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#fff8ef" } }} />
               {Platform.OS !== "web" && <AlertTap />}
-              <Filigrane />
             </SafeAreaProvider>
           </SessionProvider>
         </LanguageProvider>
