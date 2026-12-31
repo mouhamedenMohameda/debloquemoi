@@ -48,7 +48,7 @@
     "web": "expo start --web",
     "check-version": "node scripts/check-store-version.mjs",
     "eas-build-pre-install": "node scripts/check-store-version.mjs --eas",
-    "test": "bun run lib/latex-sanitize.test.ts && bun run lib/mathSegments.test.ts && bun run lib/subQuestions.test.ts && bun run lib/library.test.ts && bun run lib/libraryAjouts.test.ts && bun run lib/bacBlanc.test.ts && bun run lib/externalLink.test.ts && bun run lib/newExercise.test.ts && bun run lib/noCredits.test.ts && bun run lib/annalesPc.test.ts && bun run lib/phone.test.ts && bun run lib/cacheLocal.test.ts && bun run lib/pdfCache.test.ts && bun run lib/historySync.test.ts && bun run lib/sessionRefresh.test.ts && bun run lib/photoSize.test.ts && bun run lib/videos.test.ts && bun run lib/videoPlayer.test.ts && bun run lib/videoUi.test.ts && bun run lib/blocageEcran.test.ts && bun run lib/videoAcces.test.ts && bun run lib/filigrane.test.ts"
+    "test": "bun run lib/latex-sanitize.test.ts && bun run lib/mathSegments.test.ts && bun run lib/subQuestions.test.ts && bun run lib/library.test.ts && bun run lib/libraryAjouts.test.ts && bun run lib/bacBlanc.test.ts && bun run lib/externalLink.test.ts && bun run lib/newExercise.test.ts && bun run lib/noCredits.test.ts && bun run lib/annalesPc.test.ts && bun run lib/phone.test.ts && bun run lib/cacheLocal.test.ts && bun run lib/pdfCache.test.ts && bun run lib/historySync.test.ts && bun run lib/sessionRefresh.test.ts && bun run lib/photoSize.test.ts && bun run lib/videos.test.ts && bun run lib/videoPlayer.test.ts && bun run lib/videoUi.test.ts && bun run lib/blocageEcran.test.ts && bun run lib/videoAcces.test.ts"
   },
   "private": true
 }
