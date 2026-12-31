@@ -39,9 +39,9 @@ function setup(maxChars?: number) {
       },
     });
   let load = make();
-  const see = async (path = "/a") => {
+  const see = async (path = "/a", freshMs?: number) => {
     const shown: unknown[] = [];
-    await load(path, (d) => shown.push(d));
+    await load(path, (d) => shown.push(d), freshMs === undefined ? undefined : { freshMs });
     return shown;
   };
   return { store, s, see, restart: () => (load = make()) };
@@ -96,6 +96,19 @@ const offline = () => {
   store.m.set("bacup.cache.v1", "{abîmé");
   s.answer = () => ({ data: 1, etag: null });
   eq("index abîmé : on repart de zéro", await see(), [1]);
+}
+{
+  // La liste des vidéos : sa propre fraîcheur, plus courte que celle des annales.
+  const { s, see } = setup();
+  s.answer = () => ({ data: { n: 4 }, etag: "e4" });
+  await see("/api/videos", 30);
+  s.t = 50; // 50 > 30 mais < 100 (fraîcheur par défaut)
+  s.answer = () => ({ data: { n: 6 }, etag: "e6" });
+  eq("fraîcheur courte : le serveur est redemandé", await see("/api/videos", 30), [{ n: 4 }, { n: 6 }]);
+  s.t = 60;
+  eq("… sans redemander avant 30", await see("/api/videos", 30), [{ n: 6 }]);
+  eq("… et la fraîcheur par défaut reste 100", await see("/api/videos"), [{ n: 6 }]);
+  eq("… appels au serveur", s.calls, [null, "e4"]);
 }
 
 if (failed) throw new Error(`${failed} test(s) en échec`);

@@ -18,6 +18,8 @@
 import { CHAPTERS, type ChapterId, type CourseSubject } from "./openCourses";
 
 export const VIDEOS_PATH = "/api/videos";
+/** Âge de la copie locale de la liste en dessous duquel l'appli ne redemande pas au site. */
+export const VIDEOS_FRAIS_MS = 30_000;
 export const QUALITES = ["360p", "480p", "720p"] as const;
 export type Qualite = (typeof QUALITES)[number];
 export type ChoixQualite = Qualite | "auto";
