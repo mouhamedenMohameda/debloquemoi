@@ -15,6 +15,7 @@
  * Rangés dans le dossier « documents » de l'appli : le système ne les efface
  * pas pour faire de la place, et l'élève les retire lui-même.
  */
+import { lireSuivi, type Suivi } from "./videoUi";
 import { base64Octets, sha256Hex } from "./sha256";
 import { empreintesUtiles, nouveauDebit, type Fichier, type Video } from "./videos";
 
@@ -68,6 +69,8 @@ const CLE_DETAIL = `${CLE}:detail:`;
 const CLE_POSITION = `${CLE}:position:`;
 const CLE_GARDEES = `${CLE}:gardees`;
 export const CLE_QUALITE = `${CLE}:qualite`;
+/** Sens du plein écran couché (lib/videoUi.ts : Rotation). */
+export const CLE_ROTATION = `${CLE}:rotation`;
 
 /** Attentes entre deux essais après une coupure. */
 export const ATTENTES_MS = [1_000, 3_000, 8_000, 20_000];
@@ -274,7 +277,10 @@ export function creerTelechargements(opts: {
       await store.setItem(CLE_GARDEES, JSON.stringify(ids)).catch(() => undefined);
       await store.removeItem(CLE_FICHIERS + id).catch(() => undefined);
       await store.removeItem(CLE_DETAIL + id).catch(() => undefined);
-      await store.removeItem(CLE_POSITION + id).catch(() => undefined);
+      // La reprise part avec les fichiers ; « déjà vue » reste dans la liste.
+      const avant = await this.position(id);
+      if (avant?.vue) await this.noterPosition(id, 0, 0, { avance: 1, vue: true });
+      else await store.removeItem(CLE_POSITION + id).catch(() => undefined);
       return this.effacer(siens.filter((s) => !ailleurs.has(s)));
     },
     /** Octets sur le téléphone pour une vidéo gardée. */
@@ -299,16 +305,30 @@ export function creerTelechargements(opts: {
       notifier();
       return n;
     },
-    async position(id: string): Promise<{ etape: number; t: number } | null> {
+    async position(id: string): Promise<Suivi | null> {
       try {
-        const p = JSON.parse((await store.getItem(CLE_POSITION + id)) ?? "null") as { etape: number; t: number } | null;
-        return p && typeof p.etape === "number" && typeof p.t === "number" ? p : null;
+        return lireSuivi(JSON.parse((await store.getItem(CLE_POSITION + id)) ?? "null"));
       } catch {
         return null;
       }
     },
-    async noterPosition(id: string, etape: number, t: number): Promise<void> {
-      await store.setItem(CLE_POSITION + id, JSON.stringify({ etape, t: Math.max(0, t) })).catch(() => undefined);
+    /** Où l'élève en est pour chaque vidéo d'une liste (pour la Bibliothèque). */
+    async positions(ids: string[]): Promise<Record<string, Suivi>> {
+      const out: Record<string, Suivi> = {};
+      await Promise.all(
+        ids.map(async (id) => {
+          const p = await this.position(id);
+          if (p) out[id] = p;
+        }),
+      );
+      return out;
+    },
+    /** `avance` (0 à 1) et `vue` (vidéo finie une fois) servent à la liste ; ils sont facultatifs. */
+    async noterPosition(id: string, etape: number, t: number, extra?: { avance?: number; vue?: boolean }): Promise<void> {
+      const p: Suivi = { etape, t: Math.max(0, t) };
+      if (extra?.avance !== undefined) p.avance = Math.min(1, Math.max(0, extra.avance));
+      if (extra?.vue) p.vue = true;
+      await store.setItem(CLE_POSITION + id, JSON.stringify(p)).catch(() => undefined);
     },
   };
 }

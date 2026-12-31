@@ -89,6 +89,14 @@ same("pause : les deux pistes arrêtées", [l2.v.paused, l2.a.paused], [true, tr
 cmd({ cmd: "liste", etapes: [{ video: "https://exemple.org/x.mp4", voix: null, duree: 3 }] });
 cmd({ cmd: "aller", etape: 0, t: 0, jouer: true });
 same("adresse étrangère refusée : attente", els.attente.className, "on");
+// Plein écran couché : la page tourne l'image, puis la remet droite.
+cmd({ cmd: "tourner", rotation: 90 });
+same("tourner de 90°", g.document.body.className, "r90");
+cmd({ cmd: "tourner", rotation: -90 });
+same("tourner de -90°", g.document.body.className, "r-90");
+cmd({ cmd: "tourner", rotation: 0 });
+same("image droite", g.document.body.className, "");
+same("le CSS couche la scène", /body\.r90 #scene\{[^}]*rotate\(90deg\)/.test(html) && /width:100vh;height:100vw/.test(html), true);
 
 console.log(ko.length ? ko.join("\n") : `lecteur : ${ok} vérifications réussies`);
 if (ko.length) process.exit(1);

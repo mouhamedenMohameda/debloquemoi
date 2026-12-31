@@ -16,7 +16,7 @@
  * année ; la dernière liste reçue reste sur le téléphone pour le hors ligne.
  *
  * Et les vidéos par notion (lib/videos.ts, /admin/videos du site), en tête de
- * leur chapitre dans l'onglet Cours, avec les consignes de l'admin.
+ * l'onglet Cours : une série par chapitre (components/video/SerieVideos.tsx).
  */
 import { BookOpenText, Books, GraduationCap, MagnifyingGlass, Trophy, X } from "phosphor-react-native";
 import { useFocusEffect } from "expo-router";
@@ -25,9 +25,9 @@ import { Pressable, View } from "react-native";
 
 import { CourseCard } from "@/components/CourseCard";
 import { LibraryCard } from "@/components/LibraryCard";
-import { VideoCard } from "@/components/VideoCard";
 import { PaperRow } from "@/components/PaperRow";
 import { TabScreen } from "@/components/TabScreen";
+import { RangeesVideos, SerieChapitre, VideosTrouvees } from "@/components/video/SerieVideos";
 import { Surface, Text, TextInput } from "@/components/ui";
 import { loadAnnales } from "@/lib/annalesCache";
 import { API_URL } from "@/lib/config";
@@ -59,6 +59,7 @@ import { AJOUTS_PATH, AJOUTS_VIDES, lireAjouts, type AjoutsBibliotheque } from "
 import { colors, shadowSoft } from "@/lib/theme";
 import { useSession } from "@/lib/useSession";
 import { telechargements } from "@/lib/videoFs";
+import type { Suivi } from "@/lib/videoUi";
 import { lireListe, pourSerie, videosDuChapitre, VIDEOS_PATH, type ResumeVideo } from "@/lib/videos";
 
 export default function Library() {
@@ -100,19 +101,27 @@ export default function Library() {
       off = true;
     };
   }, []);
-  // Au retour sur l'onglet : une vidéo vient peut-être d'être téléchargée ou retirée.
+  // Au retour sur l'onglet : une vidéo vient peut-être d'être téléchargée, retirée ou regardée.
+  const [suivis, setSuivis] = useState<Record<string, Suivi>>({});
+  const idsVideos = videos.map((v) => v.id).join(",");
   useFocusEffect(
     useCallback(() => {
       let off = false;
-      telechargements()
-        ?.gardees()
+      const t = telechargements();
+      t?.gardees()
         .then((ids) => !off && setVideosGardees(new Set(ids)))
         .catch(() => undefined);
+      if (t && idsVideos) {
+        t.positions(idsVideos.split(","))
+          .then((p) => !off && setSuivis(p))
+          .catch(() => undefined);
+      }
       return () => {
         off = true;
       };
-    }, []),
+    }, [idsVideos]),
   );
+  const subjectVideosTous = useMemo(() => pourSerie(videos, filiere), [videos, filiere]);
   const subjectVideos = useMemo(() => pourSerie(videos, filiere).filter((v) => v.matiere === subject), [videos, filiere, subject]);
   const allCourses = useMemo(() => [...ajouts.cours, ...OPEN_COURSES], [ajouts.cours]);
   const olympiadPapers = useMemo(() => [...ajouts.olympiades, ...OLYMPIAD_PAPERS], [ajouts.olympiades]);
@@ -313,21 +322,21 @@ export default function Library() {
           </View>
         ))}
 
-        {/* Vidéos par notion, groupées par chapitre, avant les cours */}
-        {shownVideos.map((v, i) => {
-          const newGroup = i === 0 || shownVideos[i - 1].chapitre !== v.chapitre;
-          const chapLabel = CHAPTERS.find((x) => x.id === v.chapitre)?.label[locale] ?? "";
-          return (
-            <View key={v.id} className="gap-1.5">
-              {searching ? (
-                i === 0 ? <GroupLabel text={ar ? "فيديوهات" : "Vidéos"} /> : null
-              ) : newGroup ? (
-                <GroupLabel text={chapter ? (ar ? "فيديوهات" : "Vidéos") : `${chapLabel} · ${ar ? "فيديوهات" : "Vidéos"}`} />
-              ) : null}
-              <VideoCard video={v} surTelephone={videosGardees.has(v.id)} />
+        {/* Vidéos par notion, avant les cours : la série du chapitre, ou une rangée par chapitre */}
+        {shownVideos.length ? (
+          searching ? (
+            <View className="gap-1.5">
+              <GroupLabel text={ar ? "فيديوهات" : "Vidéos"} />
+              <VideosTrouvees videos={shownVideos} tous={subjectVideosTous} suivis={suivis} gardees={videosGardees} />
             </View>
-          );
-        })}
+          ) : chapter ? (
+            <SerieChapitre chapitre={chapter} videos={shownVideos} suivis={suivis} gardees={videosGardees} />
+          ) : (
+            <View className="mb-2">
+              <RangeesVideos videos={shownVideos} suivis={suivis} gardees={videosGardees} onVoirTout={setChapter} />
+            </View>
+          )
+        ) : null}
 
         {/* Cours BacUp et cours libres, groupés par chapitre */}
         {courses.map((c, i) => {

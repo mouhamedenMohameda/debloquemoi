@@ -1,7 +1,17 @@
 /**
- * Une vidéo par notion (publiée depuis /admin/videos du site) : les consignes
- * de l'admin, le lecteur, puis les étapes avec leur téléchargement.
+ * Une vidéo par notion (publiée depuis /admin/videos du site).
  *
+ *   - en haut, sur fond sombre : le lecteur, fixe, avec ses commandes dessinées
+ *     par l'appli (components/video/Commandes.tsx) et la frise des étapes ;
+ *   - en dessous, une feuille claire qui défile : titre, place dans la série,
+ *     consignes de l'admin, étapes, vidéo suivante, copie hors ligne ;
+ *   - plein écran couché : l'appli installée reste en portrait, donc la page
+ *     du lecteur tourne l'image d'un quart de tour et l'appli tourne ses
+ *     commandes de même (aucun module natif : livrable par une mise à jour EAS).
+ *     L'élève couche son téléphone ; s'il le tient dans l'autre sens, un bouton
+ *     retourne l'image, et l'appli s'en souvient.
+ *
+ * Téléchargement :
  *   - « Regarder » télécharge étape par étape, dans l'ordre de lecture, et la
  *     vidéo démarre dès que la première étape est là ; si la lecture rattrape
  *     le téléchargement, elle attend l'étape suivante puis reprend seule ;
@@ -14,49 +24,57 @@
  * l'élève voit une seule vidéo.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import {
   ArrowClockwise,
   CaretLeft,
   CaretRight,
   CheckCircle,
+  Clock,
   CloudArrowDown,
   DownloadSimple,
-  Pause,
-  Play,
-  SkipBack,
-  SkipForward,
+  Lightbulb,
+  ListNumbers,
   Trash,
   WarningCircle,
 } from "phosphor-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, I18nManager, Platform, Pressable, ScrollView, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ActivityIndicator, Alert, BackHandler, I18nManager, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
 import { Surface, Text } from "@/components/ui";
+import { Commandes } from "@/components/video/Commandes";
+import { Etapes } from "@/components/video/Etapes";
+import { VideoThumb } from "@/components/video/VideoThumb";
 import { loadAnnales } from "@/lib/annalesCache";
 import { API_URL } from "@/lib/config";
 import { useTranslation } from "@/lib/i18n";
+import { CHAPTERS } from "@/lib/openCourses";
 import { colors, shadowSoft } from "@/lib/theme";
-import { CLE_QUALITE, type EtatTelechargement } from "@/lib/videoDownloads";
+import { useSession } from "@/lib/useSession";
+import { CLE_QUALITE, CLE_ROTATION, type EtatTelechargement } from "@/lib/videoDownloads";
 import { telechargements } from "@/lib/videoFs";
 import { lecteurHtml, lireMessageLecteur, scriptCommande, type Commande, type EtapeLecteur } from "@/lib/videoPlayer";
+import { avance, cadreCouche, dureeCourte, etatDe, lireRotation, margesCouche, placeDansSerie, type Rotation, type Suivi } from "@/lib/videoUi";
 import {
   aTelecharger,
   choisirQualite,
   consignesDe,
-  dureeTexte,
   etapePrete,
   fichiersEtape,
-  horloge,
+  lireListe,
   lireVideo,
   mo,
   poidsTotal,
+  pourSerie,
   QUALITES,
   titreDe,
   videoLocale,
+  VIDEOS_PATH,
   type ChoixQualite,
+  type ResumeVideo,
   type Video,
 } from "@/lib/videos";
 
@@ -66,13 +84,20 @@ function one(v: string | string[] | undefined): string {
 
 type Lecture = { etape: number; t: number; lecture: boolean; attente: boolean };
 
+const NOIR = "#0d0d0f";
+
 export default function VideoScreen() {
-  const id = one(useLocalSearchParams<{ id: string }>().id);
+  const params = useLocalSearchParams<{ id: string; auto?: string; plein?: string }>();
+  const id = one(params.id);
   const { locale } = useTranslation();
   const ar = locale === "ar";
+  const { user } = useSession();
+  const filiere = user?.bac_filiere === "C" || user?.bac_filiere === "D" ? user.bac_filiere : null;
   const insets = useSafeAreaInsets();
+  const { width: W, height: H } = useWindowDimensions();
   const t = telechargements();
   const Back = I18nManager.isRTL ? CaretRight : CaretLeft;
+  const Fleche = I18nManager.isRTL ? CaretLeft : CaretRight;
 
   const [video, setVideo] = useState<Video | null>(null);
   const [introuvable, setIntrouvable] = useState(false);
@@ -82,9 +107,15 @@ export default function VideoScreen() {
   const [pret, setPret] = useState(false);
   const [lecture, setLecture] = useState<Lecture>({ etape: 0, t: 0, lecture: false, attente: false });
   const [demande, setDemande] = useState(false);
+  const [lance, setLance] = useState(false);
+  const [fini, setFini] = useState(false);
+  const [suivi, setSuivi] = useState<Suivi | null>(null);
+  const [liste, setListe] = useState<ResumeVideo[]>([]);
+  const [plein, setPlein] = useState(one(params.plein) === "1");
+  const [rotation, setRotation] = useState<Rotation>(90);
   // Le type public du WebView ne déclare pas sa référence : on ne garde que ce qui sert.
   const web = useRef<{ injectJavaScript: (js: string) => void } | null>(null);
-  const position = useRef<{ etape: number; t: number } | null>(null);
+  const position = useRef<Suivi | null>(null);
   const derniereNote = useRef(0);
 
   // La vidéo : la copie du téléphone d'abord (sans réseau), puis le site.
@@ -92,7 +123,10 @@ export default function VideoScreen() {
     if (!t) return;
     let off = false;
     t.detailGarde(id).then((v) => !off && v && setVideo((cur) => cur ?? v));
-    t.position(id).then((p) => (position.current = p));
+    t.position(id).then((p) => {
+      position.current = p;
+      if (!off) setSuivi(p);
+    });
     loadAnnales<unknown>(`/api/videos/${id}`, (data) => {
       const v = lireVideo(data, API_URL);
       if (!off && v) setVideo(v);
@@ -102,10 +136,23 @@ export default function VideoScreen() {
     AsyncStorage.getItem(CLE_QUALITE).then((q) => {
       if (!off && (q === "auto" || QUALITES.includes(q as never))) setChoix(q as ChoixQualite);
     });
+    AsyncStorage.getItem(CLE_ROTATION).then((r) => !off && setRotation(lireRotation(r)));
     return () => {
       off = true;
     };
   }, [id, t]);
+
+  // La série du chapitre (place de la vidéo, la suivante) : même liste que la Bibliothèque.
+  useEffect(() => {
+    let off = false;
+    loadAnnales<unknown>(VIDEOS_PATH, (data) => {
+      if (!off) setListe(lireListe(data));
+    }).catch(() => undefined);
+    return () => {
+      off = true;
+    };
+  }, []);
+  const place = useMemo(() => placeDansSerie(pourSerie(liste, filiere), id), [liste, filiere, id]);
 
   // État des téléchargements, et page du lecteur écrite à côté des fichiers.
   useEffect(() => {
@@ -126,6 +173,7 @@ export default function VideoScreen() {
   const presents = dl?.presents ?? new Set<string>();
   const etapesPretes = video ? video.etapes.filter((e) => etapePrete(e, q, presents)).length : 0;
   const toutLa = !!video && etapesPretes === video.etapes.length;
+  const durees = useMemo(() => video?.etapes.map((e) => e.duree) ?? [], [video]);
 
   // Une nouvelle version arrivée du site : on garde le détail et on efface les fichiers devenus inutiles.
   const garde = useRef<string | null>(null);
@@ -139,7 +187,7 @@ export default function VideoScreen() {
   const envoyer = useCallback((c: Commande) => web.current?.injectJavaScript(scriptCommande(c)), []);
 
   // La liste des étapes pour la page : chaque fichier déjà là, ou null (la page attend).
-  const liste: EtapeLecteur[] = useMemo(() => {
+  const etapesLecteur: EtapeLecteur[] = useMemo(() => {
     if (!video) return [];
     return video.etapes.map((e) => {
       const v = videoLocale(e, q, presents);
@@ -154,14 +202,29 @@ export default function VideoScreen() {
   }, [video, q, [...presents].join(",")]);
 
   useEffect(() => {
-    if (pret && liste.length) envoyer({ cmd: "liste", etapes: liste });
-  }, [pret, liste, envoyer]);
+    if (pret && etapesLecteur.length) envoyer({ cmd: "liste", etapes: etapesLecteur });
+  }, [pret, etapesLecteur, envoyer]);
+
+  // Plein écran : la page couche l'image (et la remet droite en sortant).
+  useEffect(() => {
+    if (pret) envoyer({ cmd: "tourner", rotation: plein ? rotation : 0 });
+  }, [pret, plein, rotation, envoyer]);
+
+  // Retour Android : sort d'abord du plein écran.
+  useEffect(() => {
+    if (!plein) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setPlein(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [plein]);
 
   // Page prête : on se place à l'étape où l'élève s'était arrêté, sans lancer.
-  const place = useRef(false);
+  const place0 = useRef(false);
   useEffect(() => {
-    if (!pret || !video || place.current) return;
-    place.current = true;
+    if (!pret || !video || place0.current) return;
+    place0.current = true;
     const p = position.current;
     const etape = p && p.etape < video.etapes.length ? p.etape : 0;
     setLecture((l) => ({ ...l, etape, t: p?.t ?? 0 }));
@@ -176,14 +239,28 @@ export default function VideoScreen() {
 
   function regarder() {
     if (!video) return;
+    setLance(true);
+    setFini(false);
     telecharger(lecture.etape);
     envoyer(lecture.attente || lecture.t > 0 ? { cmd: "jouer" } : { cmd: "aller", etape: lecture.etape, t: lecture.t, jouer: true });
   }
 
-  function allerA(etape: number) {
+  // Vidéo suivante lancée depuis la fin de la précédente : elle démarre seule, dans le même mode.
+  const auto = useRef(one(params.auto) === "1");
+  useEffect(() => {
+    if (auto.current && pret && video && place0.current) {
+      auto.current = false;
+      regarder();
+    }
+  });
+
+  function allerA(etape: number, temps = 0, jouer = true) {
     if (!video) return;
+    setLance(true);
+    setFini(false);
     telecharger(etape);
-    envoyer({ cmd: "aller", etape, t: 0, jouer: true });
+    setLecture((l) => ({ ...l, etape, t: temps }));
+    envoyer({ cmd: "aller", etape, t: temps, jouer });
   }
 
   function onMessage(e: WebViewMessageEvent) {
@@ -192,13 +269,18 @@ export default function VideoScreen() {
     if (m.type === "pret") setPret(true);
     else if (m.type === "etat") {
       setLecture({ etape: m.etape, t: m.t, lecture: m.lecture, attente: m.attente });
+      if (m.lecture) setLance(true);
       const maintenant = Date.now();
       if (t && m.etape >= 0 && maintenant - derniereNote.current > 4000) {
         derniereNote.current = maintenant;
-        void t.noterPosition(id, m.etape, m.t);
+        void t.noterPosition(id, m.etape, m.t, { avance: avance(durees, m.etape, m.t), vue: position.current?.vue });
       }
     } else if (m.type === "fin") {
-      if (t) void t.noterPosition(id, 0, 0);
+      setFini(true);
+      const vue: Suivi = { etape: 0, t: 0, avance: 1, vue: true };
+      position.current = vue;
+      setSuivi(vue);
+      if (t) void t.noterPosition(id, 0, 0, { avance: 1, vue: true });
     } else if (m.type === "erreur" && video && t) {
       // Fichier illisible : on le retire, il se retéléchargera.
       const fichiers = fichiersEtape(video, m.etape, q);
@@ -209,6 +291,12 @@ export default function VideoScreen() {
   async function changerQualite(c: ChoixQualite) {
     setChoix(c);
     await AsyncStorage.setItem(CLE_QUALITE, c).catch(() => undefined);
+  }
+
+  function tourner() {
+    const r: Rotation = rotation === 90 ? -90 : 90;
+    setRotation(r);
+    void AsyncStorage.setItem(CLE_ROTATION, String(r)).catch(() => undefined);
   }
 
   function retirer() {
@@ -233,26 +321,53 @@ export default function VideoScreen() {
     );
   }
 
+  function ouvrir(autre: string, lancer: boolean) {
+    router.replace({ pathname: "/video/[id]", params: { id: autre, ...(lancer ? { auto: "1" } : {}), ...(lancer && plein ? { plein: "1" } : {}) } });
+  }
+
+  function retour() {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/library");
+  }
+
   const titre = video ? titreDe(video, ar) : "";
   const consignes = video ? consignesDe(video, ar) : null;
-  const etapeCourante = video?.etapes[lecture.etape];
   const enCours = dl?.enCours;
+  const chapitre = video ? (CHAPTERS.find((c) => c.id === video.chapitre)?.label[locale] ?? "") : "";
+  const rangTexte = place ? (ar ? `الفيديو ${place.rang} من ${place.total}` : `Vidéo ${place.rang} sur ${place.total}`) : "";
+  const vue = etatDe(suivi) === "vue";
+  const reprise = !!suivi && (suivi.t > 0 || suivi.etape > 0) && etapesPretes > 0;
+  const affiche = !lance && !reprise;
+  const preparation = demande && etapesPretes === 0 ? (enCours ? enCours.fait / Math.max(1, enCours.total) : 0) : null;
+  const hauteurLecteur = Math.round((W * 9) / 16);
+  const suivante = place?.suivante ?? null;
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background, paddingTop: insets.top }}>
-      <View className="flex-row items-center gap-2 px-3 pb-2 pt-1">
+    <View style={{ flex: 1, backgroundColor: NOIR }}>
+      <Stack.Screen options={{ gestureEnabled: !plein }} />
+      <StatusBar style="light" hidden={plein} animated />
+
+      {/* En-tête sombre */}
+      <View className="flex-row items-center gap-3 px-3 pb-3" style={{ paddingTop: insets.top + 6 }}>
         <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/library"))}
+          onPress={retour}
           accessibilityRole="button"
           accessibilityLabel={ar ? "رجوع" : "Retour"}
-          className="h-11 w-11 items-center justify-center rounded-full bg-white/90 active:scale-[0.95]"
-          style={shadowSoft}
+          className="h-10 w-10 items-center justify-center rounded-full active:scale-[0.94]"
+          style={{ backgroundColor: "rgba(255,255,255,0.1)" }}
         >
-          <Back size={20} weight="bold" color={colors.ink} />
+          <Back size={19} weight="bold" color="#fff" />
         </Pressable>
-        <Text numberOfLines={2} className="min-w-0 flex-1 px-1 text-[15px] font-bold text-ink">
-          {titre || (ar ? "فيديو" : "Vidéo")}
-        </Text>
+        <View className="min-w-0 flex-1">
+          {chapitre ? (
+            <Text numberOfLines={1} className="text-[11px] font-bold uppercase tracking-wide" style={{ color: "rgba(255,255,255,0.55)" }}>
+              {[chapitre, rangTexte].filter(Boolean).join(" · ")}
+            </Text>
+          ) : null}
+          <Text numberOfLines={1} className="text-[15px] font-bold" style={{ color: "#fff" }}>
+            {titre || (ar ? "فيديو" : "Vidéo")}
+          </Text>
+        </View>
       </View>
 
       {!t ? (
@@ -262,22 +377,19 @@ export default function VideoScreen() {
           <Message texte={ar ? "تعذّر تحميل هذا الفيديو. تحقق من الاتصال ثم أعد المحاولة." : "Cette vidéo ne se charge pas. Vérifie ta connexion, puis réessaie."} />
         ) : (
           <View className="flex-1 items-center justify-center">
-            <ActivityIndicator color={colors.brand} />
+            <ActivityIndicator color="#fff" />
           </View>
         )
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
-          {consignes ? (
-            <View className="px-4 pb-3">
-              <Surface className="p-4">
-                <Text className="text-[11px] font-bold uppercase tracking-wide text-muted">{ar ? "التعليمات" : "Consignes"}</Text>
-                <Text className="mt-1.5 text-[14px] leading-[21px] text-ink">{consignes}</Text>
-              </Surface>
-            </View>
-          ) : null}
-
-          {/* Lecteur 16:9 */}
-          <View style={{ width: "100%", aspectRatio: 16 / 9, backgroundColor: "#000" }}>
+        <>
+          {/* Lecteur : 16:9 sous l'en-tête, ou tout l'écran, couché */}
+          <View
+            style={
+              plein
+                ? { position: "absolute", top: 0, left: 0, width: W, height: H, zIndex: 50, elevation: 50, backgroundColor: "#000" }
+                : { width: W, height: hauteurLecteur, backgroundColor: "#000" }
+            }
+          >
             {lecteur ? (
               <WebView
                 {...({ ref: web } as object)}
@@ -298,68 +410,135 @@ export default function VideoScreen() {
                 style={{ flex: 1, backgroundColor: "#000" }}
               />
             ) : null}
-            {etapesPretes === 0 && !lecture.lecture ? (
-              <Pressable onPress={regarder} className="absolute inset-0 items-center justify-center" accessibilityRole="button" accessibilityLabel={ar ? "مشاهدة" : "Regarder"}>
-                <View className="flex-row items-center gap-2 rounded-full px-5 py-3" style={{ backgroundColor: colors.brand }}>
-                  {demande && enCours ? <ActivityIndicator size="small" color="#fff" /> : <Play size={18} weight="fill" color="#fff" />}
-                  <Text className="text-[15px] font-bold" style={{ color: "#fff" }}>
-                    {demande ? (ar ? "جارٍ التنزيل…" : "Téléchargement…") : ar ? "مشاهدة" : "Regarder"}
-                  </Text>
-                </View>
-              </Pressable>
-            ) : null}
-          </View>
-
-          {/* Commandes */}
-          <View className="flex-row items-center gap-2 px-4 pt-3">
-            <RondBouton label={ar ? "المرحلة السابقة" : "Étape précédente"} onPress={() => allerA(Math.max(0, lecture.etape - 1))} disabled={lecture.etape === 0}>
-              {I18nManager.isRTL ? <SkipForward size={18} weight="fill" color={colors.ink} /> : <SkipBack size={18} weight="fill" color={colors.ink} />}
-            </RondBouton>
-            <RondBouton
-              plein
-              label={lecture.lecture ? (ar ? "إيقاف مؤقت" : "Pause") : ar ? "تشغيل" : "Lecture"}
-              onPress={() => (lecture.lecture ? envoyer({ cmd: "pause" }) : regarder())}
-            >
-              {lecture.lecture ? <Pause size={20} weight="fill" color="#fff" /> : <Play size={20} weight="fill" color="#fff" />}
-            </RondBouton>
-            <RondBouton
-              label={ar ? "المرحلة التالية" : "Étape suivante"}
-              onPress={() => allerA(Math.min(video.etapes.length - 1, lecture.etape + 1))}
-              disabled={lecture.etape >= video.etapes.length - 1}
-            >
-              {I18nManager.isRTL ? <SkipBack size={18} weight="fill" color={colors.ink} /> : <SkipForward size={18} weight="fill" color={colors.ink} />}
-            </RondBouton>
-            <View className="min-w-0 flex-1 ps-1">
-              <Text numberOfLines={1} className="text-[13px] font-bold text-ink">
-                {ar ? `المرحلة ${lecture.etape + 1}/${video.etapes.length}` : `Étape ${lecture.etape + 1}/${video.etapes.length}`}
-                {etapeCourante ? ` · ${horloge(lecture.t)} / ${horloge(etapeCourante.duree)}` : ""}
-              </Text>
-              {lecture.attente ? (
-                <Text numberOfLines={1} className="text-xs text-muted">
-                  {ar ? "في انتظار التنزيل…" : "En attente du téléchargement…"}
-                </Text>
-              ) : etapeCourante ? (
-                <Text numberOfLines={1} className="text-xs text-muted">
-                  {etapeCourante.titre}
-                </Text>
-              ) : null}
+            <View pointerEvents="box-none" style={plein ? cadreCouche(W, H, rotation) : StyleSheet.absoluteFill}>
+              <Commandes
+                plein={plein}
+                marges={margesCouche(insets, rotation)}
+                etapes={video.etapes.map((e) => ({ titre: e.titre, duree: e.duree }))}
+                etape={lecture.etape}
+                t={lecture.t}
+                lecture={lecture.lecture}
+                attente={lecture.attente}
+                commence={!affiche}
+                fini={fini}
+                titre={titre}
+                sousTitre={[chapitre, rangTexte].filter(Boolean).join(" · ")}
+                preparation={preparation}
+                suivante={suivante ? titreDe(suivante, ar) : null}
+                ar={ar}
+                onJouer={regarder}
+                onPause={() => envoyer({ cmd: "pause" })}
+                onAller={(k, temps) => allerA(k, temps, lecture.lecture || k !== lecture.etape)}
+                onPlein={() => setPlein(true)}
+                onQuitter={() => setPlein(false)}
+                onTourner={tourner}
+                onSuivante={() => suivante && ouvrir(suivante.id, true)}
+                onRevoir={() => allerA(0, 0, true)}
+              />
             </View>
           </View>
 
-          {/* Téléchargement */}
-          <View className="px-4 pt-4">
-            <Surface className="gap-3 p-4">
-              <View className="flex-row items-center gap-2">
-                {toutLa ? <CheckCircle size={20} weight="fill" color={colors.brand2} /> : <CloudArrowDown size={20} weight="duotone" color={colors.brand} />}
-                <Text className="min-w-0 flex-1 text-[13px] font-semibold text-ink">
-                  {toutLa
-                    ? ar
-                      ? `على الهاتف · تُشاهد دون اتصال · ${mo(t.octetsGardes(video), true)}`
-                      : `Sur le téléphone · se regarde sans connexion · ${mo(t.octetsGardes(video))}`
-                    : ar
-                      ? `${etapesPretes}/${video.etapes.length} مراحل على الهاتف · ${mo(poidsTotal(video, q), true)} في ${q}`
-                      : `${etapesPretes}/${video.etapes.length} étapes sur le téléphone · ${mo(poidsTotal(video, q))} en ${q}`}
-                </Text>
+          {/* Feuille claire */}
+          <ScrollView
+            style={{ flex: 1, backgroundColor: colors.background, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}
+            contentContainerStyle={{ paddingTop: 20, paddingHorizontal: 16, paddingBottom: insets.bottom + 32 }}
+          >
+            {/* Titre */}
+            <View className="px-1">
+              <View className="flex-row flex-wrap items-center gap-2">
+                {chapitre ? (
+                  <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
+                    <Text className="text-[12px] font-bold" style={{ color: colors.brand }}>
+                      {chapitre}
+                    </Text>
+                  </View>
+                ) : null}
+                {rangTexte ? <Text className="text-[12px] font-semibold text-muted">{rangTexte}</Text> : null}
+              </View>
+              <Text className="mt-2 text-[24px] font-extrabold leading-[30px] text-ink">{titre}</Text>
+              <View className="mt-2 flex-row flex-wrap items-center gap-x-4 gap-y-1">
+                <Info icone={<Clock size={15} weight="bold" color={colors.muted} />} texte={dureeCourte(video.duree, ar)} />
+                <Info icone={<ListNumbers size={15} weight="bold" color={colors.muted} />} texte={ar ? `${video.etapes.length} مراحل` : `${video.etapes.length} étapes`} />
+                {vue ? <Info icone={<CheckCircle size={15} weight="fill" color={colors.brand2} />} texte={ar ? "شوهد" : "Vue"} couleur={colors.brand2} /> : null}
+                {toutLa ? <Info icone={<DownloadSimple size={15} weight="bold" color={colors.brand2} />} texte={ar ? "دون اتصال" : "Hors ligne"} couleur={colors.brand2} /> : null}
+              </View>
+            </View>
+
+            {/* Consignes */}
+            {consignes ? (
+              <Surface className="mt-5 flex-row gap-3 p-4">
+                <View className="h-10 w-10 items-center justify-center rounded-2xl" style={{ backgroundColor: "rgba(255,210,63,0.28)" }}>
+                  <Lightbulb size={21} weight="duotone" color="#a16207" />
+                </View>
+                <View className="min-w-0 flex-1">
+                  <Text className="text-[11px] font-bold uppercase tracking-wide text-muted">{ar ? "التعليمات" : "Consignes"}</Text>
+                  <Text className="mt-1 text-[14px] leading-[21px] text-ink">{consignes}</Text>
+                </View>
+              </Surface>
+            ) : null}
+
+            {/* Étapes */}
+            <Titre texte={ar ? "المراحل" : "Étapes"} aside={dureeCourte(video.duree, ar)} />
+            <Etapes
+              etapes={video.etapes.map((e, i) => ({
+                titre: e.titre,
+                duree: e.duree,
+                prete: etapePrete(e, q, presents),
+                charge: !!enCours && fichiersEtape(video, i, q).some((f) => f.sha256 === enCours.sha256),
+              }))}
+              etape={lecture.etape}
+              t={lecture.t}
+              vue={vue}
+              onAller={(k) => allerA(k)}
+              ar={ar}
+            />
+
+            {/* Vidéo suivante de la série */}
+            {suivante && place ? (
+              <>
+                <Titre texte={ar ? "التالي" : "À suivre"} />
+                <Pressable onPress={() => ouvrir(suivante.id, false)} accessibilityRole="button" className="active:scale-[0.98]">
+                  <Surface className="flex-row items-center gap-3 p-2.5">
+                    <VideoThumb rang={place.rang + 1} duree={suivante.duree} largeur={112} ar={ar} />
+                    <View className="min-w-0 flex-1">
+                      <Text className="text-[11px] font-bold uppercase tracking-wide text-muted">{ar ? `الفيديو ${place.rang + 1}` : `Vidéo ${place.rang + 1}`}</Text>
+                      <Text numberOfLines={2} className="text-[14px] font-bold leading-[19px] text-ink">
+                        {titreDe(suivante, ar)}
+                      </Text>
+                    </View>
+                    <Fleche size={16} weight="bold" color={colors.muted} />
+                  </Surface>
+                </Pressable>
+              </>
+            ) : null}
+
+            {/* Hors ligne */}
+            <Titre texte={ar ? "دون اتصال" : "Hors ligne"} />
+            <Surface className="gap-3.5 p-4">
+              <View className="flex-row items-center gap-3">
+                <View className="h-10 w-10 items-center justify-center rounded-2xl" style={{ backgroundColor: toutLa ? "rgba(21,127,59,0.12)" : "rgba(194,65,12,0.1)" }}>
+                  {toutLa ? <CheckCircle size={21} weight="fill" color={colors.brand2} /> : <CloudArrowDown size={21} weight="duotone" color={colors.brand} />}
+                </View>
+                <View className="min-w-0 flex-1">
+                  <Text className="text-[14px] font-bold text-ink">
+                    {toutLa
+                      ? ar
+                        ? "على الهاتف"
+                        : "Sur le téléphone"
+                      : ar
+                        ? `${etapesPretes} من ${video.etapes.length} مراحل على الهاتف`
+                        : `${etapesPretes} étape${etapesPretes > 1 ? "s" : ""} sur ${video.etapes.length} sur le téléphone`}
+                  </Text>
+                  <Text className="text-[12px] text-muted">
+                    {toutLa
+                      ? ar
+                        ? `تُشاهد دون اتصال · ${mo(t.octetsGardes(video), true)}`
+                        : `Se regarde sans connexion · ${mo(t.octetsGardes(video))}`
+                      : ar
+                        ? `${mo(poidsTotal(video, q), true)} في ${q}`
+                        : `${mo(poidsTotal(video, q))} en ${q}`}
+                  </Text>
+                </View>
               </View>
               {enCours && demande ? (
                 <View className="h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: colors.field }}>
@@ -372,25 +551,31 @@ export default function VideoScreen() {
                   <Text className="text-[13px] font-semibold text-ink">{ar ? "لا اتصال · إعادة المحاولة" : "Pas de connexion · Réessayer"}</Text>
                 </Pressable>
               ) : null}
-              <View className="flex-row flex-wrap items-center gap-2">
-                {(["auto", ...video.qualites] as ChoixQualite[]).map((c) => (
-                  <Pressable
-                    key={c}
-                    onPress={() => void changerQualite(c)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: choix === c }}
-                    className="rounded-full px-3 py-1.5 active:scale-[0.96]"
-                    style={{ backgroundColor: choix === c ? colors.ink : "rgba(255,255,255,0.9)", borderWidth: 1, borderColor: choix === c ? colors.ink : colors.line }}
-                  >
-                    <Text className="text-[12px] font-semibold" style={{ color: choix === c ? "#fff" : colors.ink }}>
-                      {c === "auto" ? (ar ? `تلقائي (${q})` : `Auto (${q})`) : c}
-                    </Text>
-                  </Pressable>
-                ))}
+
+              {/* Taille, comme les onglets de la Bibliothèque */}
+              <View className="flex-row gap-1 rounded-[18px] p-1" style={{ backgroundColor: colors.field }}>
+                {(["auto", ...video.qualites] as ChoixQualite[]).map((c) => {
+                  const actif = choix === c;
+                  return (
+                    <Pressable
+                      key={c}
+                      onPress={() => void changerQualite(c)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: actif }}
+                      className="flex-1 items-center rounded-[14px] px-1 py-2 active:scale-[0.97]"
+                      style={actif ? { backgroundColor: "#fff", ...shadowSoft } : undefined}
+                    >
+                      <Text numberOfLines={1} className="text-[12px] font-bold" style={{ color: actif ? colors.ink : colors.muted }}>
+                        {c === "auto" ? (ar ? `تلقائي · ${q}` : `Auto · ${q}`) : c}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
+
               <View className="flex-row flex-wrap gap-2">
                 {!toutLa ? (
-                  <Pressable onPress={() => telecharger(lecture.etape)} className="flex-row items-center gap-1.5 rounded-full px-4 py-2 active:scale-[0.97]" style={{ backgroundColor: colors.ink }}>
+                  <Pressable onPress={() => telecharger(lecture.etape)} className="flex-row items-center gap-1.5 rounded-full px-4 py-2.5 active:scale-[0.97]" style={{ backgroundColor: colors.ink }}>
                     <DownloadSimple size={15} weight="bold" color="#fff" />
                     <Text className="text-[13px] font-semibold" style={{ color: "#fff" }}>
                       {ar ? "تنزيل للمشاهدة لاحقاً" : "Télécharger pour plus tard"}
@@ -398,7 +583,7 @@ export default function VideoScreen() {
                   </Pressable>
                 ) : null}
                 {etapesPretes > 0 ? (
-                  <Pressable onPress={retirer} className="flex-row items-center gap-1.5 rounded-full px-4 py-2 active:scale-[0.97]" style={{ backgroundColor: colors.field }}>
+                  <Pressable onPress={retirer} className="flex-row items-center gap-1.5 rounded-full px-4 py-2.5 active:scale-[0.97]" style={{ backgroundColor: colors.field }}>
                     <Trash size={15} weight="bold" color={colors.rose} />
                     <Text className="text-[13px] font-semibold" style={{ color: colors.rose }}>
                       {ar ? "حذف من الهاتف" : "Retirer du téléphone"}
@@ -406,68 +591,43 @@ export default function VideoScreen() {
                   </Pressable>
                 ) : null}
               </View>
-              {Platform.OS === "ios" ? (
-                <Text className="text-[11px] leading-4 text-muted">
-                  {ar ? "لا صوت؟ أوقف الوضع الصامت في الهاتف." : "Pas de son ? Enlève le mode silencieux du téléphone."}
-                </Text>
-              ) : null}
             </Surface>
-          </View>
 
-          {/* Étapes */}
-          <View className="gap-2 px-4 pt-4">
-            {video.etapes.map((e, i) => {
-              const ok = etapePrete(e, q, presents);
-              const charge = enCours && fichiersEtape(video, i, q).some((f) => f.sha256 === enCours.sha256);
-              const actuelle = i === lecture.etape;
-              return (
-                <Pressable key={e.numero} onPress={() => allerA(i)} accessibilityRole="button" className="active:scale-[0.99]">
-                  <Surface className="flex-row items-center gap-3 px-4 py-3" style={actuelle ? { borderWidth: 1.5, borderColor: colors.brand } : undefined}>
-                    <Text className="w-6 text-center text-[13px] font-bold" style={{ color: actuelle ? colors.brand : colors.muted, fontVariant: ["tabular-nums"] }}>
-                      {i + 1}
-                    </Text>
-                    <View className="min-w-0 flex-1">
-                      <Text numberOfLines={2} className="text-[14px] font-semibold text-ink">
-                        {e.titre}
-                      </Text>
-                      <Text className="text-xs text-muted">{dureeTexte(e.duree, ar)}</Text>
-                    </View>
-                    {ok ? (
-                      <CheckCircle size={18} weight="fill" color={colors.brand2} />
-                    ) : charge ? (
-                      <ActivityIndicator size="small" color={colors.brand} />
-                    ) : (
-                      <CloudArrowDown size={18} weight="regular" color={colors.muted} />
-                    )}
-                  </Surface>
-                </Pressable>
-              );
-            })}
-          </View>
-        </ScrollView>
+            {Platform.OS === "ios" ? (
+              <Text className="mt-4 px-2 text-center text-[11px] leading-4 text-muted">
+                {ar ? "لا صوت؟ أوقف الوضع الصامت في الهاتف." : "Pas de son ? Enlève le mode silencieux du téléphone."}
+              </Text>
+            ) : null}
+          </ScrollView>
+        </>
       )}
     </View>
   );
 }
 
-function RondBouton({ children, onPress, label, plein, disabled }: { children: React.ReactNode; onPress: () => void; label: string; plein?: boolean; disabled?: boolean }) {
+function Titre({ texte, aside }: { texte: string; aside?: string }) {
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      className="h-11 w-11 items-center justify-center rounded-full active:scale-[0.94]"
-      style={[{ backgroundColor: plein ? colors.brand : "rgba(255,255,255,0.95)", opacity: disabled ? 0.4 : 1 }, plein ? undefined : shadowSoft]}
-    >
-      {children}
-    </Pressable>
+    <View className="mb-2 mt-6 flex-row items-end px-1">
+      <Text className="flex-1 text-[17px] font-extrabold text-ink">{texte}</Text>
+      {aside ? <Text className="text-[12px] font-semibold text-muted">{aside}</Text> : null}
+    </View>
+  );
+}
+
+function Info({ icone, texte, couleur }: { icone: ReactNode; texte: string; couleur?: string }) {
+  return (
+    <View className="flex-row items-center gap-1.5">
+      {icone}
+      <Text className="text-[13px] font-semibold" style={{ color: couleur ?? colors.muted }}>
+        {texte}
+      </Text>
+    </View>
   );
 }
 
 function Message({ texte }: { texte: string }) {
   return (
-    <View className="flex-1 justify-center px-5">
+    <View className="flex-1 justify-center px-5" style={{ backgroundColor: colors.background, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
       <Surface className="items-center gap-3 p-5">
         <WarningCircle size={30} weight="duotone" color={colors.brand} />
         <Text className="text-center text-[14px] leading-5 text-ink">{texte}</Text>
