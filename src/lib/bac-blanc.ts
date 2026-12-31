@@ -131,6 +131,21 @@ export function hasBetaAccess(
 }
 
 /**
+ * Élève sans compte (appli ouverte sans connexion) : le bac blanc lui est
+ * ouvert seulement quand la bêta l'est à tous. Sa progression reste sur son
+ * téléphone, reprise sur le compte à l'inscription.
+ */
+export function accesInvite(env: Record<string, string | undefined> = process.env): boolean {
+  return betaMode(env) === "on";
+}
+
+/** Série envoyée par l'appli sans compte (?filiere=C), sinon null (toutes les séries). */
+export function filiereInvite(v: string | null | undefined): Filiere | null {
+  const f = String(v ?? "").trim().toUpperCase();
+  return f === "C" || f === "D" ? f : null;
+}
+
+/**
  * Questions montrées aux élèves quand la bêta est ouverte à tous : seulement
  * les relues, sauf si BAC_BLANC_RELUS_SEULEMENT=non. En mode admin, tout est
  * montré pour pouvoir essayer.
