@@ -45,6 +45,8 @@ type Champs = {
   ordre: string;
   consignes: string;
   consignes_ar: string;
+  /** Vidéo d'essai (gratuite sans abonnement). Absent : choix déjà fait gardé. */
+  essai?: boolean;
 };
 
 const CHAMPS_VIDES: Champs = { titre: "", titre_ar: "", matiere: "maths", chapitre: "", serie: "CD", ordre: "1", consignes: "", consignes_ar: "" };
@@ -224,6 +226,7 @@ function champsDepuis(v: VideoEntree): Champs {
     ordre: String(v.ordre),
     consignes: v.consignes ?? "",
     consignes_ar: v.consignes_ar ?? "",
+    essai: v.essai === true,
   };
 }
 
@@ -434,6 +437,13 @@ function Formulaire({
         <label className="space-y-1">
           <span className={etiquette}>Place dans le chapitre (1 = en premier)</span>
           <input className={champ} inputMode="numeric" value={c.ordre} onChange={(e) => set("ordre", e.target.value)} />
+        </label>
+        <label className="flex items-start gap-2 sm:col-span-2">
+          <input type="checkbox" className="mt-1" checked={c.essai === true} onChange={(e) => setC((x) => ({ ...x, essai: e.target.checked }))} />
+          <span className="text-sm text-slate-700">
+            Vidéo d&apos;essai, gratuite sans abonnement. Si aucune vidéo du chapitre n&apos;est cochée, la première du chapitre (pour C et pour D)
+            est gratuite.
+          </span>
         </label>
         <label className="space-y-1 sm:col-span-2">
           <span className={etiquette}>Consignes pour l&apos;élève (affichées au-dessus de la vidéo)</span>
@@ -737,6 +747,7 @@ export function VideosAdmin() {
                   <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${v.etat === "publie" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>
                     {v.etat === "publie" ? "Publiée" : "Brouillon"}
                   </span>
+                  {v.essai === true && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800">Essai</span>}
                 </div>
                 <p className="mt-1 text-sm text-slate-600">
                   {libChapitre(v.chapitre)} · place {v.ordre} · série {v.serie === "CD" ? "C et D" : v.serie} · {s.etapes.length} étapes,{" "}
