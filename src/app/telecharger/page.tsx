@@ -4,7 +4,7 @@
  */
 import type { Metadata } from "next";
 
-import { apkDisponible, lienIos } from "@/lib/appli-telechargement";
+import { apkDisponible, cheminApk32, lienIos } from "@/lib/appli-telechargement";
 import { whatsappContactUrl } from "@/lib/contact";
 
 export const metadata: Metadata = {
@@ -20,6 +20,7 @@ function mo(octets: number): string {
 
 export default async function TelechargerPage() {
   const apk = await apkDisponible();
+  const apk32 = await apkDisponible(cheminApk32());
   const ios = lienIos();
   const aide = whatsappContactUrl("Bonjour, j'ai besoin d'aide pour installer l'appli BacUp.");
   const carte = "rounded-3xl border border-[var(--line)] bg-white p-5 shadow-sm";
@@ -55,6 +56,20 @@ export default async function TelechargerPage() {
                 <li>إذا طلب أندرويد ذلك، اسمح بالتثبيت من المتصفح ثم اضغط «تثبيت».</li>
                 <li>إذا كان BacUp مثبتًا من Google Play، احذفه أولًا.</li>
               </ol>
+              {apk32 ? (
+                <p className="mt-4 text-sm leading-6 text-muted">
+                  Téléphone ancien, et l&apos;appli ne s&apos;installe pas ?{" "}
+                  <a href="/telecharger/bacup-32.apk" download="bacup-32.apk" className="font-semibold text-[#16a34a] underline">
+                    Prends cette version ({mo(apk32.octets)})
+                  </a>
+                  <span lang="ar" dir="rtl" className="mt-1 block">
+                    هاتف قديم ولم يُثبَّت التطبيق؟{" "}
+                    <a href="/telecharger/bacup-32.apk" download="bacup-32.apk" className="font-semibold text-[#16a34a] underline">
+                      نزّل هذه النسخة
+                    </a>
+                  </span>
+                </p>
+              ) : null}
             </>
           ) : (
             <p className="mt-2 text-sm leading-6 text-muted">Le fichier pour Android arrive très bientôt.</p>

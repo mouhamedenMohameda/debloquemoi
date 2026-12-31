@@ -4,6 +4,8 @@
  *
  * L'APK est un fichier posé sur le serveur (pas dans git : il pèse des dizaines
  * de Mo) : APK_FICHIER, sinon /opt/debloquemoi-data/appli/bacup.apk.
+ * Pour les anciens téléphones (32 bits), un second fichier facultatif :
+ * APK_FICHIER_32, sinon /opt/debloquemoi-data/appli/bacup-32.apk.
  */
 import "server-only";
 
@@ -14,6 +16,10 @@ export const LIEN_IOS_DEFAUT = "https://apps.apple.com/app/id6847114792";
 
 export function cheminApk(env: Record<string, string | undefined> = process.env): string {
   return env.APK_FICHIER?.trim() || "/opt/debloquemoi-data/appli/bacup.apk";
+}
+
+export function cheminApk32(env: Record<string, string | undefined> = process.env): string {
+  return env.APK_FICHIER_32?.trim() || "/opt/debloquemoi-data/appli/bacup-32.apk";
 }
 
 export function lienIos(env: Record<string, string | undefined> = process.env): string {
