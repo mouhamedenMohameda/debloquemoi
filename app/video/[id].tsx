@@ -348,7 +348,8 @@ export default function VideoScreen() {
   const titre = video ? titreDe(video, ar) : "";
   const consignes = video ? consignesDe(video, ar) : null;
   // Vidéo payante : abonnement en cours et vérifié en ligne il y a moins de 7 jours (lib/videoAcces.ts).
-  const verrou: "ok" | "abonnement" | "verifier" | "refus" = video ? acces(video.gratuite, abo.etat, abo.maintenant) : refus && !video ? "refus" : "ok";
+  // Un refus du site passe avant une copie gardée sur le téléphone (gardée quand toutes les vidéos étaient ouvertes).
+  const verrou: "ok" | "abonnement" | "verifier" | "refus" = refus ? "refus" : video ? acces(video.gratuite, abo.etat, abo.maintenant) : "ok";
   const enCours = dl?.enCours;
   const chapitre = video ? (CHAPTERS.find((c) => c.id === video.chapitre)?.label[locale] ?? "") : "";
   const rangTexte = place ? (ar ? `الفيديو ${place.rang} من ${place.total}` : `Vidéo ${place.rang} sur ${place.total}`) : "";
