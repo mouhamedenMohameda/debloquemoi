@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 
 import type { AdminUserSummary } from "@/lib/auth-api";
 import { grantDmCreditsAction, grantWalletAction, resetUserPasswordAction } from "../actions";
+import { AbonnementPanel } from "./AbonnementPanel";
 import { CredentialsBox } from "./CredentialsBox";
 
 function fmtMRU(value: number): string {
@@ -106,6 +107,9 @@ export function UserRow({ user }: { user: AdminUserSummary }) {
             <span>ID #{user.id}</span>
             {user.whatsapp_phone && <span className="font-mono">{user.whatsapp_phone}</span>}
             {user.must_change_password && <span className="text-amber-600">mdp temporaire</span>}
+            {user.video_sub_active && (
+              <span className="font-semibold text-violet-700">Abonné vidéos jusqu&apos;au {fmtDate(user.video_sub_until)}</span>
+            )}
             <span>Inscrit : {fmtDate(user.created_at)}</span>
             {user.credits_expire_at && (
               <span>Expire : {fmtDate(user.credits_expire_at)}</span>
@@ -131,6 +135,7 @@ export function UserRow({ user }: { user: AdminUserSummary }) {
 
       {open && (
         <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+          <AbonnementPanel userId={user.id} label={user.whatsapp_phone ?? user.email} />
           <div className="flex items-end gap-2">
             <label className="block flex-1">
               <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/admin", label: "Recharges", exact: true },
   { href: "/admin/users", label: "Utilisateurs" },
+  { href: "/admin/abonnes", label: "Abonnés vidéos" },
   { href: "/admin/qcm", label: "QCM bac blanc" },
   { href: "/admin/chapitres", label: "Chapitres" },
   { href: "/admin/savoir-faire", label: "Savoir-faire" },

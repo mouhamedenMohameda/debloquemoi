@@ -488,6 +488,9 @@ export type AdminUserSummary = {
   dm_credits?: number;
   whatsapp_phone?: string;
   must_change_password?: boolean;
+  /** Abonnement vidéos : date de fin (ISO), null = jamais abonné. */
+  video_sub_until?: string | null;
+  video_sub_active?: boolean;
 };
 
 export type TempPasswordResult = {
@@ -704,3 +707,82 @@ export async function bacupSessionCheck(userId: number, sid: string | null): Pro
   });
   return jsonOrThrow<BacupSessionCheck>(res);
 }
+
+// ─── Abonnement vidéos et téléphone lié (admin) ──────────────────────────────
+
+export type VideoSubEvent = {
+  id: number;
+  kind: "activate" | "stop";
+  days: number;
+  amount_mru: number | null;
+  payment_ref: string | null;
+  until_after: string | null;
+  note: string | null;
+  created_at: string | null;
+};
+
+export type VideoSubDetail = {
+  user_id: number;
+  video_sub_until: string | null;
+  video_sub_active: boolean;
+  price_per_month_mru: number;
+  days_per_month: number;
+  events: VideoSubEvent[];
+};
+
+export type DeviceState = {
+  user_id: number;
+  device_bound: boolean;
+  /** Fin de l'identifiant du téléphone lié, pour le reconnaître. */
+  device_hint: string | null;
+  device_bound_at: string | null;
+  device_changes: number;
+  app_last_seen_at: string | null;
+  open_sessions: { app: number; web: number };
+  /** Verrou SESSION_UNIQUE allumé sur auth-api. */
+  session_unique: boolean;
+};
+
+export type VideoSubscribers = {
+  scope: "active" | "expiring";
+  subscribers: { id: number; email: string; whatsapp_phone: string; bac_filiere: string | null; video_sub_until: string | null }[];
+  active_total: number;
+  month: { since: string; activations: number; amount_mru: number };
+};
+
+async function adminCall<T>(jwt: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: body === undefined ? authHeaders(jwt) : { ...authHeaders(jwt), "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+  });
+  return jsonOrThrow(res);
+}
+
+export const adminVideoSub = (jwt: string, userId: number) =>
+  adminCall<VideoSubDetail>(jwt, `/api/admin/users/${userId}/video-subscription`);
+
+/** Active ou prolonge l'abonnement (s'ajoute à la date de fin). 409 si la référence a déjà servi. */
+export const adminVideoSubActivate = (
+  jwt: string,
+  userId: number,
+  body: { months?: number; amount_mru?: number; payment_ref?: string; admin_note?: string },
+) => adminCall<VideoSubDetail>(jwt, `/api/admin/users/${userId}/video-subscription`, body);
+
+export const adminVideoSubStop = (jwt: string, userId: number, admin_note?: string) =>
+  adminCall<VideoSubDetail>(jwt, `/api/admin/users/${userId}/video-subscription/stop`, { admin_note });
+
+export const adminVideoSubscribers = (jwt: string, scope: "active" | "expiring") =>
+  adminCall<VideoSubscribers>(jwt, `/api/admin/video-subscribers?scope=${scope}`);
+
+export const adminDevice = (jwt: string, userId: number) =>
+  adminCall<DeviceState>(jwt, `/api/admin/users/${userId}/device`);
+
+/** Autorise un nouveau téléphone : l'ancien est déconnecté, la prochaine connexion lie le nouveau. */
+export const adminDeviceAllowNew = (jwt: string, userId: number) =>
+  adminCall<DeviceState>(jwt, `/api/admin/users/${userId}/device/allow-new`, {});
+
+/** Déconnecte le compte partout (téléphone et site). */
+export const adminRevokeSessions = (jwt: string, userId: number) =>
+  adminCall<DeviceState & { revoked: number }>(jwt, `/api/admin/users/${userId}/sessions/revoke-all`, {});
