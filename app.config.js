@@ -14,6 +14,13 @@
  * Et pour Google Play : le manifeste d'expo-camera ajoute RECORD_AUDIO même
  * avec recordAudioAndroid: false ; on le bloque (l'app n'enregistre aucun son).
  *
+ * APK posé sur bac.radar-mr.com/telecharger (profils `apk` et `apk-32` d'eas.json) :
+ * BACUP_APK_ABI ne garde que l'architecture du téléphone visé (arm64-v8a pour
+ * presque tous les téléphones, armeabi-v7a pour les anciens) et réduit le code
+ * Java (R8) : l'APK passe d'environ 124 Mo à une quarantaine. Sans cette
+ * variable (production, Google Play), rien ne change : Play découpe déjà le
+ * bundle par téléphone.
+ *
  * Après `eas init`, l'identifiant du projet va dans app.json :
  *   "extra": { "eas": { "projectId": "…" } }
  */
@@ -32,6 +39,20 @@ module.exports = ({ config }) => {
     }
     return entry;
   });
+
+  const abiApk = process.env.BACUP_APK_ABI?.trim();
+  if (abiApk) {
+    plugins.push([
+      "expo-build-properties",
+      {
+        android: {
+          buildArchs: [abiApk],
+          enableMinifyInReleaseBuilds: true,
+          enableShrinkResourcesInReleaseBuilds: true,
+        },
+      },
+    ]);
+  }
 
   const projectId = config.extra?.eas?.projectId;
 
