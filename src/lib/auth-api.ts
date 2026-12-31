@@ -182,7 +182,8 @@ export async function login(input: {
       "Content-Type": "application/json",
       ...(ip && S2S_KEY ? { "X-Api-Key": S2S_KEY, "X-Client-Ip": ip } : {}),
     },
-    body: JSON.stringify(credentials),
+    // Session BacUp du site (auth-api sessions.py) : une seule à la fois, à côté du téléphone.
+    body: JSON.stringify({ ...credentials, app: "bacup", client: "web" }),
     cache: "no-store", signal: quick(),
   });
   return jsonOrThrow<LoginResult>(res);
@@ -224,7 +225,7 @@ export type SignupState =
   | "done";
 
 export const signupStatus = (request: string) =>
-  signupCall<{ status: SignupState; credits?: number; access_token?: string }>("status", { request });
+  signupCall<{ status: SignupState; credits?: number; access_token?: string }>("status", { request, app: "bacup", client: "web" });
 
 /** Remplace le mot de passe de l'utilisateur connecté (lève le « mot de passe temporaire »). */
 export async function changePassword(
@@ -680,6 +681,32 @@ export async function adminServices(jwt: string): Promise<AdminServices> {
   return jsonOrThrow(res);
 }
 
+
+// ─── Session BacUp (S2S) ─────────────────────────────────────────────────────
+
+export type BacupSessionCheck = {
+  /** false : session fermée (autre appareil, admin…) ; message à montrer. */
+  valid: boolean;
+  message: string | null;
+  /** « app » (téléphone) ou « web » ; null pour un jeton sans session BacUp. */
+  client: "app" | "web" | null;
+  /** La session est celle du téléphone lié de l'abonné. */
+  is_bound_device: boolean;
+  video_sub_until: string | null;
+  video_sub_active: boolean;
+};
+
+export async function bacupSessionCheck(userId: number, sid: string | null): Promise<BacupSessionCheck> {
+  const qs = new URLSearchParams({ user_id: String(userId) });
+  if (sid) qs.set("sid", sid);
+  const res = await fetch(`${BASE}/s2s/bacup/session?${qs.toString()}`, {
+    headers: { "X-Api-Key": S2S_KEY },
+    cache: "no-store",
+    // Appelé par getSession (pages et API) : court, pour ne pas bloquer le site si auth-api tarde.
+    signal: AbortSignal.timeout(3_000),
+  });
+  return jsonOrThrow<BacupSessionCheck>(res);
+}
 
 // ─── Abonnement vidéos et téléphone lié (admin) ──────────────────────────────
 

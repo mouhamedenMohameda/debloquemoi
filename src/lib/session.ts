@@ -15,6 +15,7 @@ import "server-only";
 
 import { cookies, headers } from "next/headers";
 
+import { etatSessionBacup } from "@/lib/bacup-session";
 import { verifySessionToken, type VerifiedSession } from "@/lib/session-token";
 
 const COOKIE_NAME = process.env.SESSION_COOKIE_NAME ?? "debloquemoi_session";
@@ -37,7 +38,7 @@ export async function getSession(): Promise<Session | null> {
       const tok = auth.replace(/^Bearer\s+/i, "").trim();
       if (tok) {
         const sess = await verifySessionToken(tok);
-        if (sess) return sess;
+        if (sess) return (await sessionFermee(tok, sess)) ? null : sess;
       }
     }
   } catch {
@@ -49,10 +50,22 @@ export async function getSession(): Promise<Session | null> {
     const store = await cookies();
     const tok = store.get(COOKIE_NAME)?.value;
     if (!tok) return null;
-    return await verifySessionToken(tok);
+    const sess = await verifySessionToken(tok);
+    if (!sess) return null;
+    return (await sessionFermee(tok, sess)) ? null : sess;
   } catch {
     return null;
   }
+}
+
+/**
+ * Session BacUp fermée par auth-api (connexion sur un autre appareil, admin) ?
+ * Si auth-api ne répond pas, on laisse passer : une panne ne déconnecte personne
+ * (les vidéos payantes, elles, refusent dans ce cas : voir /api/videos/<id>).
+ */
+async function sessionFermee(tok: string, sess: VerifiedSession): Promise<boolean> {
+  const etat = await etatSessionBacup(tok, sess);
+  return etat !== null && !etat.valid;
 }
 
 /**

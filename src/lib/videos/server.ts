@@ -11,8 +11,19 @@
  */
 import "server-only";
 
-import type { ConfigS3 } from "./s3";
-import { adresseLocale, resumeVideo, videoEleve, videosPubliees, type Catalogue, type RefFichier, type ResumeVideo, type VideoEleve } from "./sommaire";
+import { DUREE_ADRESSE_S, jetonLocal, secretJeton, videosPayantes } from "./acces";
+import { adresseSignee, type ConfigS3 } from "./s3";
+import {
+  adresseLocale,
+  resumeVideo,
+  videoEleve,
+  videosGratuites,
+  videosPubliees,
+  type Catalogue,
+  type RefFichier,
+  type ResumeVideo,
+  type VideoEleve,
+} from "./sommaire";
 import { cleObjet, dossierVideos, lireCatalogue, versionCatalogue } from "./store";
 
 export type Stockage = { s3: ConfigS3; urlPublique: string } | null;
@@ -45,16 +56,33 @@ export async function catalogueVideos(): Promise<Catalogue> {
   }
 }
 
-/** L'adresse de chaque fichier selon l'endroit où il est rangé. */
-function adresses(c: Catalogue, stockage: Stockage) {
-  return (f: RefFichier) =>
-    stockage && c.fichiers[f.sha256]?.ou === "stockage" ? `${stockage.urlPublique}/${cleObjet(f)}` : adresseLocale(f);
+/**
+ * L'adresse de chaque fichier selon l'endroit où il est rangé. Vidéos payantes
+ * allumées : adresses valables DUREE_ADRESSE_S seulement (signées pour le
+ * stockage objet, avec un jeton pour le stockage local).
+ */
+function adresses(c: Catalogue, stockage: Stockage, signer = videosPayantes()) {
+  const secret = signer ? secretJeton() : "";
+  const now = new Date();
+  return (f: RefFichier) => {
+    if (stockage && c.fichiers[f.sha256]?.ou === "stockage") {
+      const cle = cleObjet(f);
+      return signer ? adresseSignee(stockage.s3, cle, DUREE_ADRESSE_S, now) : `${stockage.urlPublique}/${cle}`;
+    }
+    const a = adresseLocale(f);
+    return signer ? `${a}?${jetonLocal(`${f.sha256}.${f.ext}`, secret, now.getTime())}` : a;
+  };
 }
 
-export async function listeVideos(): Promise<ResumeVideo[]> {
+/** La liste (sans adresses de fichiers utiles à l'élève : seulement les poids), avec les vidéos d'essai. */
+export async function listeVideos(): Promise<(ResumeVideo & { gratuite: boolean })[]> {
   const c = await catalogueVideos();
-  const a = adresses(c, stockageVideos());
-  return videosPubliees(c.videos).map((v) => resumeVideo(v, a));
+  const gratuites = videosGratuites(c.videos);
+  const payantes = videosPayantes();
+  // La liste ne sert qu'aux tailles : adresses jamais signées ici.
+  const a = adresses(c, stockageVideos(), false);
+  // Vidéos payantes éteintes : tout est ouvert (l'appli ne met aucun cadenas).
+  return videosPubliees(c.videos).map((v) => ({ ...resumeVideo(v, a), gratuite: !payantes || gratuites.has(v.id) }));
 }
 
 /** Une vidéo publiée, avec l'adresse de chaque fichier (`brouillon` : l'admin voit aussi les brouillons). */
@@ -62,4 +90,11 @@ export async function videoPourEleve(id: string, brouillon = false): Promise<Vid
   const c = await catalogueVideos();
   const v = c.videos.find((x) => x.id === id && (brouillon || x.etat === "publie"));
   return v ? videoEleve(v, adresses(c, stockageVideos())) : null;
+}
+
+/** La vidéo est-elle une vidéo d'essai (gratuite même sans abonnement) ? null : inconnue ou pas publiée. */
+export async function estGratuite(id: string): Promise<boolean | null> {
+  const c = await catalogueVideos();
+  if (!c.videos.some((x) => x.id === id && x.etat === "publie")) return null;
+  return !videosPayantes() || videosGratuites(c.videos).has(id);
 }

@@ -307,3 +307,80 @@ test("stockage objet : fichier envoyé signé, vérifié, puis plus gardé sur l
     serveur.close();
   }
 });
+
+// ── Vidéos payantes (lib/videos/acces.ts) ─────────────────────────────────────
+
+const A: typeof import("./acces") = await import(new URL("./acces.ts", import.meta.url).href);
+
+test("adresse signée (SigV4 dans l'adresse) : exemple de la documentation AWS", () => {
+  const u = K.presignerS3({
+    host: "examplebucket.s3.amazonaws.com",
+    path: "/test.txt",
+    region: "us-east-1",
+    accessKey: "AKIAIOSFODNN7EXAMPLE",
+    secretKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+    date: "20130524T000000Z",
+    expires: 86400,
+  });
+  assert.ok(u.startsWith("https://examplebucket.s3.amazonaws.com/test.txt?X-Amz-Algorithm=AWS4-HMAC-SHA256&"));
+  assert.ok(u.endsWith("&X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404"));
+});
+
+test("version de l'appli : 1.0.4 et plus seulement", () => {
+  assert.equal(A.versionAuMoins("1.0.4", "1.0.4"), true);
+  assert.equal(A.versionAuMoins("1.0.10", "1.0.4"), true);
+  assert.equal(A.versionAuMoins("1.1", "1.0.4"), true);
+  assert.equal(A.versionAuMoins("1.0.3", "1.0.4"), false);
+  assert.equal(A.versionAuMoins(null, "1.0.4"), false);
+  assert.equal(A.versionAuMoins("1.0.4-beta", "1.0.4"), false);
+});
+
+test("qui reçoit une vidéo payante", () => {
+  const base = { payantes: true, gratuite: false, connecte: true, version: "1.0.4", versionMin: "1.0.4" };
+  const abonne = { valid: true, client: "app" as const, is_bound_device: true, video_sub_active: true };
+  assert.deepEqual(A.decisionVideo({ ...base, payantes: false, session: null }), { ok: true });
+  assert.deepEqual(A.decisionVideo({ ...base, gratuite: true, session: null }), { ok: true });
+  assert.deepEqual(A.decisionVideo({ ...base, session: abonne }), { ok: true });
+  const raison = (p: Partial<typeof base> & { session: typeof abonne | null }) => {
+    const d = A.decisionVideo({ ...base, ...p });
+    return d.ok ? "ok" : d.raison;
+  };
+  assert.equal(raison({ connecte: false, session: null }), "connexion");
+  assert.equal(raison({ session: null }), "indisponible"); // auth-api muet : refus sans déconnecter
+  assert.equal(raison({ session: { ...abonne, valid: false } }), "connexion");
+  assert.equal(raison({ version: "1.0.3", session: abonne }), "version");
+  assert.equal(raison({ session: { ...abonne, video_sub_active: false } }), "abonnement");
+  assert.equal(raison({ session: { ...abonne, client: "web", is_bound_device: false } as unknown as typeof abonne }), "appareil");
+  assert.equal(raison({ session: { ...abonne, is_bound_device: false } }), "appareil");
+});
+
+test("jeton des fichiers locaux : valable jusqu'à son heure, pour ce fichier seulement", () => {
+  const secret = "s".repeat(32);
+  const nom = `${"a".repeat(64)}.mp4`;
+  const t0 = 1_800_000_000_000;
+  const q = new URLSearchParams(A.jetonLocal(nom, secret, t0, 60));
+  assert.equal(A.jetonLocalValide(nom, q.get("exp"), q.get("sig"), secret, t0 + 30_000), true);
+  assert.equal(A.jetonLocalValide(nom, q.get("exp"), q.get("sig"), secret, t0 + 61_000), false);
+  assert.equal(A.jetonLocalValide(`${"b".repeat(64)}.mp4`, q.get("exp"), q.get("sig"), secret, t0), false);
+  assert.equal(A.jetonLocalValide(nom, q.get("exp"), q.get("sig"), "t".repeat(32), t0), false);
+  assert.equal(A.jetonLocalValide(nom, null, null, secret, t0), false);
+});
+
+test("vidéos d'essai : cochées dans le chapitre, sinon la première pour C et pour D", () => {
+  const v = (id: string, chapitre: string, serie: "C" | "D" | "CD", ordre: number, essai?: boolean) =>
+    ({ id, chapitre, serie, ordre, titre: id, matiere: "pc", etat: "publie", ...(essai !== undefined ? { essai } : {}) }) as unknown as import("./sommaire").VideoEntree;
+  const g = V.videosGratuites([
+    v("v000000000001", "pc-rlc", "CD", 2),
+    v("v000000000002", "pc-rlc", "C", 1),
+    v("v000000000003", "pc-rlc", "D", 3),
+    v("v000000000004", "pc-ondes", "CD", 1),
+    v("v000000000005", "pc-ondes", "CD", 2, true),
+  ]);
+  // pc-rlc : rien de coché → la 1re pour C (v2, place 1) et la 1re pour D (v1, C et D, place 2).
+  assert.deepEqual([...g].sort(), ["v000000000001", "v000000000002", "v000000000005"]);
+});
+
+test("champs : la case « vidéo d'essai » est gardée ; absente, elle ne change rien", () => {
+  assert.equal(ok(V.lireMeta({ ...META, essai: true })).essai, true);
+  assert.equal("essai" in ok(V.lireMeta(META)), false);
+});

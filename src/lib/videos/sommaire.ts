@@ -81,6 +81,8 @@ export type MetaVideo = {
   ordre: number;
   consignes?: string;
   consignes_ar?: string;
+  /** Vidéo d'essai, gratuite même sans abonnement (voir videosGratuites). */
+  essai?: boolean;
 };
 
 export type VideoEntree = MetaVideo & {
@@ -290,6 +292,8 @@ export function lireMeta(input: unknown): Resultat<MetaVideo> {
       ordre,
       ...(consignes ? { consignes } : {}),
       ...(consignes_ar ? { consignes_ar } : {}),
+      // Absent : la modification garde le choix déjà fait (envoi d'un dossier sans la case).
+      ...(o.essai === true || o.essai === false ? { essai: o.essai } : {}),
     },
   };
 }
@@ -357,6 +361,7 @@ export function metaVideo(v: MetaVideo): MetaVideo {
     ordre: v.ordre,
     ...(v.consignes ? { consignes: v.consignes } : {}),
     ...(v.consignes_ar ? { consignes_ar: v.consignes_ar } : {}),
+    ...(v.essai !== undefined ? { essai: v.essai } : {}),
   };
 }
 
@@ -372,7 +377,9 @@ export function videoEleve(v: VideoEntree, adresses: Adresses): VideoEleve {
     },
     voix: e.voix ? { version: e.voix.version, ...f(e.voix.fichier) } : null,
   }));
-  const m = metaVideo(v);
+  // La case « vidéo d'essai » ne change pas ce que l'élève télécharge : hors de la version.
+  const { essai: _essai, ...m } = metaVideo(v);
+  void _essai;
   const version = empreinte(JSON.stringify({ m, etapes }));
   return { format: "bacup-video-1", id: v.id, version, ...m, duree: v.sommaire.duree, qualites: v.sommaire.qualites, etapes };
 }
@@ -393,4 +400,30 @@ export function videosPubliees(videos: VideoEntree[]): VideoEntree[] {
   return videos
     .filter((v) => v.etat === "publie")
     .sort((a, b) => rang(a.chapitre) - rang(b.chapitre) || a.ordre - b.ordre || a.titre.localeCompare(b.titre, "fr"));
+}
+
+
+/**
+ * Vidéos gratuites (essai), même sans abonnement. Dans un chapitre où l'admin
+ * a coché au moins une vidéo d'essai : celles-là. Sinon : la première vidéo
+ * publiée du chapitre pour la série C et la première pour la série D (une
+ * seule si c'est la même, série « C et D »).
+ */
+export function videosGratuites(videos: VideoEntree[]): Set<string> {
+  const publiees = videosPubliees(videos);
+  const out = new Set<string>();
+  const chapitres = [...new Set(publiees.map((v) => v.chapitre))];
+  for (const ch of chapitres) {
+    const duChapitre = publiees.filter((v) => v.chapitre === ch);
+    const cochees = duChapitre.filter((v) => v.essai === true);
+    if (cochees.length) {
+      for (const v of cochees) out.add(v.id);
+      continue;
+    }
+    for (const serie of ["C", "D"] as const) {
+      const premiere = duChapitre.find((v) => v.serie === serie || v.serie === "CD");
+      if (premiere) out.add(premiere.id);
+    }
+  }
+  return out;
 }

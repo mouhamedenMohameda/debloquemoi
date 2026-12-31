@@ -135,3 +135,54 @@ export async function poidsObjet(c: ConfigS3, cle: string, now = new Date()): Pr
   const n = Number(r.headers.get("content-length"));
   return Number.isFinite(n) ? n : null;
 }
+
+
+/**
+ * Adresse de lecture signée (SigV4 dans l'adresse, « presigned URL »), valable
+ * `expires` secondes. Le compartiment peut alors rester privé : seul qui a
+ * l'adresse, pendant sa durée, lit le fichier.
+ */
+export function presignerS3(req: {
+  host: string;
+  path: string;
+  region: string;
+  accessKey: string;
+  secretKey: string;
+  date: string;
+  expires: number;
+}): string {
+  const jour = req.date.slice(0, 8);
+  const portee = `${jour}/${req.region}/s3/aws4_request`;
+  const params: [string, string][] = [
+    ["X-Amz-Algorithm", "AWS4-HMAC-SHA256"],
+    ["X-Amz-Credential", `${req.accessKey}/${portee}`],
+    ["X-Amz-Date", req.date],
+    ["X-Amz-Expires", String(req.expires)],
+    ["X-Amz-SignedHeaders", "host"],
+  ];
+  const enc = (v: string) => encodeURIComponent(v).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  const query = params
+    .map(([k, v]) => [enc(k), enc(v)] as const)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([k, v]) => `${k}=${v}`)
+    .join("&");
+  const canonique = ["GET", encoderChemin(req.path), query, `host:${req.host}`, "", "host", "UNSIGNED-PAYLOAD"].join("\n");
+  const aSigner = ["AWS4-HMAC-SHA256", req.date, portee, sha256Hex(canonique)].join("\n");
+  const cle = hmac(hmac(hmac(hmac(`AWS4${req.secretKey}`, jour), req.region), "s3"), "aws4_request");
+  const signature = createHmac("sha256", cle).update(aSigner).digest("hex");
+  return `https://${req.host}${encoderChemin(req.path)}?${query}&X-Amz-Signature=${signature}`;
+}
+
+/** Adresse signée d'un objet du compartiment, valable `secondes`. */
+export function adresseSignee(c: ConfigS3, cle: string, secondes: number, now = new Date()): string {
+  const t = cible(c, cle);
+  return presignerS3({
+    host: t.host,
+    path: t.path,
+    region: c.region,
+    accessKey: c.accessKey,
+    secretKey: c.secretKey,
+    date: dateAmz(now),
+    expires: secondes,
+  });
+}

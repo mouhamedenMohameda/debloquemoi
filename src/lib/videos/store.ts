@@ -357,7 +357,9 @@ export async function modifierVideo(
     const le = now.toISOString();
     const apres: VideoEntree = {
       id: avant.id,
-      ...(m && m.ok ? m.valeur : metaVideo(avant)),
+      ...(m && m.ok
+        ? { ...m.valeur, ...(m.valeur.essai === undefined && avant.essai !== undefined ? { essai: avant.essai } : {}) }
+        : metaVideo(avant)),
       etat,
       cree_le: avant.cree_le,
       modifie_le: le,
