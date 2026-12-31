@@ -68,6 +68,20 @@ same("vidéos du chapitre", videosDuChapitre(liste, "pc-rlc").length, 1);
   d3.etapes[3].voix!.url = "https://ailleurs.example.org/autre.m4a";
   same("voix douteuse : l'étape se joue sans voix", lireVideo(d3, BASE)?.etapes[3].voix, null);
   same("autre format : écarté", lireVideo({ ...(FIX.detail as object), format: "x" }, BASE), null);
+  // Vidéos payantes : adresses signées (R2) ou avec jeton (fichiers du site), valables quelques heures.
+  const d4 = clone(FIX.detail) as typeof d;
+  const f4 = d4.etapes[0].video.fichiers["360p"];
+  f4.url = `${f4.url}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=21600&X-Amz-Signature=${"a".repeat(64)}`;
+  same("adresse signée acceptée telle quelle", lireVideo(d4, BASE)?.etapes[0].video.fichiers["360p"]?.url, f4.url);
+  const d5 = clone(FIX.detail) as typeof d;
+  const sha5 = (d5.etapes[0].video.fichiers["360p"] as unknown as { sha256: string }).sha256;
+  d5.etapes[0].video.fichiers["360p"].url = `/api/videos/fichier/${sha5}.mp4?exp=1800000000&sig=${"b".repeat(64)}`;
+  same("fichier du site avec jeton : préfixé par le site", lireVideo(d5, BASE)?.etapes[0].video.fichiers["360p"]?.url, `${BASE.replace(/\/+$/, "")}/api/videos/fichier/${sha5}.mp4?exp=1800000000&sig=${"b".repeat(64)}`);
+  const d6 = clone(FIX.detail) as typeof d;
+  d6.etapes[0].video.fichiers["360p"].url = `/api/videos/fichier/${sha5}.mp4?<script>`;
+  same("jeton douteux : écarté", lireVideo(d6, BASE), null);
+  same("ancien site sans « gratuite » : vidéo ouverte", lireVideo(FIX.detail, BASE)?.gratuite, true);
+  same("vidéo payante : gratuite = false", lireVideo({ ...(FIX.detail as object), gratuite: false }, BASE)?.gratuite, false);
   same("chapitre d'une autre matière : écarté", lireListe({ videos: [{ ...(FIX.liste as { videos: object[] }).videos[0], matiere: "maths" }] }).length, 0);
 }
 
