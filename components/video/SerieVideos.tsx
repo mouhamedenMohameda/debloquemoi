@@ -8,7 +8,7 @@
  *   - la recherche : des lignes simples.
  */
 import { router } from "expo-router";
-import { CaretDown, CaretLeft, CaretRight, CheckCircle, DownloadSimple, Play } from "phosphor-react-native";
+import { CaretDown, CaretLeft, CaretRight, CheckCircle, DownloadSimple, LockSimple, Play } from "phosphor-react-native";
 import { memo, useMemo, useState } from "react";
 import { I18nManager, Pressable, ScrollView, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
@@ -19,6 +19,7 @@ import { useTranslation } from "@/lib/i18n";
 import { CHAPTERS, type ChapterId } from "@/lib/openCourses";
 import { colors, shadowBrand } from "@/lib/theme";
 import { aReprendre, avanceSerie, dureeCourte, etatDe, nombreVues, numero, serie, visibles, type Suivi } from "@/lib/videoUi";
+import { useEstAbonne } from "@/lib/videoAbo";
 import { titreDe, type ResumeVideo } from "@/lib/videos";
 
 type Suivis = Record<string, Suivi | null | undefined>;
@@ -172,10 +173,14 @@ const LigneVideo = memo(function LigneVideo({
   enCours?: boolean;
   sousTitre?: string;
 }) {
+  const abonneEnCours = useEstAbonne();
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const etat = etatDe(suivi);
   const titre = titreDe(v, ar);
+  // Vidéo payante sans abonnement en cours : cadenas (le site dit laquelle est gratuite).
+  const ferme = !v.gratuite && !abonneEnCours;
+  
   const F = Fleche();
   const etatTexte = etat === "vue" ? (ar ? "شوهد" : "vue") : etat === "commencee" ? (ar ? `${Math.round((suivi?.avance ?? 0) * 100)}٪` : `${Math.round((suivi?.avance ?? 0) * 100)} %`) : ar ? "لم يُشاهد" : "pas encore vue";
   return (
@@ -198,8 +203,9 @@ const LigneVideo = memo(function LigneVideo({
           {titre}
         </Text>
         <View className="mt-0.5 flex-row items-center gap-1.5">
+          {ferme ? <LockSimple size={12} weight="bold" color={colors.muted} /> : null}
           <Text numberOfLines={1} className="text-[12px] text-muted">
-            {ar ? `${v.etapes} مراحل` : `${v.etapes} étapes`}
+            {ferme ? (ar ? "للمشتركين · " : "Abonnés · ") : ""}{ar ? `${v.etapes} مراحل` : `${v.etapes} étapes`}
           </Text>
           {horsLigne ? <DownloadSimple size={13} weight="bold" color={colors.brand2} /> : null}
         </View>
@@ -272,9 +278,13 @@ export function RangeesVideos({
 const LARGEUR_CARTE = 212;
 
 const CarteVideo = memo(function CarteVideo({ video: v, rang, suivi, horsLigne }: { video: ResumeVideo; rang: number; suivi: Suivi | null | undefined; horsLigne: boolean }) {
+  const abonneEnCours = useEstAbonne();
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const titre = titreDe(v, ar);
+  // Vidéo payante sans abonnement en cours : cadenas (le site dit laquelle est gratuite).
+  const ferme = !v.gratuite && !abonneEnCours;
+  
   return (
     <Pressable onPress={() => ouvrir(v.id)} accessibilityRole="button" accessibilityLabel={`${ar ? "فيديو" : "Vidéo"} ${rang} : ${titre}`} className="active:scale-[0.98]" style={{ width: LARGEUR_CARTE }}>
       <VideoThumb rang={rang} duree={v.duree} etat={etatDe(suivi)} avance={suivi?.avance ?? 0} horsLigne={horsLigne} largeur={LARGEUR_CARTE} ar={ar} />
@@ -282,7 +292,7 @@ const CarteVideo = memo(function CarteVideo({ video: v, rang, suivi, horsLigne }
         {titre}
       </Text>
       <Text numberOfLines={1} className="mt-0.5 px-0.5 text-[12px] text-muted">
-        {ar ? `${v.etapes} مراحل` : `${v.etapes} étapes`}
+        {ferme ? (ar ? "للمشتركين · " : "Abonnés · ") : ""}{ar ? `${v.etapes} مراحل` : `${v.etapes} étapes`}
       </Text>
     </Pressable>
   );

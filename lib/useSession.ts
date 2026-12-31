@@ -3,6 +3,7 @@ import { authApi, onUnauthenticated } from "./api";
 import { disableAlerts } from "./alerts";
 import { clearToken, loadToken, loadUser, saveToken, saveUser } from "./auth";
 import { refreshSession } from "./sessionRefresh";
+import { noterVerification, oublierAbonnement } from "./videoAbo";
 
 export type SessionUser = {
   email: string;
@@ -22,6 +23,9 @@ export type SessionUser = {
   dm_credits?: number;
   /** Mot de passe temporaire donné par l'admin : à remplacer avant de continuer. */
   must_change_password?: boolean;
+  /** Abonnement vidéos : date de fin (ISO), null = pas d'abonnement. */
+  video_sub_until?: string | null;
+  video_sub_active?: boolean;
 };
 
 type LoginPayload = { email: string; password: string };
@@ -50,6 +54,8 @@ function useSessionState() {
         loadUser,
         fetchUser: async () => {
           const me = await authApi.get<MeResponse>("/api/auth/me");
+          // Réponse du serveur : l'abonnement vidéos est vérifié (verrou hors ligne, lib/videoAcces.ts).
+          if (me.authenticated && me.user) void noterVerification(me.user.video_sub_until ?? null);
           return me.authenticated && me.user ? me.user : null;
         },
         show: (next, keep) => {
@@ -79,6 +85,8 @@ function useSessionState() {
   useEffect(() => {
     const off = onUnauthenticated(() => {
       setUser(null);
+      // Session finie (expirée, ou ouverte sur un autre appareil) : les vidéos payantes quittent le téléphone.
+      void oublierAbonnement();
     });
     return off;
   }, []);
@@ -90,6 +98,7 @@ function useSessionState() {
     });
     await saveToken(r.access_token);
     setUser(r.user);
+    void noterVerification(r.user.video_sub_until ?? null);
     return r.user;
   }, []);
 
@@ -114,6 +123,7 @@ function useSessionState() {
     // Un téléphone déconnecté ne reçoit plus les alertes de l'admin (3 s au plus, même sans réseau).
     await Promise.race([disableAlerts().catch(() => undefined), new Promise((r) => setTimeout(r, 3_000))]);
     await clearToken();
+    await oublierAbonnement().catch(() => undefined);
     setUser(null);
   }, []);
 

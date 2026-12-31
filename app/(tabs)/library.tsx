@@ -58,6 +58,8 @@ import {
 import { AJOUTS_PATH, AJOUTS_VIDES, lireAjouts, type AjoutsBibliotheque } from "@/lib/libraryAjouts";
 import { colors, shadowSoft } from "@/lib/theme";
 import { useBlocageEcran } from "@/lib/blocageEcran";
+import { useAbonnement } from "@/lib/videoAbo";
+import { rappelFin } from "@/lib/videoAcces";
 import { useSession } from "@/lib/useSession";
 import { telechargements } from "@/lib/videoFs";
 import type { Suivi } from "@/lib/videoUi";
@@ -66,6 +68,9 @@ import { lireListe, pourSerie, videosDuChapitre, VIDEOS_FRAIS_MS, VIDEOS_PATH, t
 export default function Library() {
   // Pas de capture ni d'enregistrement d'écran sur l'onglet Cours (appli 1.0.4 et plus).
   useBlocageEcran("cours");
+  // Rappel 7 jours avant la fin de l'abonnement vidéos (sans prix ni paiement : aussi sur iPhone).
+  const abo = useAbonnement();
+  const finAbo = rappelFin(abo.etat, abo.maintenant);
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const { user } = useSession();
@@ -185,6 +190,15 @@ export default function Library() {
 
   return (
     <TabScreen>
+      {finAbo !== null ? (
+        <Surface className="mb-3 p-3">
+          <Text className="text-[13px] leading-5 text-ink">
+            {ar
+              ? `ينتهي اشتراكك في الفيديوهات يوم ${new Date(finAbo).toLocaleDateString("ar")}.`
+              : `Ton abonnement vidéos se termine le ${new Date(finAbo).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}.`}
+          </Text>
+        </Surface>
+      ) : null}
       {/* En-tête */}
       <View className="flex-row items-center gap-3">
         <View className="h-12 w-12 items-center justify-center rounded-[17px]" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>

@@ -47,6 +47,8 @@ type Commun = {
   consignes_ar?: string;
   duree: number;
   qualites: Qualite[];
+  /** Vidéo d'essai, ouverte sans abonnement. Absent (ancien site) : ouverte. */
+  gratuite: boolean;
 };
 
 export type ResumeVideo = Commun & { etapes: number; etapes_voix: number; octets: Partial<Record<Qualite, number>> };
@@ -60,7 +62,8 @@ const SHA = /^[0-9a-f]{64}$/;
 const VERSION = /^[0-9a-f]{6,64}$/;
 const ID = /^v[0-9a-f]{12}$/;
 // Sans `URL` : celui de React Native ne connaît pas toutes les propriétés.
-const HTTPS = /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?\/[^\s?#]*$/i;
+// Une adresse signée (vidéos payantes, valable quelques heures) porte une signature après « ? ».
+const HTTPS = /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?\/[^\s?#]*(\?[^\s#]*)?$/i;
 
 function commun(v: Obj): Commun | null {
   const id = typeof v.id === "string" && ID.test(v.id) ? v.id : null;
@@ -88,6 +91,7 @@ function commun(v: Obj): Commun | null {
     ...opt("consignes_ar", 2500),
     duree,
     qualites,
+    gratuite: v.gratuite !== false,
   };
 }
 
@@ -97,8 +101,11 @@ function fichier(v: unknown, ext: "mp4" | "m4a", base: string): Fichier | null {
   const sha256 = typeof v.sha256 === "string" && SHA.test(v.sha256) ? v.sha256 : null;
   const octets = num(v.octets);
   const u = typeof v.url === "string" ? v.url : "";
-  if (!sha256 || octets === null || octets <= 0 || !u.endsWith(`/${sha256}.${ext}`)) return null;
-  const url = u === `/api/videos/fichier/${sha256}.${ext}` ? `${base.replace(/\/+$/, "")}${u}` : HTTPS.test(u) ? u : null;
+  // Le chemin (avant une éventuelle signature « ?… ») finit par l'empreinte du fichier.
+  const [chemin, signature] = u.split("?", 2) as [string, string | undefined];
+  if (!sha256 || octets === null || octets <= 0 || !chemin.endsWith(`/${sha256}.${ext}`)) return null;
+  const local = chemin === `/api/videos/fichier/${sha256}.${ext}` && (signature === undefined || /^[\w=&.-]+$/.test(signature));
+  const url = local ? `${base.replace(/\/+$/, "")}${u}` : HTTPS.test(u) ? u : null;
   return url ? { url, octets, sha256, ext } : null;
 }
 

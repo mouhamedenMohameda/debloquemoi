@@ -40,7 +40,7 @@ import {
   WarningCircle,
 } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Alert, BackHandler, I18nManager, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Alert, BackHandler, I18nManager, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
@@ -53,7 +53,11 @@ import { API_URL } from "@/lib/config";
 import { useTranslation } from "@/lib/i18n";
 import { CHAPTERS } from "@/lib/openCourses";
 import { colors, shadowSoft } from "@/lib/theme";
+import { ApiError } from "@/lib/api";
 import { useBlocageEcran } from "@/lib/blocageEcran";
+import { whatsappContactUrl } from "@/lib/contact";
+import { useAbonnement } from "@/lib/videoAbo";
+import { acces } from "@/lib/videoAcces";
 import { useSession } from "@/lib/useSession";
 import { CLE_QUALITE, CLE_ROTATION, type EtatTelechargement } from "@/lib/videoDownloads";
 import { telechargements } from "@/lib/videoFs";
@@ -104,6 +108,9 @@ export default function VideoScreen() {
 
   const [video, setVideo] = useState<Video | null>(null);
   const [introuvable, setIntrouvable] = useState(false);
+  /** Refus du site (abonnement, appareil, version de l'appli…) : son message. */
+  const [refus, setRefus] = useState<string | null>(null);
+  const abo = useAbonnement();
   const [dl, setDl] = useState<EtatTelechargement | null>(() => t?.etat() ?? null);
   const [choix, setChoix] = useState<ChoixQualite>("auto");
   const [lecteur, setLecteur] = useState<string | null>(null);
@@ -133,8 +140,11 @@ export default function VideoScreen() {
     loadAnnales<unknown>(`/api/videos/${id}`, (data) => {
       const v = lireVideo(data, API_URL);
       if (!off && v) setVideo(v);
-    }).catch(() => {
-      if (!off) setVideo((cur) => (cur ? cur : (setIntrouvable(true), null)));
+    }).catch((e: unknown) => {
+      if (off) return;
+      const msg = e instanceof ApiError && [401, 403, 426].includes(e.status) ? e.message : null;
+      if (msg) setRefus(msg);
+      setVideo((cur) => (cur ? cur : (setIntrouvable(true), null)));
     });
     AsyncStorage.getItem(CLE_QUALITE).then((q) => {
       if (!off && (q === "auto" || QUALITES.includes(q as never))) setChoix(q as ChoixQualite);
@@ -335,6 +345,8 @@ export default function VideoScreen() {
 
   const titre = video ? titreDe(video, ar) : "";
   const consignes = video ? consignesDe(video, ar) : null;
+  // Vidéo payante : abonnement en cours et vérifié en ligne il y a moins de 7 jours (lib/videoAcces.ts).
+  const verrou: "ok" | "abonnement" | "verifier" | "refus" = video ? acces(video.gratuite, abo.etat, abo.maintenant) : refus && !video ? "refus" : "ok";
   const enCours = dl?.enCours;
   const chapitre = video ? (CHAPTERS.find((c) => c.id === video.chapitre)?.label[locale] ?? "") : "";
   const rangTexte = place ? (ar ? `الفيديو ${place.rang} من ${place.total}` : `Vidéo ${place.rang} sur ${place.total}`) : "";
@@ -375,6 +387,8 @@ export default function VideoScreen() {
 
       {!t ? (
         <Message texte={ar ? "تُشاهد الفيديوهات في تطبيق BacUp على الهاتف." : "Les vidéos se regardent dans l'appli BacUp, sur le téléphone."} />
+      ) : verrou !== "ok" ? (
+        <Verrou raison={verrou} refus={refus} ar={ar} />
       ) : !video ? (
         introuvable ? (
           <Message texte={ar ? "تعذّر تحميل هذا الفيديو. تحقق من الاتصال ثم أعد المحاولة." : "Cette vidéo ne se charge pas. Vérifie ta connexion, puis réessaie."} />
@@ -624,6 +638,47 @@ function Info({ icone, texte, couleur }: { icone: ReactNode; texte: string; coul
       <Text className="text-[13px] font-semibold" style={{ color: couleur ?? colors.muted }}>
         {texte}
       </Text>
+    </View>
+  );
+}
+
+/**
+ * Vidéo payante fermée. Sur iPhone : aucun prix ni renvoi vers un paiement
+ * (règle App Store 3.1.1), seulement « réservée aux abonnés ».
+ */
+function Verrou({ raison, refus, ar }: { raison: "abonnement" | "verifier" | "refus"; refus: string | null; ar: boolean }) {
+  const texte =
+    raison === "verifier"
+      ? ar
+        ? "اتصل بالإنترنت للتحقق من اشتراكك."
+        : "Connecte-toi à internet pour vérifier ton abonnement."
+      : raison === "refus" && refus
+        ? refus
+        : ar
+          ? "هذا الفيديو مخصص للمشتركين."
+          : "Cette vidéo est réservée aux abonnés.";
+  const offre = raison !== "verifier" && Platform.OS !== "ios" && (raison === "abonnement" || /abonn/i.test(refus ?? ""));
+  return (
+    <View className="flex-1 justify-center px-5" style={{ backgroundColor: colors.background, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
+      <Surface className="items-center gap-3 p-5">
+        <WarningCircle size={30} weight="duotone" color={colors.brand} />
+        <Text className="text-center text-[14px] leading-5 text-ink">{texte}</Text>
+        {offre ? (
+          <>
+            <Text className="text-center text-[13px] leading-5 text-muted">
+              {ar ? "الاشتراك: 100 أوقية جديدة شهريًا، يُدفع عبر واتساب." : "Abonnement : 100 MRU par mois, à régler sur WhatsApp."}
+            </Text>
+            <Pressable
+              onPress={() => void Linking.openURL(whatsappContactUrl("Bonjour, je veux m'abonner aux vidéos BacUp (100 MRU par mois)."))}
+              className="rounded-full px-5 py-2.5"
+              style={{ backgroundColor: "#128C4B" }}
+              accessibilityRole="link"
+            >
+              <Text className="text-[14px] font-bold text-white">{ar ? "اشترك عبر واتساب" : "S'abonner sur WhatsApp"}</Text>
+            </Pressable>
+          </>
+        ) : null}
+      </Surface>
     </View>
   );
 }
