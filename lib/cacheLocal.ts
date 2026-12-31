@@ -87,14 +87,17 @@ export function createLocalCache(opts: {
   /**
    * Donne la copie locale à `show`, puis la version du serveur si elle est
    * différente. Rejette seulement s'il n'y a rien à montrer.
+   * `opts.freshMs` : pour cette lecture, âge en dessous duquel la copie suffit
+   * sans demander au serveur (la liste des vidéos demande plus souvent).
    */
-  return async function load<T>(path: string, show: (data: T) => void): Promise<void> {
+  return async function load<T>(path: string, show: (data: T) => void, opts?: { freshMs?: number }): Promise<void> {
+    const fresh = opts?.freshMs ?? freshMs;
     const local = await read(path);
     if (local) {
       show(local.data as T);
       local.entry.used = now();
       const age = now() - local.entry.checked;
-      if (age >= 0 && age < freshMs) return;
+      if (age >= 0 && age < fresh) return;
     }
     let res: Fetched<unknown>;
     try {

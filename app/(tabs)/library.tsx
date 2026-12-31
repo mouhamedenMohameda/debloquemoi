@@ -60,7 +60,7 @@ import { colors, shadowSoft } from "@/lib/theme";
 import { useSession } from "@/lib/useSession";
 import { telechargements } from "@/lib/videoFs";
 import type { Suivi } from "@/lib/videoUi";
-import { lireListe, pourSerie, videosDuChapitre, VIDEOS_PATH, type ResumeVideo } from "@/lib/videos";
+import { lireListe, pourSerie, videosDuChapitre, VIDEOS_FRAIS_MS, VIDEOS_PATH, type ResumeVideo } from "@/lib/videos";
 
 export default function Library() {
   const { locale } = useTranslation();
@@ -90,17 +90,26 @@ export default function Library() {
   // Vidéos par notion publiées depuis l'admin : même copie locale que les ajouts.
   const [videos, setVideos] = useState<ResumeVideo[]>([]);
   const [videosGardees, setVideosGardees] = useState<Set<string>>(new Set());
-  useEffect(() => {
-    let off = false;
-    loadAnnales<unknown>(VIDEOS_PATH, (data) => {
-      if (!off) setVideos(lireListe(data));
-    }).catch(() => {
-      // Hors ligne sans copie : pas de vidéos à montrer.
-    });
-    return () => {
-      off = true;
-    };
-  }, []);
+  // Relue à chaque retour sur l'onglet (et demandée au site si la copie a plus
+  // de 30 s) : une vidéo publiée pendant que l'appli est ouverte apparaît sans
+  // la fermer.
+  useFocusEffect(
+    useCallback(() => {
+      let off = false;
+      loadAnnales<unknown>(
+        VIDEOS_PATH,
+        (data) => {
+          if (!off) setVideos(lireListe(data));
+        },
+        { freshMs: VIDEOS_FRAIS_MS },
+      ).catch(() => {
+        // Hors ligne sans copie : pas de vidéos à montrer.
+      });
+      return () => {
+        off = true;
+      };
+    }, []),
+  );
   // Au retour sur l'onglet : une vidéo vient peut-être d'être téléchargée, retirée ou regardée.
   const [suivis, setSuivis] = useState<Record<string, Suivi>>({});
   const idsVideos = videos.map((v) => v.id).join(",");
