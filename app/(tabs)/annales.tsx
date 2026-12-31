@@ -55,6 +55,7 @@ import { isNoCreditsError } from "@/lib/noCredits";
 import { useCanBuyCredits } from "@/lib/storePolicy";
 import { colors, shadowSoft } from "@/lib/theme";
 import { photoDataUrl } from "@/lib/photo";
+import { useEstInvite, useFiliere } from "@/lib/invite";
 import { useSession } from "@/lib/useSession";
 
 type Filiere = "C" | "D";
@@ -85,11 +86,14 @@ const flipRtl = I18nManager.isRTL ? { transform: [{ rotate: "180deg" }] } : unde
 
 export default function Annales() {
   const router = useRouter();
-  const { user, refresh, setCredits } = useSession();
+  const { refresh, setCredits } = useSession();
+  // Série du compte, ou gardée sur le téléphone sans compte.
+  const serie = useFiliere();
+  const { exiger } = useEstInvite();
   const { locale } = useTranslation();
   const ar = locale === "ar";
 
-  const saved = user?.bac_filiere === "C" || user?.bac_filiere === "D" ? user.bac_filiere : null;
+  const saved = serie.filiere;
   const [filiereLocal, setFiliereLocal] = useState<Filiere | null>(null);
   const [needFiliere, setNeedFiliere] = useState(false);
   const filiere = needFiliere ? null : (filiereLocal ?? saved);
@@ -109,12 +113,11 @@ export default function Annales() {
     setError(null);
     setNoCredits(false);
     try {
-      await api.post("/api/profile/filiere", { bac_filiere: f });
+      await serie.choisir(f);
       setFiliereLocal(f);
       setNeedFiliere(false);
       setChanging(false);
       setResult(null);
-      refresh().catch(() => undefined);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : ar ? "تعذّر حفظ الشعبة." : "Impossible d'enregistrer la série.");
     } finally {
@@ -148,6 +151,8 @@ export default function Annales() {
   }
 
   async function pick(source: "camera" | "library") {
+    // Lire une photo passe par l'IA : compte demandé.
+    if (!exiger("ia")) return;
     setError(null);
     setNoCredits(false);
     if (Platform.OS !== "web") {
@@ -192,6 +197,15 @@ export default function Annales() {
   function goToHints() {
     setPending({ exercise: text, subjectId: subjectForHints(result?.matiere_id, result?.chapitre) });
     router.navigate("/(tabs)/home");
+  }
+
+  // Série gardée sur le téléphone : relue avant d'afficher le choix.
+  if (!serie.pret && !filiere) {
+    return (
+      <TabScreen>
+        <ActivityIndicator className="mt-16" size="large" color={colors.brand} />
+      </TabScreen>
+    );
   }
 
   // ── Étape 0 : la série ─────────────────────────────────────────────────────

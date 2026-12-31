@@ -55,6 +55,7 @@ import { APP_SUBJECTS, copieAllowed, getSubject } from "@/lib/subjects";
 import { colors, shadowSoft } from "@/lib/theme";
 import { noCreditsMessage, useCanBuyCredits } from "@/lib/storePolicy";
 import { photoDataUrl } from "@/lib/photo";
+import { useEstInvite, useFiliere } from "@/lib/invite";
 import { useSession } from "@/lib/useSession";
 
 
@@ -120,6 +121,8 @@ export default function Home() {
   const { t, locale } = useTranslation();
   const ar = locale === "ar";
   const { user, setCredits } = useSession();
+  const { invite, exiger } = useEstInvite();
+  const { filiere } = useFiliere();
   const CAN_BUY_CREDITS = useCanBuyCredits();
   const credits = user?.dm_credits ?? 0;
   const historyUser = user?.email ?? null;
@@ -371,6 +374,8 @@ export default function Home() {
 
   // === Photos ===
   async function pickImages(target: "exercise" | "correction", source: "camera" | "library") {
+    // L'IA demande un compte (gratuit) : sans compte, l'appli propose de le créer.
+    if (!exiger("ia")) return;
     setError(null);
     setNoCredits(false);
     // Photo d'énoncé après une correction : nouvel exercice (voir lib/newExercise.ts).
@@ -434,6 +439,8 @@ export default function Home() {
   }
 
   async function extractPendingOcr(target: "exercise" | "correction") {
+    // L'IA demande un compte (gratuit) : sans compte, l'appli propose de le créer.
+    if (!exiger("ia")) return;
     setError(null);
     setNoCredits(false);
     const pending = target === "correction" ? pendingCorrectionImages : pendingImages;
@@ -481,6 +488,8 @@ export default function Home() {
   // === Corrections ===
   /** Correction complète de chaque sous-question détectée, l'une après l'autre. */
   async function askAllQuestions() {
+    // L'IA demande un compte (gratuit) : sans compte, l'appli propose de le créer.
+    if (!exiger("ia")) return;
     const FAN_LEVEL = 4 as const;
     if (subQuestions.length === 0) return;
     // Prix fixe de l'exercice entier : payé à la première question, puis passe.
@@ -546,6 +555,8 @@ export default function Home() {
   // exercice est envoyé seul et payé comme un exercice (prix fixe s'il a au
   // moins 2 questions, 1 crédit sinon ; moins s'il est déjà corrigé).
   async function askAllExercises(parts: StatementExercise[]) {
+    // L'IA demande un compte (gratuit) : sans compte, l'appli propose de le créer.
+    if (!exiger("ia")) return;
     if (parts.length < 2) return;
     setLoading(true);
     setError(null);
@@ -597,6 +608,8 @@ export default function Home() {
   }
 
   async function askHint(level: HintLevel) {
+    // L'IA demande un compte (gratuit) : sans compte, l'appli propose de le créer.
+    if (!exiger("ia")) return;
     setLoading(true);
     setError(null);
     setNoCredits(false);
@@ -723,17 +736,20 @@ export default function Home() {
           <Text className="mt-1.5 text-[15px] font-semibold text-brand">{t.home.heroSubtitle}</Text>
         </View>
         <View className="flex-row items-center gap-2">
-          <Pressable
-            onPress={() => (CAN_BUY_CREDITS ? router.navigate("/(tabs)/topup") : router.navigate("/(tabs)/profile"))}
-            accessibilityLabel={ar ? "رصيدك" : "Tes crédits"}
-            className="flex-row items-center gap-1.5 rounded-full px-3 py-1.5 active:scale-[0.96]"
-            style={{ backgroundColor: credits > 0 ? "rgba(194,65,12,0.1)" : "rgba(180,35,24,0.1)" }}
-          >
-            <Coins size={15} weight="fill" color={credits > 0 ? colors.brand : colors.rose} />
-            <Text className="text-[13px] font-bold" style={{ color: credits > 0 ? colors.brand : colors.rose, fontVariant: ["tabular-nums"] }}>
-              {credits}
-            </Text>
-          </Pressable>
+          {/* Sans compte : pas de solde à montrer. */}
+          {!invite ? (
+            <Pressable
+              onPress={() => (CAN_BUY_CREDITS ? router.navigate("/(tabs)/topup") : router.navigate("/(tabs)/profile"))}
+              accessibilityLabel={ar ? "رصيدك" : "Tes crédits"}
+              className="flex-row items-center gap-1.5 rounded-full px-3 py-1.5 active:scale-[0.96]"
+              style={{ backgroundColor: credits > 0 ? "rgba(194,65,12,0.1)" : "rgba(180,35,24,0.1)" }}
+            >
+              <Coins size={15} weight="fill" color={credits > 0 ? colors.brand : colors.rose} />
+              <Text className="text-[13px] font-bold" style={{ color: credits > 0 ? colors.brand : colors.rose, fontVariant: ["tabular-nums"] }}>
+                {credits}
+              </Text>
+            </Pressable>
+          ) : null}
           <Pressable
             onPress={() => setHistoryOpen(true)}
             accessibilityLabel={noEmoji(t.home.historyTitle)}
@@ -873,7 +889,14 @@ export default function Home() {
             <Text numberOfLines={1} className="text-[13px] font-bold text-ink">{noEmoji(t.home.btnTakePhoto)}</Text>
           </PhotoButton>
         </View>
-        {credits === 0 && !CAN_BUY_CREDITS && !(error && noCredits) ? (
+        {invite ? (
+          <Pressable onPress={() => exiger("ia")} className="mt-2 flex-row items-start gap-1.5 px-1" accessibilityRole="button">
+            <Info size={14} weight="fill" color={colors.brand} />
+            <Text className="flex-1 text-[11px] font-semibold text-brand">
+              {ar ? "الذكاء الاصطناعي يتطلب حسابًا مجانيًا. اضغط لإنشائه." : "L'IA demande un compte gratuit. Touche ici pour le créer."}
+            </Text>
+          </Pressable>
+        ) : credits === 0 && !CAN_BUY_CREDITS && !(error && noCredits) ? (
           <NoCreditsHelp className="mt-3" />
         ) : (
         <View className="mt-2 flex-row items-start gap-1.5 px-1">
@@ -1001,7 +1024,17 @@ export default function Home() {
 
         {/* Actions */}
         <View className="mt-4 gap-2.5">
-          {canSubmit && fanOutMode ? (
+          {canSubmit && invite ? (
+            // Sans compte : pas de prix ni de solde, l'IA demande un compte gratuit.
+            <Pressable
+              onPress={() => exiger("ia")}
+              className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5 active:scale-[0.96]"
+              style={{ backgroundColor: "rgba(194,65,12,0.1)" }}
+            >
+              <Coins size={14} weight="fill" color={colors.brand} />
+              <Text className="text-xs font-semibold text-brand">{ar ? "حساب مجاني مطلوب للذكاء الاصطناعي" : "Compte gratuit demandé pour l'IA"}</Text>
+            </Pressable>
+          ) : canSubmit && fanOutMode ? (
             exercisePaid || credits >= EXERCISE_PRICE_CREDITS ? (
               <View className="flex-row items-center gap-1.5 self-start rounded-full px-3 py-1.5" style={{ backgroundColor: "rgba(194,65,12,0.1)" }}>
                 <Coins size={14} weight="fill" color={colors.brand} />
@@ -1280,7 +1313,7 @@ export default function Home() {
             onLibrary={() => void pickImages("exercise", "library")}
           />
           {groups.some((g) => g.hints.some((h) => h.level === 4 || h.mode === "explain")) ? (
-            <FurtherReading filiere={user?.bac_filiere === "C" || user?.bac_filiere === "D" ? user.bac_filiere : null} />
+            <FurtherReading filiere={filiere} />
           ) : null}
 
           {totalCredits > 0 ? (

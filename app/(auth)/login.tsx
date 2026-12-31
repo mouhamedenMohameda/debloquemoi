@@ -40,6 +40,7 @@ export default function Login() {
 
   return (
     <AuthShell
+      sansCompte
       icon={<HandWaving size={32} weight="fill" color="#fff" />}
       title={t.auth.loginTitle}
       footer={{ text: t.auth.noAccount, href: "/(auth)/register", label: ar ? "اطلب حسابا" : "Demander un compte" }}
