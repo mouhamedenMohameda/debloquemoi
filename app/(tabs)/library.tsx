@@ -60,7 +60,7 @@ import { colors, shadowSoft } from "@/lib/theme";
 import { useBlocageEcran } from "@/lib/blocageEcran";
 import { useAbonnement } from "@/lib/videoAbo";
 import { rappelFin } from "@/lib/videoAcces";
-import { useSession } from "@/lib/useSession";
+import { useFiliere } from "@/lib/invite";
 import { telechargements } from "@/lib/videoFs";
 import type { Suivi } from "@/lib/videoUi";
 import { lireListe, pourSerie, videosDuChapitre, VIDEOS_FRAIS_MS, VIDEOS_PATH, type ResumeVideo } from "@/lib/videos";
@@ -73,8 +73,8 @@ export default function Library() {
   const finAbo = rappelFin(abo.etat, abo.maintenant);
   const { locale } = useTranslation();
   const ar = locale === "ar";
-  const { user } = useSession();
-  const filiere = user?.bac_filiere === "C" || user?.bac_filiere === "D" ? user.bac_filiere : null;
+  // Série du compte, ou gardée sur le téléphone sans compte.
+  const { filiere } = useFiliere();
 
   const [tab, setTab] = useState<Tab>("bac");
   const [subject, setSubject] = useState<CourseSubject>("maths");

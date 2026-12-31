@@ -11,12 +11,18 @@
  *
  * L'état vit dans ce module, partagé par la carte de l'Accueil et l'onglet
  * Entraînement (useSyncExternalStore).
+ *
+ * Sans compte : les chapitres de la série choisie sur le téléphone, et la
+ * progression gardée seulement sur le téléphone (clé INVITE). À la première
+ * connexion, cette progression est fusionnée avec celle du compte, puis
+ * effacée du téléphone.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 import { api } from "@/lib/api";
 import {
+  jourDe,
   fusionnerEtats,
   nettoyerEtats,
   poidsEtat,
@@ -25,6 +31,7 @@ import {
   type Filiere,
   type Progres,
 } from "@/lib/bacBlanc";
+import { lireFiliereInvite, noterBacBlancDuJour, useFiliere } from "@/lib/invite";
 import { useSession } from "@/lib/useSession";
 
 export type Etats = Record<string, EtatChapitre>;
@@ -55,6 +62,9 @@ function publier(p: Partial<Etat>) {
   etat = { ...etat, ...p };
   for (const f of abonnes) f();
 }
+
+/** Clé de l'élève sans compte (aucune adresse ne peut s'écrire ainsi). */
+export const INVITE = "__invite__";
 
 const cleEtats = (email: string) => `bacup.bacblanc.v1.${email}`;
 const cleChapitre = (email: string) => `bacup.bacblanc.v1.${email}.chapitre`;
@@ -118,7 +128,10 @@ async function charger(email: string): Promise<void> {
   try {
     // Banque déjà sur le téléphone : le site ne la renvoie que si elle a changé.
     const version = etat.banque?.acces ? await AsyncStorage.getItem(cleVersion(email)).catch(() => null) : null;
-    const { data, etag } = await api.getIfChanged<Banque>("/api/bac-blanc", version);
+    // Sans compte : la série vient du téléphone.
+    const filiere = email === INVITE ? await lireFiliereInvite() : null;
+    const chemin = email === INVITE ? `/api/bac-blanc${filiere ? `?filiere=${filiere}` : ""}` : "/api/bac-blanc";
+    const { data, etag } = await api.getIfChanged<Banque>(chemin, version);
     const b = banqueValide(data);
     if (b && etat.cle === email) {
       publier({ banque: b });
@@ -134,6 +147,17 @@ async function charger(email: string): Promise<void> {
     if (etat.cle === email && !etat.banque) publier({ banque: { acces: false, filiere: null, apercu: false, chapitres: [] } });
   }
   if (etat.cle !== email || !etat.banque?.acces) return;
+  // Sans compte : la copie du téléphone est la seule progression.
+  if (email === INVITE) return;
+
+  // Fait sans compte sur ce téléphone : repris sur le compte (une fois).
+  const faitSansCompte = nettoyerEtats(await lireJson(cleEtats(INVITE)));
+  const repris = Object.keys(faitSansCompte).length > 0;
+  if (repris && etat.cle === email) {
+    const fusion = fusionnerEtats(etat.etats ?? {}, faitSansCompte);
+    publier({ etats: fusion });
+    ecrire(cleEtats(email), JSON.stringify(fusion));
+  }
 
   // Progression du compte, fusionnée avec la copie de l'appareil.
   try {
@@ -149,6 +173,10 @@ async function charger(email: string): Promise<void> {
     if (choix) ecrire(cleChapitre(email), choix);
     if (enAvance(courant, sEtats) || (!serveur?.chapitre && choixLocal)) {
       void envoyer({ etats: courant, chapitre: choixLocal ?? undefined });
+    }
+    // Reprise faite (le compte a la copie fusionnée) : le téléphone oublie la progression sans compte.
+    if (repris) {
+      AsyncStorage.multiRemove([cleEtats(INVITE), cleChapitre(INVITE), cleBanque(INVITE), cleVersion(INVITE)]).catch(() => undefined);
     }
   } catch {
     /* hors ligne : la copie locale suffit */
@@ -180,13 +208,21 @@ function sAbonner(f: () => void) {
 const lire = () => etat;
 
 export function useBacBlanc() {
-  const { user } = useSession();
-  const email = user?.email ?? null;
+  const { user, loading } = useSession();
+  // Sans compte (session lue, personne de connecté) : progression sur le téléphone.
+  const email = user?.email ?? (loading ? null : INVITE);
+  const invite = email === INVITE;
+  const { filiere } = useFiliere();
   const s = useSyncExternalStore(sAbonner, lire, lire);
 
   useEffect(() => {
     if (email) void rechargerBacBlanc(email);
   }, [email]);
+
+  // Sans compte : une autre série, d'autres chapitres.
+  useEffect(() => {
+    if (invite && filiere) void rechargerBacBlanc(INVITE, true);
+  }, [invite, filiere]);
 
   const recharger = useCallback((force = false) => (email ? rechargerBacBlanc(email, force) : Promise.resolve()), [email]);
 
@@ -196,6 +232,11 @@ export function useBacBlanc() {
       const suivants = { ...(etat.etats ?? {}), [id]: e };
       publier({ etats: suivants });
       ecrire(cleEtats(email), JSON.stringify(suivants));
+      if (email === INVITE) {
+        // Compte un exercice par jour de bac blanc (invitation au compte au 3e).
+        void noterBacBlancDuJour(jourDe(new Date()));
+        return;
+      }
       void envoyer({ etats: { [id]: e } });
     },
     [email],
@@ -206,7 +247,7 @@ export function useBacBlanc() {
       if (!email || etat.cle !== email) return;
       publier({ chapitre: id });
       ecrire(cleChapitre(email), id);
-      void envoyer({ etats: {}, chapitre: id });
+      if (email !== INVITE) void envoyer({ etats: {}, chapitre: id });
     },
     [email],
   );

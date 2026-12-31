@@ -7,13 +7,15 @@ import { Text } from "@/components/ui";
 import { useBacBlanc } from "@/lib/bacBlancStore";
 import { useTranslation } from "@/lib/i18n";
 import { useCanBuyCredits } from "@/lib/storePolicy";
+import { useSession } from "@/lib/useSession";
 import { colors } from "@/lib/theme";
 
 const ICONS = { home: House, entrainement: Target, annales: BookOpenText, library: Books, topup: Wallet, referrals: Gift, profile: UserCircle } as const;
 type TabName = keyof typeof ICONS;
 /**
  * L'onglet Recharger n'apparaît que pour un admin (et jamais sur iPhone),
- * l'onglet Entraînement que si le bac blanc est ouvert à ce compte.
+ * l'onglet Entraînement que si le bac blanc est ouvert à ce compte,
+ * l'onglet Parrainage qu'avec un compte.
  */
 const ALL_TABS: TabName[] = ["home", "entrainement", "annales", "library", "topup", "referrals", "profile"];
 
@@ -27,7 +29,10 @@ export function TabDock({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const canBuy = useCanBuyCredits();
   const bacBlanc = useBacBlanc().banque;
   const avecEntrainement = !!bacBlanc?.acces && bacBlanc.chapitres.length > 0;
-  const dockTabs = ALL_TABS.filter((n) => (n !== "topup" || canBuy) && (n !== "entrainement" || avecEntrainement));
+  const { user } = useSession();
+  const dockTabs = ALL_TABS.filter(
+    (n) => (n !== "topup" || canBuy) && (n !== "entrainement" || avecEntrainement) && (n !== "referrals" || !!user),
+  );
   const labels: Record<TabName, string> = {
     home: t.nav.home,
     entrainement: t.nav.entrainement,

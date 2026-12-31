@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Coins, SignOut, WarningCircle, WhatsappLogo } from "phosphor-react-native";
+import { Coins, SignIn, SignOut, WarningCircle, WhatsappLogo } from "phosphor-react-native";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,8 +17,9 @@ import { useSession } from "@/lib/useSession";
 export function AppHeader() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { t } = useTranslation();
-  const { user, logout } = useSession();
+  const { t, locale } = useTranslation();
+  const ar = locale === "ar";
+  const { user, loading, logout } = useSession();
   const CAN_BUY_CREDITS = useCanBuyCredits();
   const [confirm, setConfirm] = useState(false);
   const credits = user?.dm_credits ?? null;
@@ -64,14 +65,28 @@ export function AppHeader() {
             <WhatsappLogo size={19} weight="fill" color="#fff" />
           </Pressable>
           <LanguageToggle />
-          <Pressable
-            onPress={() => setConfirm(true)}
-            accessibilityLabel={t.nav.logout}
-            className="h-9 w-9 items-center justify-center rounded-full border border-line bg-white/90 active:scale-[0.96]"
-            style={shadowSoft}
-          >
-            <SignOut size={18} weight="bold" color={colors.muted} />
-          </Pressable>
+          {!user && !loading ? (
+            // Sans compte : l'appli reste ouverte, on propose la connexion.
+            <Pressable
+              onPress={() => router.push("/(auth)/login")}
+              accessibilityLabel={ar ? "تسجيل الدخول" : "Se connecter"}
+              className="h-9 flex-row items-center gap-1.5 rounded-full px-3 active:scale-[0.96]"
+              style={{ backgroundColor: colors.brand }}
+            >
+              <SignIn size={16} weight="bold" color="#fff" />
+              <Text className="text-[12.5px] font-bold text-white">{ar ? "دخول" : "Connexion"}</Text>
+            </Pressable>
+          ) : null}
+          {user ? (
+            <Pressable
+              onPress={() => setConfirm(true)}
+              accessibilityLabel={t.nav.logout}
+              className="h-9 w-9 items-center justify-center rounded-full border border-line bg-white/90 active:scale-[0.96]"
+              style={shadowSoft}
+            >
+              <SignOut size={18} weight="bold" color={colors.muted} />
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
@@ -86,7 +101,8 @@ export function AppHeader() {
         onConfirm={async () => {
           setConfirm(false);
           await logout();
-          router.replace("/(auth)/login");
+          // L'appli reste ouverte sans compte.
+          router.replace("/(tabs)/home");
         }}
       />
     </View>
