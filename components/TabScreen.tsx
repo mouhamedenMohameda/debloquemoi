@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject } from "react";
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View, type ScrollViewInstance } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/components/AppHeader";
 import { DOCK_SPACE } from "@/components/TabDock";
@@ -23,6 +24,8 @@ export function TabScreen({
   /** Éléments posés au-dessus de l'écran (modales, tiroirs). */
   overlay?: ReactNode;
 }) {
+  // Le dock flotte au-dessus de la barre d'accueil : on garde sa place en plus.
+  const bas = DOCK_SPACE + useSafeAreaInsets().bottom;
   return (
     <View className="flex-1">
       <Backdrop />
@@ -31,7 +34,7 @@ export function TabScreen({
         <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <ScrollView
             ref={scrollRef}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: DOCK_SPACE }}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: bas }}
             keyboardShouldPersistTaps="handled"
             refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}
           >
@@ -39,7 +42,7 @@ export function TabScreen({
           </ScrollView>
         </KeyboardAvoidingView>
       ) : (
-        <View className="flex-1" style={{ paddingBottom: DOCK_SPACE }}>
+        <View className="flex-1" style={{ paddingBottom: bas }}>
           {children}
         </View>
       )}

@@ -175,6 +175,18 @@ export function nombreVues(videos: { id: string }[], suivis: Record<string, Suiv
   return videos.filter((v) => etatDe(suivis[v.id]) === "vue").length;
 }
 
+/** L'avance dans toute la série (0 à 1), chaque vidéo comptée selon sa durée. */
+export function avanceSerie(videos: { id: string; duree: number }[], suivis: Record<string, Suivi | null | undefined>): number {
+  const total = videos.reduce((s, v) => s + Math.max(0, v.duree), 0);
+  if (total <= 0) return 0;
+  const vu = videos.reduce((s, v) => {
+    const x = suivis[v.id];
+    const f = etatDe(x) === "vue" ? 1 : etatDe(x) === "commencee" ? Math.min(1, Math.max(0, x?.avance ?? 0)) : 0;
+    return s + f * Math.max(0, v.duree);
+  }, 0);
+  return Math.min(1, vu / total);
+}
+
 /** La place d'une vidéo dans sa série, et la suivante. */
 export function placeDansSerie<T extends Rangee>(videos: T[], id: string): { rang: number; total: number; suivante: T | null } | null {
   const v = videos.find((x) => x.id === id);

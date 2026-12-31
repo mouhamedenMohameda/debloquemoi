@@ -5,6 +5,7 @@
 import {
   aReprendre,
   avance,
+  avanceSerie,
   cadreCouche,
   chrono,
   dureeCourte,
@@ -93,6 +94,9 @@ suivis.b = suivis.d = { etape: 0, t: 0, avance: 1, vue: true };
 same("tout vu : on revoit la première", [aReprendre(s, suivis)?.video.id, aReprendre(s, suivis)?.etat], ["a", "vue"]);
 same("vues", nombreVues(s, suivis), 4);
 same("série vide", aReprendre([], {}), null);
+same("avance de série : tout vu", avanceSerie(s, suivis), 1);
+same("avance de série : une vidéo à 10 % sur 4 de même durée", avanceSerie(s, { a: { etape: 0, t: 40, avance: 0.1 } }), 0.025);
+same("avance de série : rien", avanceSerie(s, {}), 0);
 same("place et suivante", placeDansSerie(liste, "b"), { rang: 2, total: 4, suivante: V("c", 3) });
 same("dernière : pas de suivante", placeDansSerie(liste, "d")?.suivante, null);
 same("inconnue", placeDansSerie(liste, "z"), null);

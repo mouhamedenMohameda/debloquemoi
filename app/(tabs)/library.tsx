@@ -20,8 +20,8 @@
  */
 import { BookOpenText, Books, GraduationCap, MagnifyingGlass, Trophy, X } from "phosphor-react-native";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
 
 import { CourseCard } from "@/components/CourseCard";
 import { LibraryCard } from "@/components/LibraryCard";
@@ -254,21 +254,12 @@ export default function Library() {
                   <SubjectButton key={s.id} label={s.label[locale]} active={subject === s.id} onPress={() => pickSubject(s.id)} />
                 ))}
               </View>
-              <View className="mt-3 flex-row flex-wrap gap-2">
-                <SectionChip label={ar ? "كل الفصول" : "Tous les chapitres"} active={chapter === null} onPress={() => setChapter(null)} />
-                {chapters.map((c) => (
-                  <SectionChip key={c.id} label={c.label[locale]} active={chapter === c.id} onPress={() => setChapter(c.id)} />
-                ))}
-              </View>
-              <Text className="mt-2 px-1 text-xs leading-[18px] text-muted">
-                {subject === "maths"
-                  ? ar
-                    ? `${subjectCourses.length} درساً مجانياً بصيغة PDF وبالفرنسية: دروس BacUp أولاً، ثم دروس تحت رخصة حرة. اسم المؤلف تحت كل درس.`
-                    : `${subjectCourses.length} cours gratuits en PDF, en français : d'abord les cours BacUp, puis des cours sous licence libre. L'auteur est indiqué sous chaque cours.`
-                  : ar
-                    ? `${subjectCourses.length} دروس BacUp مجانية بصيغة PDF وبالفرنسية، درس لكل فصل، مع مواضيع الباك الموريتاني.`
-                    : `${subjectCourses.length} cours BacUp gratuits en PDF, en français, un par chapitre, avec les vrais sujets du bac mauritanien.`}
-              </Text>
+              {/* Chapitres : une seule ligne qui défile de côté */}
+              <ChapitresDefilants
+                items={[{ id: null, label: ar ? "كل الفصول" : "Tous les chapitres" }, ...chapters.map((c) => ({ id: c.id, label: c.label[locale] }))]}
+                actif={chapter}
+                onChoisir={setChapter}
+              />
             </>
           ) : null}
 
@@ -338,6 +329,19 @@ export default function Library() {
           )
         ) : null}
 
+        {/* Les cours PDF, sous les vidéos */}
+        {tab === "cours" && !searching && courses.length ? (
+          <Text className="px-1 text-xs leading-[18px] text-muted">
+            {subject === "maths"
+              ? ar
+                ? `${subjectCourses.length} درساً مجانياً بصيغة PDF وبالفرنسية: دروس BacUp أولاً، ثم دروس تحت رخصة حرة. اسم المؤلف تحت كل درس.`
+                : `${subjectCourses.length} cours gratuits en PDF, en français : d'abord les cours BacUp, puis des cours sous licence libre. L'auteur est indiqué sous chaque cours.`
+              : ar
+                ? `${subjectCourses.length} دروس BacUp مجانية بصيغة PDF وبالفرنسية، درس لكل فصل، مع مواضيع الباك الموريتاني.`
+                : `${subjectCourses.length} cours BacUp gratuits en PDF, en français, un par chapitre, avec les vrais sujets du bac mauritanien.`}
+          </Text>
+        ) : null}
+
         {/* Cours BacUp et cours libres, groupés par chapitre */}
         {courses.map((c, i) => {
           const ch = chapter ?? c.chapters[0];
@@ -396,6 +400,49 @@ function SubjectButton({ label, active, onPress }: { label: string; active: bool
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+/**
+ * Chapitres sur une seule ligne qui défile de côté (13 chapitres de maths en
+ * pastilles prenaient la moitié de l'écran). La pastille choisie reste visible.
+ */
+function ChapitresDefilants({ items, actif, onChoisir }: { items: { id: ChapterId | null; label: string }[]; actif: ChapterId | null; onChoisir: (c: ChapterId | null) => void }) {
+  const ref = useRef<ScrollViewInstance | null>(null);
+  const places = useRef(new Map<string, { x: number; w: number }>());
+  const largeur = useRef(0);
+  const cle = actif ?? "tous";
+  const centrer = useCallback(
+    (anime: boolean) => {
+      const p = places.current.get(cle);
+      if (!p || !largeur.current) return;
+      ref.current?.scrollTo({ x: Math.max(0, p.x + p.w / 2 - largeur.current / 2), animated: anime });
+    },
+    [cle],
+  );
+  useEffect(() => centrer(true), [centrer]);
+  return (
+    <ScrollView
+      ref={ref}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      onLayout={(e) => (largeur.current = e.nativeEvent.layout.width)}
+      className="mt-3"
+      style={{ marginHorizontal: -16 }}
+      contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
+    >
+      {items.map((c) => (
+        <View
+          key={c.id ?? "tous"}
+          onLayout={(e) => {
+            places.current.set(c.id ?? "tous", { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width });
+            if ((c.id ?? "tous") === cle) centrer(false);
+          }}
+        >
+          <SectionChip label={c.label} active={actif === c.id} onPress={() => onChoisir(c.id)} />
+        </View>
+      ))}
+    </ScrollView>
   );
 }
 
