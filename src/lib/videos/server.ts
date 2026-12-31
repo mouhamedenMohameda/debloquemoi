@@ -78,9 +78,11 @@ function adresses(c: Catalogue, stockage: Stockage, signer = videosPayantes()) {
 export async function listeVideos(): Promise<(ResumeVideo & { gratuite: boolean })[]> {
   const c = await catalogueVideos();
   const gratuites = videosGratuites(c.videos);
+  const payantes = videosPayantes();
   // La liste ne sert qu'aux tailles : adresses jamais signées ici.
   const a = adresses(c, stockageVideos(), false);
-  return videosPubliees(c.videos).map((v) => ({ ...resumeVideo(v, a), gratuite: gratuites.has(v.id) }));
+  // Vidéos payantes éteintes : tout est ouvert (l'appli ne met aucun cadenas).
+  return videosPubliees(c.videos).map((v) => ({ ...resumeVideo(v, a), gratuite: !payantes || gratuites.has(v.id) }));
 }
 
 /** Une vidéo publiée, avec l'adresse de chaque fichier (`brouillon` : l'admin voit aussi les brouillons). */
@@ -94,5 +96,5 @@ export async function videoPourEleve(id: string, brouillon = false): Promise<Vid
 export async function estGratuite(id: string): Promise<boolean | null> {
   const c = await catalogueVideos();
   if (!c.videos.some((x) => x.id === id && x.etat === "publie")) return null;
-  return videosGratuites(c.videos).has(id);
+  return !videosPayantes() || videosGratuites(c.videos).has(id);
 }

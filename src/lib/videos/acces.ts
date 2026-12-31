@@ -47,11 +47,11 @@ export type EtatSession = {
 
 export type Decision =
   | { ok: true }
-  | { ok: false; status: 401 | 403 | 426; raison: "connexion" | "abonnement" | "appareil" | "version"; message: string };
+  | { ok: false; status: 401 | 403 | 426 | 503; raison: "connexion" | "indisponible" | "abonnement" | "appareil" | "version"; message: string };
 
 /**
  * Une vidéo peut-elle être donnée (détail et adresses) ?
- * `session` null : pas connecté, ou auth-api n'a pas répondu (on refuse alors une vidéo payante).
+ * `session` null : auth-api n'a pas répondu (on refuse alors une vidéo payante, sans déconnecter).
  */
 export function decisionVideo(p: {
   payantes: boolean;
@@ -62,8 +62,12 @@ export function decisionVideo(p: {
   versionMin: string;
 }): Decision {
   if (!p.payantes || p.gratuite) return { ok: true };
-  if (!p.connecte || !p.session || !p.session.valid) {
+  if (!p.connecte || (p.session && !p.session.valid)) {
     return { ok: false, status: 401, raison: "connexion", message: "Connecte-toi pour regarder cette vidéo." };
+  }
+  // auth-api muet : on refuse sans déconnecter (un 401 ferait sortir l'élève de l'appli).
+  if (!p.session) {
+    return { ok: false, status: 503, raison: "indisponible", message: "Vérification de l'abonnement impossible pour l'instant. Réessaie dans un moment." };
   }
   if (!versionAuMoins(p.version, p.versionMin)) {
     return { ok: false, status: 426, raison: "version", message: "Mets à jour BacUp pour regarder les vidéos." };

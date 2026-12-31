@@ -346,7 +346,7 @@ test("qui reçoit une vidéo payante", () => {
     return d.ok ? "ok" : d.raison;
   };
   assert.equal(raison({ connecte: false, session: null }), "connexion");
-  assert.equal(raison({ session: null }), "connexion"); // auth-api muet : refus
+  assert.equal(raison({ session: null }), "indisponible"); // auth-api muet : refus sans déconnecter
   assert.equal(raison({ session: { ...abonne, valid: false } }), "connexion");
   assert.equal(raison({ version: "1.0.3", session: abonne }), "version");
   assert.equal(raison({ session: { ...abonne, video_sub_active: false } }), "abonnement");
