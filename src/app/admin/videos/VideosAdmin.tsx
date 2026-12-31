@@ -642,7 +642,7 @@ export function VideosAdmin() {
             body: JSON.stringify({ etat: quoi === "publier" ? "publie" : "brouillon" }),
           });
     if (!r.ok) return setErreurs(await erreursDe(r));
-    setMessage(quoi === "supprimer" ? "Vidéo supprimée." : quoi === "publier" ? "Vidéo publiée." : "Vidéo retirée : redevenue brouillon.");
+    setMessage(quoi === "supprimer" ? "Vidéo supprimée." : quoi === "publier" ? "Vidéo publiée." : "Vidéo cachée aux élèves : elle reste ici en brouillon. Pour l'enlever de la liste, clique sur Supprimer.");
     await charger();
   }
 
@@ -750,7 +750,7 @@ export function VideosAdmin() {
                   </button>
                   {v.etat === "publie" ? (
                     <button className={boutonClair} onClick={() => action(v, "retirer")}>
-                      Retirer
+                      Cacher aux élèves
                     </button>
                   ) : (
                     <button className={boutonClair} onClick={() => action(v, "publier")}>
