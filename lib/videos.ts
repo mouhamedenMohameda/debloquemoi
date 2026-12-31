@@ -47,6 +47,8 @@ type Commun = {
   consignes_ar?: string;
   duree: number;
   qualites: Qualite[];
+  /** Vidéo d'essai, ouverte sans abonnement. Absent (ancien site) : ouverte. */
+  gratuite: boolean;
 };
 
 export type ResumeVideo = Commun & { etapes: number; etapes_voix: number; octets: Partial<Record<Qualite, number>> };
@@ -88,6 +90,7 @@ function commun(v: Obj): Commun | null {
     ...opt("consignes_ar", 2500),
     duree,
     qualites,
+    gratuite: v.gratuite !== false,
   };
 }
 

@@ -8,7 +8,7 @@
  *   - la recherche : des lignes simples.
  */
 import { router } from "expo-router";
-import { CaretDown, CaretLeft, CaretRight, CheckCircle, DownloadSimple, Play } from "phosphor-react-native";
+import { CaretDown, CaretLeft, CaretRight, CheckCircle, DownloadSimple, LockSimple, Play } from "phosphor-react-native";
 import { memo, useMemo, useState } from "react";
 import { I18nManager, Pressable, ScrollView, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
@@ -176,6 +176,8 @@ const LigneVideo = memo(function LigneVideo({
   const ar = locale === "ar";
   const etat = etatDe(suivi);
   const titre = titreDe(v, ar);
+  // Vidéo réservée aux abonnés (le site dit laquelle est gratuite) : cadenas.
+  const ferme = !v.gratuite;
   const F = Fleche();
   const etatTexte = etat === "vue" ? (ar ? "شوهد" : "vue") : etat === "commencee" ? (ar ? `${Math.round((suivi?.avance ?? 0) * 100)}٪` : `${Math.round((suivi?.avance ?? 0) * 100)} %`) : ar ? "لم يُشاهد" : "pas encore vue";
   return (
@@ -198,8 +200,9 @@ const LigneVideo = memo(function LigneVideo({
           {titre}
         </Text>
         <View className="mt-0.5 flex-row items-center gap-1.5">
+          {ferme ? <LockSimple size={12} weight="bold" color={colors.muted} /> : null}
           <Text numberOfLines={1} className="text-[12px] text-muted">
-            {ar ? `${v.etapes} مراحل` : `${v.etapes} étapes`}
+            {ferme ? (ar ? "للمشتركين · " : "Abonnés · ") : ""}{ar ? `${v.etapes} مراحل` : `${v.etapes} étapes`}
           </Text>
           {horsLigne ? <DownloadSimple size={13} weight="bold" color={colors.brand2} /> : null}
         </View>
@@ -275,6 +278,8 @@ const CarteVideo = memo(function CarteVideo({ video: v, rang, suivi, horsLigne }
   const { locale } = useTranslation();
   const ar = locale === "ar";
   const titre = titreDe(v, ar);
+  // Vidéo réservée aux abonnés (le site dit laquelle est gratuite) : cadenas.
+  const ferme = !v.gratuite;
   return (
     <Pressable onPress={() => ouvrir(v.id)} accessibilityRole="button" accessibilityLabel={`${ar ? "فيديو" : "Vidéo"} ${rang} : ${titre}`} className="active:scale-[0.98]" style={{ width: LARGEUR_CARTE }}>
       <VideoThumb rang={rang} duree={v.duree} etat={etatDe(suivi)} avance={suivi?.avance ?? 0} horsLigne={horsLigne} largeur={LARGEUR_CARTE} ar={ar} />
@@ -282,7 +287,7 @@ const CarteVideo = memo(function CarteVideo({ video: v, rang, suivi, horsLigne }
         {titre}
       </Text>
       <Text numberOfLines={1} className="mt-0.5 px-0.5 text-[12px] text-muted">
-        {ar ? `${v.etapes} مراحل` : `${v.etapes} étapes`}
+        {ferme ? (ar ? "للمشتركين · " : "Abonnés · ") : ""}{ar ? `${v.etapes} مراحل` : `${v.etapes} étapes`}
       </Text>
     </Pressable>
   );
