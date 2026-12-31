@@ -26,7 +26,8 @@ export default function AdminVideosPage() {
           </Link>
         </div>
         <p className="mt-2 text-sm text-slate-600">
-          Choisis le dossier « publication » que l&apos;outil vidéo a fait pour une notion. Une vidéo publiée apparaît dans
+          Ajoute le dossier « publication » que l&apos;outil vidéo a fait pour une notion, ou un dossier qui en contient
+          plusieurs : la page se remplit toute seule (titre, chapitre, série, place, consignes). Une vidéo publiée apparaît dans
           l&apos;appli, dans la Bibliothèque, onglet « Cours », sous son chapitre, avec tes consignes. L&apos;élève la
           télécharge étape par étape et la regarde sans connexion. Pour changer la voix d&apos;une étape, relance voix.py puis
           « Nouvelle version » avec le même dossier : seuls les fichiers changés partent.

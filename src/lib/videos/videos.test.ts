@@ -16,6 +16,7 @@ util.registerTsResolve();
 const V: typeof import("./sommaire") = await import(new URL("./sommaire.ts", import.meta.url).href);
 const S: typeof import("./store") = await import(new URL("./store.ts", import.meta.url).href);
 const K: typeof import("./s3") = await import(new URL("./s3.ts", import.meta.url).href);
+const G: typeof import("./deviner") = await import(new URL("./deviner.ts", import.meta.url).href);
 
 const ESSAI = JSON.parse(await readFile(new URL("./fixtures/sommaire-essai.json", import.meta.url), "utf8"));
 const essai = () => structuredClone(ESSAI);
@@ -139,6 +140,38 @@ test("champs : chapitre de la bonne matière, consignes sur plusieurs lignes gar
   assert.equal(V.lireMeta({ ...META, titre: "ab" }).ok, false);
   assert.equal(V.lireMeta({ ...META, consignes: "x".repeat(V.CONSIGNES_MAX + 1) }).ok, false);
   assert.equal(ok(V.lireMeta({ ...META, ordre: "" })).ordre, 1);
+});
+
+// ── Formulaire rempli tout seul ─────────────────────────────────────────────
+
+test("formulaire rempli d'après le dossier : chapitre, série, place devinés", () => {
+  // Les chapitres écrits par l'outil vidéo sur les notions déjà prêtes.
+  const cas: [Record<string, unknown>, string, string, number | null][] = [
+    [{ slug: "pc_rlc_n01_dipole_rc", titre: "Le dipôle RC", chapitre: "Circuits RC, RL et RLC", niveau: "Terminale C", numero: "1" }, "pc-rlc", "C", 1],
+    [{ slug: "maths_lnexp_n07_fonction_exp", titre: "La fonction exponentielle", chapitre: "Fonctions ln et exp", niveau: "Terminale C et D", numero: "7" }, "logexp", "CD", 7],
+    [{ slug: "sn_gen_n12_lire_pedigree", titre: "Lire un pedigree", chapitre: "Génétique", niveau: "Terminale C et D", numero: "12" }, "svt-genetique", "CD", 12],
+    [{ slug: "x", titre: "Acides faibles et pH", chapitre: "", niveau: "Terminale D" }, "pc-acides-bases", "D", null],
+    [{ slug: "notion_n03_y", titre: "Le pendule simple", niveau: "" }, "pc-oscillations", "CD", 3],
+  ];
+  for (const [s, chapitre, serie, ordre] of cas) {
+    const d = G.deviner(s);
+    assert.deepEqual([d.chapitre, d.serie, d.ordre], [chapitre, serie, ordre], String(s.slug));
+  }
+  // Le sommaire d'essai (« Électricité », titre « Charge d'un condensateur ») : reconnu par le titre.
+  const e = G.deviner(essai());
+  assert.deepEqual([e.titre, e.matiere, e.chapitre, e.serie], ["Charge d'un condensateur", "pc", "pc-rlc", "CD"]);
+  assert.deepEqual(G.deviner({ titre: "Notion sans repère" }).chapitre, null);
+});
+
+test("formulaire : ce que l'outil écrit (bloc app) et consignes.txt passent avant les suppositions", () => {
+  const s = { ...essai(), app: { chapitre_id: "pc-ondes", serie: "C", ordre: 4, titre_ar: "شحن مكثف", consignes: "Du bloc app." } };
+  const d = G.deviner(s, { consignes: "  Du fichier consignes.txt.\n" });
+  assert.deepEqual(
+    [d.chapitre, d.matiere, d.serie, d.ordre, d.titre_ar, d.consignes, d.devine],
+    ["pc-ondes", "pc", "C", 4, "شحن مكثف", "Du fichier consignes.txt.", []],
+  );
+  assert.equal(G.deviner(s).consignes, "Du bloc app.");
+  assert.equal(ok(V.lireSommaire(s)).etapes.length, 7, "le bloc app ne gêne pas la lecture du sommaire");
 });
 
 // ── Signature S3 ────────────────────────────────────────────────────────────
