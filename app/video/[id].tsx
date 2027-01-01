@@ -184,6 +184,12 @@ export default function VideoScreen() {
   const q = useMemo(() => (video ? choisirQualite(video.qualites, choix, debitOuverture.current ?? null) : "360p"), [video, choix]);
 
   const presents = dl?.presents ?? new Set<string>();
+  // Un fichier de cette vidéo refusé par le site (réservée aux abonnés) : cadenas, et la copie gardée part.
+  const refuseIci =
+    !!video && !!dl?.refuses?.size && video.etapes.some((e) => [...Object.values(e.video.fichiers), e.voix].some((f) => !!f && dl.refuses.has(f.sha256)));
+  useEffect(() => {
+    if (refuseIci && video) void t?.oublier(video.id).catch(() => undefined);
+  }, [refuseIci, video, t]);
   const etapesPretes = video ? video.etapes.filter((e) => etapePrete(e, q, presents)).length : 0;
   const toutLa = !!video && etapesPretes === video.etapes.length;
   const durees = useMemo(() => video?.etapes.map((e) => e.duree) ?? [], [video]);
@@ -385,7 +391,7 @@ export default function VideoScreen() {
 
       {!t ? (
         <Message texte={ar ? "تُشاهد الفيديوهات في تطبيق BacUp على الهاتف." : "Les vidéos se regardent dans l'appli BacUp, sur le téléphone."} />
-      ) : refus || video?.gratuite === false ? (
+      ) : refus || video?.gratuite === false || refuseIci ? (
         <Message
           texte={
             ar

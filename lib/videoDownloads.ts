@@ -41,6 +41,9 @@ export type MiniStore = {
   removeItem(key: string): Promise<unknown>;
 };
 
+/** Le site refuse le fichier (401, 403) : inutile de réessayer. */
+export class ErreurRefus extends Error {}
+
 export class ErreurReseau extends Error {
   readonly reprise: string | null;
   constructor(message: string, reprise: string | null = null) {
@@ -59,6 +62,8 @@ export type EtatTelechargement = {
   /** Plus de réseau après plusieurs essais : la file attend que l'élève réessaie. */
   bloque: boolean;
   debitKbps: number | null;
+  /** Fichiers que le site refuse (vidéo réservée aux abonnés) : l'écran montre le cadenas au lieu de réessayer. */
+  refuses: Set<string>;
 };
 
 const CLE = "bacup.videos.v1";
@@ -86,7 +91,7 @@ export function creerTelechargements(opts: {
   const { fs, store, now = Date.now } = opts;
   const attendre = opts.attendre ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const dossier = `${fs.dir}f/`;
-  const etat: EtatTelechargement = { presents: new Set(), enCours: null, restants: 0, bloque: false, debitKbps: null };
+  const etat: EtatTelechargement = { presents: new Set(), enCours: null, restants: 0, bloque: false, debitKbps: null, refuses: new Set() };
   const abonnes = new Set<(e: EtatTelechargement) => void>();
   let file: Fichier[] = [];
   let actif: Promise<void> | null = null;
@@ -129,6 +134,7 @@ export function creerTelechargements(opts: {
           etat.enCours = { sha256: f.sha256, fait, total: total > 0 ? total : f.octets };
           notifier();
         }, reprise);
+        if (status === 401 || status === 403) throw new ErreurRefus(`HTTP ${status}`);
         if (status !== 200 && status !== 206) throw new Error(`HTTP ${status}`);
         break;
       } catch (e) {
@@ -142,7 +148,7 @@ export function creerTelechargements(opts: {
         // Réponse inattendue du serveur, ou reprise refusée : on recommence ce fichier depuis le début, une fois.
         await fs.supprimer(part).catch(() => undefined);
         await store.removeItem(cleReprise).catch(() => undefined);
-        if (reprise === null || essai > 0) throw e;
+        if (e instanceof ErreurRefus || reprise === null || essai > 0) throw e;
         reprise = null;
       }
     }
@@ -175,6 +181,13 @@ export function creerTelechargements(opts: {
           notifier();
           return;
         }
+        if (e instanceof ErreurRefus) {
+          // Vidéo réservée aux abonnés : la file s'arrête (les autres fichiers seraient refusés aussi).
+          etat.refuses.add(f.sha256);
+          file = [];
+          notifier();
+          return;
+        }
         // Fichier refusé ou abîmé deux fois : on passe au suivant, il sera redemandé plus tard.
         file.shift();
       }
@@ -193,7 +206,7 @@ export function creerTelechargements(opts: {
 
   return {
     init,
-    etat: () => ({ ...etat, presents: new Set(etat.presents) }),
+    etat: () => ({ ...etat, presents: new Set(etat.presents), refuses: new Set(etat.refuses) }),
     abonner(fn: (e: EtatTelechargement) => void): () => void {
       abonnes.add(fn);
       return () => abonnes.delete(fn);
@@ -201,6 +214,8 @@ export function creerTelechargements(opts: {
     /** Met ces fichiers en tête de la file (dans cet ordre) et lance les téléchargements. */
     async demander(fichiers: Fichier[]): Promise<void> {
       await init();
+      // Redemandés (abonnement pris entre-temps…) : on réessaie.
+      for (const f of fichiers) etat.refuses.delete(f.sha256);
       const voulus = fichiers.filter((f) => !etat.presents.has(f.sha256));
       const enTete = new Set(voulus.map((f) => f.sha256));
       // Le fichier en cours reste en tête : il n'est pas coupé.
