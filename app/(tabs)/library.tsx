@@ -59,7 +59,8 @@ import { AJOUTS_PATH, AJOUTS_VIDES, lireAjouts, type AjoutsBibliotheque } from "
 import { colors, shadowSoft } from "@/lib/theme";
 import { useBlocageEcran } from "@/lib/blocageEcran";
 import { useAbonnement } from "@/lib/videoAbo";
-import { rappelFin } from "@/lib/videoAcces";
+import { abonne, rappelFin } from "@/lib/videoAcces";
+import { useSession } from "@/lib/useSession";
 import { useFiliere } from "@/lib/invite";
 import { telechargements } from "@/lib/videoFs";
 import type { Suivi } from "@/lib/videoUi";
@@ -118,6 +119,21 @@ export default function Library() {
       };
     }, []),
   );
+  // Vidéos réservées aux abonnés gardées sur le téléphone (téléchargées quand tout était ouvert) :
+  // effacées dès que la liste du site les marque comme payantes, sauf pour un abonné.
+  // L'état de l'abonnement gardé se lit après l'écran : le profil du compte (gardé aussi) tranche avant.
+  const { user: compte, loading: compteEnCours } = useSession();
+  const estAbonne = abonne(abo.etat, abo.maintenant) || !!compte?.video_sub_active;
+  useEffect(() => {
+    const t = telechargements();
+    if (compteEnCours || estAbonne || !t || !videos.length || !videosGardees.size) return;
+    const payantes = videos.filter((v) => !v.gratuite && videosGardees.has(v.id)).map((v) => v.id);
+    if (!payantes.length) return;
+    void Promise.all(payantes.map((id) => t.oublier(id).catch(() => 0))).then(() =>
+      setVideosGardees((g) => new Set([...g].filter((id) => !payantes.includes(id)))),
+    );
+  }, [compteEnCours, estAbonne, videos, videosGardees]);
+
   // Au retour sur l'onglet : une vidéo vient peut-être d'être téléchargée, retirée ou regardée.
   const [suivis, setSuivis] = useState<Record<string, Suivi>>({});
   const idsVideos = videos.map((v) => v.id).join(",");

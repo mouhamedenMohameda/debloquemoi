@@ -189,6 +189,12 @@ export default function VideoScreen() {
   const q = useMemo(() => (video ? choisirQualite(video.qualites, choix, debitOuverture.current ?? null) : "360p"), [video, choix]);
 
   const presents = dl?.presents ?? new Set<string>();
+  // Un fichier de cette vidéo refusé par le site (réservée aux abonnés) : cadenas, et la copie gardée part.
+  const refuseIci =
+    !!video && !!dl?.refuses?.size && video.etapes.some((e) => [...Object.values(e.video.fichiers), e.voix].some((f) => !!f && dl.refuses.has(f.sha256)));
+  useEffect(() => {
+    if (refuseIci && video) void t?.oublier(video.id).catch(() => undefined);
+  }, [refuseIci, video, t]);
   const etapesPretes = video ? video.etapes.filter((e) => etapePrete(e, q, presents)).length : 0;
   const toutLa = !!video && etapesPretes === video.etapes.length;
   const durees = useMemo(() => video?.etapes.map((e) => e.duree) ?? [], [video]);
@@ -352,7 +358,7 @@ export default function VideoScreen() {
   const consignes = video ? consignesDe(video, ar) : null;
   // Vidéo payante : abonnement en cours et vérifié en ligne il y a moins de 7 jours (lib/videoAcces.ts).
   // Un refus du site passe avant une copie gardée sur le téléphone (gardée quand toutes les vidéos étaient ouvertes).
-  const verrou: "ok" | "abonnement" | "verifier" | "refus" = refus ? "refus" : video ? acces(video.gratuite, abo.etat, abo.maintenant) : "ok";
+  const verrou: "ok" | "abonnement" | "verifier" | "refus" = refus || refuseIci ? "refus" : video ? acces(video.gratuite, abo.etat, abo.maintenant) : "ok";
   const enCours = dl?.enCours;
   const chapitre = video ? (CHAPTERS.find((c) => c.id === video.chapitre)?.label[locale] ?? "") : "";
   const rangTexte = place ? (ar ? `الفيديو ${place.rang} من ${place.total}` : `Vidéo ${place.rang} sur ${place.total}`) : "";
