@@ -29,10 +29,10 @@ export function lienIos(env: Record<string, string | undefined> = process.env): 
 
 /**
  * Invitation au groupe WhatsApp de la communauté BacUp.
- * À REMPLIR : colle ici le lien https://chat.whatsapp.com/… (ou WHATSAPP_GROUPE_URL
- * sur le serveur). Tant qu'il est vide, le bouton n'est pas affiché.
+ * WHATSAPP_GROUPE_URL sur le serveur le remplace (si le lien est réinitialisé).
+ * Lien vide ou invalide : le bouton n'est pas affiché.
  */
-export const LIEN_GROUPE_WHATSAPP_DEFAUT = "";
+export const LIEN_GROUPE_WHATSAPP_DEFAUT = "https://chat.whatsapp.com/H5moppTY9pN4sEUjK6VXhJ";
 
 export function lienGroupeWhatsapp(env: Record<string, string | undefined> = process.env): string | null {
   const u = env.WHATSAPP_GROUPE_URL?.trim() || LIEN_GROUPE_WHATSAPP_DEFAUT;
