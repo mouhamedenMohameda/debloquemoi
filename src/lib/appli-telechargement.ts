@@ -27,6 +27,18 @@ export function lienIos(env: Record<string, string | undefined> = process.env): 
   return u && /^https:\/\//.test(u) ? u : LIEN_IOS_DEFAUT;
 }
 
+/**
+ * Invitation au groupe WhatsApp de la communauté BacUp.
+ * À REMPLIR : colle ici le lien https://chat.whatsapp.com/… (ou WHATSAPP_GROUPE_URL
+ * sur le serveur). Tant qu'il est vide, le bouton n'est pas affiché.
+ */
+export const LIEN_GROUPE_WHATSAPP_DEFAUT = "";
+
+export function lienGroupeWhatsapp(env: Record<string, string | undefined> = process.env): string | null {
+  const u = env.WHATSAPP_GROUPE_URL?.trim() || LIEN_GROUPE_WHATSAPP_DEFAUT;
+  return /^https:\/\/chat\.whatsapp\.com\/\S+$/.test(u) ? u : null;
+}
+
 /** L'APK posé sur le serveur : poids et date, ou null s'il n'y est pas encore. */
 export async function apkDisponible(chemin = cheminApk()): Promise<{ chemin: string; octets: number; modifie: Date } | null> {
   try {

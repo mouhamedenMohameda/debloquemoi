@@ -3,8 +3,9 @@
  * par Google Play) et pour iPhone (App Store). En français et en arabe.
  */
 import type { Metadata } from "next";
+import { WhatsappLogo } from "@phosphor-icons/react/dist/ssr";
 
-import { apkDisponible, cheminApk32, lienIos } from "@/lib/appli-telechargement";
+import { apkDisponible, cheminApk32, lienGroupeWhatsapp, lienIos } from "@/lib/appli-telechargement";
 import { whatsappContactUrl } from "@/lib/contact";
 
 export const metadata: Metadata = {
@@ -22,13 +23,33 @@ export default async function TelechargerPage() {
   const apk = await apkDisponible();
   const apk32 = await apkDisponible(cheminApk32());
   const ios = lienIos();
+  const groupe = lienGroupeWhatsapp();
   const aide = whatsappContactUrl("Bonjour, j'ai besoin d'aide pour installer l'appli BacUp.");
   const carte = "rounded-3xl border border-[var(--line)] bg-white p-5 shadow-sm";
   const bouton = "mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full px-5 text-base font-bold text-white";
 
   return (
-    <main className="app-bg min-h-[100dvh] px-5 py-10 text-ink">
-      <div className="mx-auto max-w-md">
+    <main className="app-bg min-h-[100dvh] px-5 pb-10 text-ink">
+      {groupe ? (
+        // Collé en haut : le bouton reste visible quand on fait défiler la page.
+        <div className="sticky top-0 z-20 -mx-5 border-b border-[var(--line)] bg-white px-5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] shadow-sm">
+          <a
+            href={groupe}
+            className="mx-auto flex min-h-12 w-full max-w-md items-center justify-center gap-3 rounded-full px-5 py-1.5 text-white"
+            style={{ backgroundColor: "#128C4B" }}
+            rel="noopener"
+          >
+            <WhatsappLogo size={26} weight="fill" aria-hidden className="shrink-0" />
+            <span className="text-center leading-tight">
+              <span className="block text-base font-bold">Rejoindre le groupe WhatsApp</span>
+              <span lang="ar" dir="rtl" className="block text-sm font-semibold">
+                انضم إلى مجموعة BacUp على واتساب
+              </span>
+            </span>
+          </a>
+        </div>
+      ) : null}
+      <div className="mx-auto max-w-md pt-10">
         <h1 className="text-center text-3xl font-extrabold">BacUp</h1>
         <p className="mt-2 text-center text-sm leading-6 text-muted">
           Installe l&apos;appli sur ton téléphone.
