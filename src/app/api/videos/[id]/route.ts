@@ -3,13 +3,13 @@
  * étape, la vidéo en 360p/480p/720p et la voix à part (null tant qu'aucune
  * voix n'est calée sur cette image), avec poids, sha256 et adresse.
  *
- * Une adresse commençant par « / » est servie par le site (stockage local) :
- * l'appli la préfixe par l'adresse du site.
+ * Les adresses commencent par « / » : l'appli les préfixe par l'adresse du
+ * site, qui vérifie l'accès à chaque fichier (/api/videos/fichier/…).
  *
- * Vidéos payantes allumées (VIDEOS_PAYANTES=on, lib/videos/acces.ts) : une
- * vidéo qui n'est pas d'essai n'est donnée qu'à un abonné, sur son téléphone
- * lié, dans une appli 1.0.4 ou plus (en-tête X-BacUp-Version). Les adresses
- * ne valent alors que quelques heures, et rien n'est gardé en cache partagé.
+ * Vidéos payantes (allumées par défaut, lib/videos/acces.ts) : une vidéo qui
+ * n'est pas d'essai n'est donnée qu'à un abonné, sur son téléphone lié, dans
+ * une appli 1.0.4 ou plus (en-tête X-BacUp-Version). Ses adresses portent un
+ * jeton de quelques heures, et rien n'est gardé en cache partagé.
  * Refus : { error, raison } avec raison = connexion | version | abonnement | appareil.
  */
 import { NextResponse } from "next/server";

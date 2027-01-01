@@ -10,11 +10,10 @@
  *
  * Allumé par défaut (choix du 31 décembre au soir : cacher les vidéos sans
  * réglage à faire) : VIDEOS_PAYANTES=off rouvre toutes les vidéos.
- * Adresses à durée limitée : seulement avec VIDEOS_ADRESSES_SIGNEES=on, une
- * fois l'accès public du stockage coupé. Sans ça, les fichiers gardent leur
- * adresse publique : l'appli 1.0.3, qui ne lit pas les adresses signées,
- * continue de lire les vidéos d'essai. Ce module n'importe que node:crypto :
- * les tests le chargent avec `node`.
+ * Les fichiers passent tous par le site (/api/videos/fichier/…), qui vérifie
+ * l'accès : ceux des vidéos d'essai sans jeton (l'appli 1.0.3 ne lit pas les
+ * adresses avec « ? »), les autres avec le jeton de quelques heures donné à
+ * l'abonné. Ce module n'importe que node:crypto : les tests le chargent avec `node`.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 
@@ -25,10 +24,6 @@ export function videosPayantes(env: Record<string, string | undefined> = process
   return (env.VIDEOS_PAYANTES ?? "").trim().toLowerCase() !== "off";
 }
 
-/** Adresses de fichiers signées (quelques heures) : à allumer une fois l'accès public du stockage coupé. */
-export function adressesSignees(env: Record<string, string | undefined> = process.env): boolean {
-  return (env.VIDEOS_ADRESSES_SIGNEES ?? "").trim().toLowerCase() === "on";
-}
 
 export function versionMinimale(env: Record<string, string | undefined> = process.env): string {
   return (env.VIDEOS_VERSION_MIN ?? "").trim() || "1.0.4";

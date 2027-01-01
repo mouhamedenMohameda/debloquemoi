@@ -5,13 +5,16 @@
  * Stockage :
  *   - « stockage objet » (conseillé) quand VIDEOS_S3_ENDPOINT, VIDEOS_S3_BUCKET,
  *     VIDEOS_S3_ACCESS_KEY, VIDEOS_S3_SECRET_KEY et VIDEOS_URL_PUBLIQUE sont
- *     remplis (Cloudflare R2 : sortie gratuite). Les élèves téléchargent là-bas.
+ *     remplis (Cloudflare R2 : sortie gratuite). L'appli demande chaque fichier
+ *     au site (/api/videos/fichier/…), qui vérifie l'accès puis la renvoie vers
+ *     une adresse signée du stockage, valable quelques heures : l'accès public
+ *     du compartiment peut être coupé.
  *   - sinon « local » : les fichiers restent sur le serveur et le site les sert
  *     (/api/videos/fichier/…). Bien pour un essai, pas pour beaucoup d'élèves.
  */
 import "server-only";
 
-import { adressesSignees, DUREE_ADRESSE_S, jetonLocal, secretJeton, videosPayantes } from "./acces";
+import { DUREE_ADRESSE_S, jetonLocal, secretJeton, videosPayantes } from "./acces";
 import { adresseSignee, type ConfigS3 } from "./s3";
 import {
   adresseLocale,
@@ -57,20 +60,17 @@ export async function catalogueVideos(): Promise<Catalogue> {
 }
 
 /**
- * L'adresse de chaque fichier selon l'endroit où il est rangé. Avec
- * VIDEOS_ADRESSES_SIGNEES=on : adresses valables DUREE_ADRESSE_S seulement
- * (signées pour le stockage objet, avec un jeton pour le stockage local).
+ * L'adresse de chaque fichier : toujours le site (/api/videos/fichier/…), qui
+ * vérifie l'accès. `jeton` : vidéo payante donnée à un abonné, l'adresse porte
+ * un jeton valable DUREE_ADRESSE_S (les fichiers des vidéos d'essai n'en ont
+ * pas besoin, l'appli 1.0.3 ne lit pas les adresses avec « ? »).
  */
-function adresses(c: Catalogue, stockage: Stockage, signer = adressesSignees()) {
-  const secret = signer ? secretJeton() : "";
-  const now = new Date();
+function adresses(jeton: boolean) {
+  const secret = jeton ? secretJeton() : "";
+  const now = Date.now();
   return (f: RefFichier) => {
-    if (stockage && c.fichiers[f.sha256]?.ou === "stockage") {
-      const cle = cleObjet(f);
-      return signer ? adresseSignee(stockage.s3, cle, DUREE_ADRESSE_S, now) : `${stockage.urlPublique}/${cle}`;
-    }
     const a = adresseLocale(f);
-    return signer ? `${a}?${jetonLocal(`${f.sha256}.${f.ext}`, secret, now.getTime())}` : a;
+    return jeton ? `${a}?${jetonLocal(`${f.sha256}.${f.ext}`, secret, now)}` : a;
   };
 }
 
@@ -79,8 +79,8 @@ export async function listeVideos(): Promise<(ResumeVideo & { gratuite: boolean 
   const c = await catalogueVideos();
   const gratuites = videosGratuites(c.videos);
   const payantes = videosPayantes();
-  // La liste ne sert qu'aux tailles : adresses jamais signées ici.
-  const a = adresses(c, stockageVideos(), false);
+  // La liste ne sert qu'aux tailles : adresses sans jeton.
+  const a = adresses(false);
   // Vidéos payantes éteintes : tout est ouvert (l'appli ne met aucun cadenas).
   return videosPubliees(c.videos).map((v) => ({ ...resumeVideo(v, a), gratuite: !payantes || gratuites.has(v.id) }));
 }
@@ -89,7 +89,35 @@ export async function listeVideos(): Promise<(ResumeVideo & { gratuite: boolean 
 export async function videoPourEleve(id: string, brouillon = false): Promise<VideoEleve | null> {
   const c = await catalogueVideos();
   const v = c.videos.find((x) => x.id === id && (brouillon || x.etat === "publie"));
-  return v ? videoEleve(v, adresses(c, stockageVideos())) : null;
+  // Jeton pour une vidéo payante (le site n'arrive ici qu'après avoir vérifié l'abonnement).
+  const jeton = !!v && videosPayantes() && !videosGratuites(c.videos).has(v.id);
+  return v ? videoEleve(v, adresses(jeton)) : null;
+}
+
+/** Empreintes des fichiers des vidéos d'essai : lisibles sans jeton. */
+export async function fichierOuvertATous(sha256: string): Promise<boolean> {
+  if (!videosPayantes()) return true;
+  const c = await catalogueVideos();
+  const gratuites = videosGratuites(c.videos);
+  let trouve = false;
+  for (const v of videosPubliees(c.videos)) {
+    if (!gratuites.has(v.id)) continue;
+    videoEleve(v, (f) => {
+      if (f.sha256 === sha256) trouve = true;
+      return "";
+    });
+    if (trouve) return true;
+  }
+  return false;
+}
+
+/** Fichier rangé dans le stockage objet : son adresse signée (quelques heures), sinon null. */
+export async function adresseDansStockage(sha256: string, ext: string): Promise<string | null> {
+  const stockage = stockageVideos();
+  if (!stockage) return null;
+  const c = await catalogueVideos();
+  if (c.fichiers[sha256]?.ou !== "stockage") return null;
+  return adresseSignee(stockage.s3, cleObjet({ sha256, ext: ext as RefFichier["ext"] }), DUREE_ADRESSE_S, new Date());
 }
 
 /** La vidéo est-elle une vidéo d'essai (gratuite même sans abonnement) ? null : inconnue ou pas publiée. */

@@ -387,10 +387,8 @@ test("champs : la case « vidéo d'essai » est gardée ; absente, elle ne chang
   assert.equal("essai" in ok(V.lireMeta(META)), false);
 });
 
-test("vidéos payantes allumées par défaut, adresses signées seulement sur demande", () => {
+test("vidéos payantes allumées par défaut", () => {
   assert.equal(A.videosPayantes({}), true);
   assert.equal(A.videosPayantes({ VIDEOS_PAYANTES: "on" }), true);
   assert.equal(A.videosPayantes({ VIDEOS_PAYANTES: " OFF " }), false);
-  assert.equal(A.adressesSignees({}), false);
-  assert.equal(A.adressesSignees({ VIDEOS_ADRESSES_SIGNEES: "on" }), true);
 });
