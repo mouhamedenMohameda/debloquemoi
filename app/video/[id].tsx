@@ -139,6 +139,8 @@ export default function VideoScreen() {
       if (e instanceof ApiError && [401, 403, 426].includes(e.status)) {
         setRefus(e.message);
         setVideo(null);
+        // La copie gardée sur le téléphone (faite quand tout était ouvert) part aussi.
+        if (e.status !== 426) void t?.oublier(id).catch(() => undefined);
         return;
       }
       setVideo((cur) => (cur ? cur : (setIntrouvable(true), null)));
