@@ -1,10 +1,11 @@
 /**
  * Vignette d'une vidéo (le site ne donne pas d'image) : un fond sombre chaud,
  * le numéro de la vidéo dans sa série en grand, la durée, et où l'élève en est
- * (barre d'avance, « Vue », copie sur le téléphone).
+ * (barre d'avance, « Vue », copie sur le téléphone), et un cadenas sur une
+ * vidéo réservée aux abonnés.
  */
 import { LinearGradient } from "expo-linear-gradient";
-import { Check, DownloadSimple, Play } from "phosphor-react-native";
+import { Check, DownloadSimple, LockSimple, Play } from "phosphor-react-native";
 import { View } from "react-native";
 
 import { Text } from "@/components/ui";
@@ -21,6 +22,7 @@ export function VideoThumb({
   horsLigne = false,
   largeur,
   ar = false,
+  ferme = false,
 }: {
   rang: number;
   duree: number;
@@ -29,6 +31,7 @@ export function VideoThumb({
   horsLigne?: boolean;
   largeur: number;
   ar?: boolean;
+  ferme?: boolean;
 }) {
   const hauteur = Math.round((largeur * 9) / 16);
   const petit = largeur < 150;
@@ -81,7 +84,23 @@ export function VideoThumb({
             borderColor: "rgba(255,255,255,0.22)",
           }}
         >
-          <Play size={16} weight="fill" color="#fff" />
+          {ferme ? <LockSimple size={18} weight="fill" color="#fff" /> : <Play size={16} weight="fill" color="#fff" />}
+        </View>
+      ) : ferme ? (
+        <View
+          style={{
+            position: "absolute",
+            right: 8,
+            top: hauteur / 2 - 14,
+            width: 28,
+            height: 28,
+            borderRadius: 14,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "rgba(0,0,0,0.5)",
+          }}
+        >
+          <LockSimple size={14} weight="fill" color="#fff" />
         </View>
       ) : null}
 
@@ -103,6 +122,16 @@ export function VideoThumb({
           </View>
         ) : null}
       </View>
+
+      {/* Réservée aux abonnés */}
+      {ferme && !petit ? (
+        <View className="flex-row items-center gap-1 rounded-full px-2 py-0.5" style={{ position: "absolute", bottom: etat === "commencee" ? 9 : 6, left: 10, backgroundColor: "rgba(0,0,0,0.62)" }}>
+          <LockSimple size={11} weight="fill" color="#fff" />
+          <Text className="text-[10px] font-bold" style={{ color: "#fff" }}>
+            {ar ? "للمشتركين" : "Abonnés"}
+          </Text>
+        </View>
+      ) : null}
 
       {/* Durée */}
       <View

@@ -44,6 +44,7 @@ export default function Register() {
       : "Écris ton numéro, on te crée ton compte.";
   return (
     <AuthShell
+      sansCompte
       icon={<UserPlus size={32} weight="fill" color="#fff" />}
       title={title}
       subtitle={subtitle}

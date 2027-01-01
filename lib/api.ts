@@ -36,6 +36,14 @@ export function onUnauthenticated(cb: AuthListener): () => void {
   return () => authListeners.delete(cb);
 }
 
+/**
+ * Appli 1.0.3 : le serveur ne ferme pas la session sur un autre appareil,
+ * aucune déconnexion forcée n'attend d'explication.
+ */
+export function motifEnAttente(): boolean {
+  return false;
+}
+
 function notifyUnauthenticated() {
   for (const cb of authListeners) {
     try {

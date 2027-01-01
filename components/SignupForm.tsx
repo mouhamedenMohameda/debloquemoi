@@ -7,6 +7,7 @@ import { BrandButton, FormError, IconField, Text } from "@/components/ui";
 import { WhatsAppButton } from "@/components/ui/WhatsAppButton";
 import { ApiError } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
+import { lireFiliereInvite } from "@/lib/invite";
 import { normalizeWhatsapp } from "@/lib/phone";
 import { forgetSignup, savedSignup, signupStatus, startSignup, type SignupState, type SignupWaiting } from "@/lib/signup";
 import { colors, MONO } from "@/lib/theme";
@@ -31,6 +32,8 @@ export function SignupForm({ betaCode, hiddenNumber }: { betaCode: string | null
 
   useEffect(() => {
     void savedSignup().then((w) => w && setWaiting(w));
+    // Série déjà choisie sans compte : reprise à l'inscription.
+    void lireFiliereInvite().then((f) => f && setFiliere((x) => x ?? f));
   }, []);
 
   const polling = waiting !== null && (state === "pending" || state === "number_hidden");

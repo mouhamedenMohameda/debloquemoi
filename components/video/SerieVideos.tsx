@@ -189,7 +189,7 @@ const LigneVideo = memo(function LigneVideo({
       style={enCours ? { backgroundColor: "rgba(194,65,12,0.06)" } : undefined}
     >
       {/* La vignette garde le numéro et la durée ; l'état est à droite. */}
-      <VideoThumb rang={rang} duree={v.duree} largeur={104} ar={ar} />
+      <VideoThumb rang={rang} duree={v.duree} largeur={104} ar={ar} ferme={ferme} />
       <View className="min-w-0 flex-1">
         {sousTitre ? (
           <Text numberOfLines={1} className="text-[11px] font-bold uppercase tracking-wide text-muted">
@@ -282,13 +282,16 @@ const CarteVideo = memo(function CarteVideo({ video: v, rang, suivi, horsLigne }
   const ferme = !v.gratuite;
   return (
     <Pressable onPress={() => ouvrir(v.id)} accessibilityRole="button" accessibilityLabel={`${ar ? "فيديو" : "Vidéo"} ${rang} : ${titre}`} className="active:scale-[0.98]" style={{ width: LARGEUR_CARTE }}>
-      <VideoThumb rang={rang} duree={v.duree} etat={etatDe(suivi)} avance={suivi?.avance ?? 0} horsLigne={horsLigne} largeur={LARGEUR_CARTE} ar={ar} />
+      <VideoThumb rang={rang} duree={v.duree} etat={etatDe(suivi)} avance={suivi?.avance ?? 0} horsLigne={horsLigne} largeur={LARGEUR_CARTE} ar={ar} ferme={ferme} />
       <Text numberOfLines={2} className="mt-2 px-0.5 text-[14px] font-bold leading-[19px] text-ink">
         {titre}
       </Text>
-      <Text numberOfLines={1} className="mt-0.5 px-0.5 text-[12px] text-muted">
-        {ferme ? (ar ? "للمشتركين · " : "Abonnés · ") : ""}{ar ? `${v.etapes} مراحل` : `${v.etapes} étapes`}
-      </Text>
+      <View className="mt-0.5 flex-row items-center gap-1 px-0.5">
+        {ferme ? <LockSimple size={12} weight="bold" color={colors.muted} /> : null}
+        <Text numberOfLines={1} className="text-[12px] text-muted">
+          {ferme ? (ar ? "للمشتركين · " : "Abonnés · ") : ""}{ar ? `${v.etapes} مراحل` : `${v.etapes} étapes`}
+        </Text>
+      </View>
     </Pressable>
   );
 });
