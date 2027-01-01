@@ -146,6 +146,9 @@ export default function VideoScreen() {
       if (off) return;
       const msg = e instanceof ApiError && [401, 403, 426].includes(e.status) ? e.message : null;
       if (msg) setRefus(msg);
+      // Refusée (pas d'abonnement, pas de compte) : la copie gardée sur le téléphone, faite quand
+      // toutes les vidéos étaient ouvertes, part aussi, sinon elle se relirait sans le site.
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) void t?.oublier(id).catch(() => undefined);
       setVideo((cur) => (cur ? cur : (setIntrouvable(true), null)));
     });
     AsyncStorage.getItem(CLE_QUALITE).then((q) => {
