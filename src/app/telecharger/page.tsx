@@ -29,8 +29,27 @@ export default async function TelechargerPage() {
   const bouton = "mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full px-5 text-base font-bold text-white";
 
   return (
-    <main className="app-bg min-h-[100dvh] px-5 py-10 text-ink">
-      <div className="mx-auto max-w-md">
+    <main className="app-bg min-h-[100dvh] px-5 pb-10 text-ink">
+      {groupe ? (
+        // Collé en haut : le bouton reste visible quand on fait défiler la page.
+        <div className="sticky top-0 z-20 -mx-5 border-b border-[var(--line)] bg-white px-5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] shadow-sm">
+          <a
+            href={groupe}
+            className="mx-auto flex min-h-12 w-full max-w-md items-center justify-center gap-3 rounded-full px-5 py-1.5 text-white"
+            style={{ backgroundColor: "#128C4B" }}
+            rel="noopener"
+          >
+            <WhatsappLogo size={26} weight="fill" aria-hidden className="shrink-0" />
+            <span className="text-center leading-tight">
+              <span className="block text-base font-bold">Rejoindre le groupe WhatsApp</span>
+              <span lang="ar" dir="rtl" className="block text-sm font-semibold">
+                انضم إلى مجموعة BacUp على واتساب
+              </span>
+            </span>
+          </a>
+        </div>
+      ) : null}
+      <div className="mx-auto max-w-md pt-10">
         <h1 className="text-center text-3xl font-extrabold">BacUp</h1>
         <p className="mt-2 text-center text-sm leading-6 text-muted">
           Installe l&apos;appli sur ton téléphone.
@@ -87,20 +106,6 @@ export default async function TelechargerPage() {
             افتح الرابط وثبّت BacUp من App Store.
           </p>
         </section>
-
-        {groupe ? (
-          <section className={`${carte} mt-4`}>
-            <h2 className="text-lg font-bold">Communauté BacUp</h2>
-            <p className="mt-2 text-sm leading-6 text-muted">Rejoins les autres élèves dans le groupe WhatsApp.</p>
-            <a href={groupe} className={`${bouton} gap-2`} style={{ backgroundColor: "#128C4B" }} rel="noopener">
-              <WhatsappLogo size={22} weight="fill" aria-hidden />
-              Rejoindre le groupe WhatsApp
-            </a>
-            <p lang="ar" dir="rtl" className="mt-3 text-sm leading-6 text-muted">
-              انضم إلى مجموعة BacUp على واتساب مع بقية التلاميذ.
-            </p>
-          </section>
-        ) : null}
 
         <p className="mt-8 text-center text-sm text-muted">
           Un souci pour installer ?{" "}
