@@ -136,11 +136,12 @@ export default function VideoScreen() {
     }).catch((e: unknown) => {
       if (off) return;
       // Refus du site : la copie gardée sur le téléphone ne doit plus se lire.
-      if (e instanceof ApiError && [401, 403, 426].includes(e.status)) {
+      // 503 : le site ne peut pas vérifier l'abonnement ; la vidéo reste fermée, sans effacer la copie.
+      if (e instanceof ApiError && [401, 403, 426, 503].includes(e.status)) {
         setRefus(e.message);
         setVideo(null);
         // La copie gardée sur le téléphone (faite quand tout était ouvert) part aussi.
-        if (e.status !== 426) void t?.oublier(id).catch(() => undefined);
+        if (e.status === 401 || e.status === 403) void t?.oublier(id).catch(() => undefined);
         return;
       }
       setVideo((cur) => (cur ? cur : (setIntrouvable(true), null)));
