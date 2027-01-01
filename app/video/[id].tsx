@@ -144,7 +144,7 @@ export default function VideoScreen() {
       if (!off && v) setVideo(v);
     }).catch((e: unknown) => {
       if (off) return;
-      const msg = e instanceof ApiError && [401, 403, 426].includes(e.status) ? e.message : null;
+      const msg = e instanceof ApiError && [401, 403, 426, 503].includes(e.status) ? e.message : null;
       if (msg) setRefus(msg);
       // Refusée (pas d'abonnement, pas de compte) : la copie gardée sur le téléphone, faite quand
       // toutes les vidéos étaient ouvertes, part aussi, sinon elle se relirait sans le site.
