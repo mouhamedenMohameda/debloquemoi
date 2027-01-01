@@ -3,8 +3,9 @@
  * par Google Play) et pour iPhone (App Store). En français et en arabe.
  */
 import type { Metadata } from "next";
+import { WhatsappLogo } from "@phosphor-icons/react/dist/ssr";
 
-import { apkDisponible, cheminApk32, lienIos } from "@/lib/appli-telechargement";
+import { apkDisponible, cheminApk32, lienGroupeWhatsapp, lienIos } from "@/lib/appli-telechargement";
 import { whatsappContactUrl } from "@/lib/contact";
 
 export const metadata: Metadata = {
@@ -22,6 +23,7 @@ export default async function TelechargerPage() {
   const apk = await apkDisponible();
   const apk32 = await apkDisponible(cheminApk32());
   const ios = lienIos();
+  const groupe = lienGroupeWhatsapp();
   const aide = whatsappContactUrl("Bonjour, j'ai besoin d'aide pour installer l'appli BacUp.");
   const carte = "rounded-3xl border border-[var(--line)] bg-white p-5 shadow-sm";
   const bouton = "mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full px-5 text-base font-bold text-white";
@@ -85,6 +87,20 @@ export default async function TelechargerPage() {
             افتح الرابط وثبّت BacUp من App Store.
           </p>
         </section>
+
+        {groupe ? (
+          <section className={`${carte} mt-4`}>
+            <h2 className="text-lg font-bold">Communauté BacUp</h2>
+            <p className="mt-2 text-sm leading-6 text-muted">Rejoins les autres élèves dans le groupe WhatsApp.</p>
+            <a href={groupe} className={`${bouton} gap-2`} style={{ backgroundColor: "#128C4B" }} rel="noopener">
+              <WhatsappLogo size={22} weight="fill" aria-hidden />
+              Rejoindre le groupe WhatsApp
+            </a>
+            <p lang="ar" dir="rtl" className="mt-3 text-sm leading-6 text-muted">
+              انضم إلى مجموعة BacUp على واتساب مع بقية التلاميذ.
+            </p>
+          </section>
+        ) : null}
 
         <p className="mt-8 text-center text-sm text-muted">
           Un souci pour installer ?{" "}
