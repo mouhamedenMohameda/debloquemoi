@@ -110,6 +110,18 @@ export default function Library() {
       };
     }, []),
   );
+  // Vidéos réservées aux abonnés gardées sur le téléphone (téléchargées quand tout était ouvert) :
+  // effacées dès que la liste du site les marque comme payantes (cette version ne lit pas les vidéos payantes).
+  useEffect(() => {
+    const t = telechargements();
+    if (!t || !videos.length || !videosGardees.size) return;
+    const payantes = videos.filter((v) => !v.gratuite && videosGardees.has(v.id)).map((v) => v.id);
+    if (!payantes.length) return;
+    void Promise.all(payantes.map((id) => t.oublier(id).catch(() => 0))).then(() =>
+      setVideosGardees((g) => new Set([...g].filter((id) => !payantes.includes(id)))),
+    );
+  }, [videos, videosGardees]);
+
   // Au retour sur l'onglet : une vidéo vient peut-être d'être téléchargée, retirée ou regardée.
   const [suivis, setSuivis] = useState<Record<string, Suivi>>({});
   const idsVideos = videos.map((v) => v.id).join(",");
